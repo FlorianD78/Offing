@@ -52,6 +52,10 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b1a26;font-family:sy
 #bc .line{display:flex;gap:5px;justify-content:center;margin:3px 0;align-items:center}
 button{font:inherit;color:#eaf4fb;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.13);border-radius:8px;padding:6px 10px;cursor:pointer;font-weight:600}
 button:hover{background:rgba(255,255,255,.17)}
+#mcBtn{position:fixed;left:50%;transform:translateX(-50%);top:calc(12px + env(safe-area-inset-top));z-index:5;background:rgba(8,14,20,.72);backdrop-filter:blur(6px);padding:8px 14px;font-size:13px}
+#mcBtn.on{background:rgba(160,30,24,.8)}
+body.mobile #mcBtn{top:calc(env(safe-area-inset-top) + 92px);left:12px;transform:none;padding:7px 11px;font-size:12px}
+body.adfilm #mcBtn{display:none!important}
 button.on{background:#1f8fd6;border-color:#55b8f7}
 button.good{background:rgba(61,255,154,.22);border-color:#3dff9a}
 button.bad{background:rgba(255,80,80,.25);border-color:#ff6b6b}
@@ -480,6 +484,7 @@ body.mobile .card.rx{height:auto;max-height:calc(100dvh - 32px);overflow:auto;di
 <div id="mstrip"></div>
 <div id="shoreWarn"></div><div id="toast"></div>
 <div id="pause">PAUSE</div>
+<button id="mcBtn" style="display:none" title="Caméra de mât en grand (Maj+C)">📡 Caméra de mât</button>
 <div id="overlay"><div class="card" id="card"></div></div>
 <div id="loader" class="hide"><div class="ldbg" id="ldBg"></div><div class="ldbox"><div class="logo sm">OFF<span>ING</span></div><h2 id="ldTitle"></h2><p id="ldSub"></p><div class="ldbar"><i id="ldBar"></i></div><div id="ldStep"></div><p id="ldTip"></p></div></div>
 
@@ -1706,7 +1711,7 @@ const oceanMat = new THREE.ShaderMaterial({
       far = max(far, smoothstep(0.12, 0.45, fp)); float lace = smoothstep(1.0 - cov - 0.05, 1.0 - cov + 0.05, pat), foam = mix(lace, cov * 0.55, far); // au loin : couverture moyenne atténuée (sinon voile gris uniforme par gros temps)
       float halo = (1.0 - foam) * smoothstep(1.0 - min(cov * 2.2, 1.0) - 0.08, 1.0 - min(cov * 2.2, 1.0) + 0.08, pat) * (1.0 - far); // bulles juste sous la surface
       col = mix(col, vec3(0.12, 0.5, 0.52) * light * (0.6 + 0.4 * nl), halo * 0.4);
-      vec3 foamCol = vec3(0.9, 0.94, 0.97) * (light * (0.72 + 0.28 * nl) + 0.05) + vec3(0.5) * uFlash;
+      vec3 foamCol = vec3(0.9, 0.94, 0.97) * (light * (0.72 + 0.28 * nl) * mix(0.35, 1.0, uDay) + 0.05 * uDay) + vec3(0.5) * uFlash; // de nuit l'écume reste discrète (pas de plancher lumineux)
       col = mix(col, foamCol, foam * 0.92);
       // hauts-fonds : eau turquoise puis sableuse près des côtes, ressac blanc sur la ligne d'échouement
       if (uSdfOn > 0.5) {
@@ -2109,12 +2114,15 @@ const MAT = {
 };
 function roundRect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
 function makeLabel(text, color, w = 256) {
-  const c = document.createElement('canvas'); c.width = w; c.height = 64; const g = c.getContext('2d');
-  g.fillStyle = 'rgba(8,22,36,0.78)'; roundRect(g, 2, 6, w - 4, 52, 14); g.fill();
-  g.fillStyle = color; g.beginPath(); g.arc(28, 32, 10, 0, Math.PI * 2); g.fill();
-  g.font = 'bold 27px system-ui, sans-serif'; g.fillStyle = '#fff'; g.textBaseline = 'middle'; g.fillText(text, 48, 33);
+  const c = document.createElement('canvas'); c.width = w; c.height = 64;
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), sizeAttenuation: false, depthTest: false, transparent: true, fog: false }));
-  s.scale.set(0.16 * w / 256, 0.04, 1); s.renderOrder = 10; return s;
+  s.userData.lbl = { c, color }; paintLabel(s, text); s.scale.set(0.16 * w / 256, 0.04, 1); s.renderOrder = 10; return s;
+}
+function paintLabel(s, text) { // (re)dessine l'étiquette : sert aussi au changement de langue (« Vous » / « You »)
+  const L = s.userData.lbl, c = L.c, w = c.width, g = c.getContext('2d'); g.clearRect(0, 0, w, c.height);
+  g.fillStyle = 'rgba(8,22,36,0.78)'; roundRect(g, 2, 6, w - 4, 52, 14); g.fill();
+  g.fillStyle = L.color; g.beginPath(); g.arc(28, 32, 10, 0, Math.PI * 2); g.fill();
+  g.font = 'bold 27px system-ui, sans-serif'; g.fillStyle = '#fff'; g.textBaseline = 'middle'; g.fillText(text, 48, 33); s.material.map.needsUpdate = true;
 }
 function makeBowWave() {
   const NA = 18, NV = 5, pos = [], at = [], idx = []; let base = 0;
@@ -2735,7 +2743,7 @@ const IMI = (() => {
     const mcam = cabMastCam(V.root, [G], () => { const k = cabWindSide(); return [k * 0.25, 13.5, -0.6, k * 0.3]; });
     { const fr = box(0.45, 0.3, 0.025, m.black, -0.62, YM - 0.03, ZM + 0.14, -0.14, 0.42, 0); const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.27), mcam.mat); scr.position.z = 0.0135; fr.add(scr);
       const oc = document.createElement('canvas'); oc.width = 400; oc.height = 256; const ot = new THREE.CanvasTexture(oc), ov = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.27), new THREE.MeshBasicMaterial({ map: ot, transparent: true, toneMapped: false, depthWrite: false })); ov.position.z = 0.015; fr.add(ov); noM(fr);
-      disp.push({ c: oc, g: oc.getContext('2d'), t: ot, kind: 'mastcam' }); } mkDisp(0.42, 0.27, 640, 412, 0.62, YM - 0.03, ZM + 0.14, -0.14, -0.42, 'perf');
+      disp.push({ c: oc, g: oc.getContext('2d'), t: ot, kind: 'mastcam' }); mcam.ovTex = ot; } mkDisp(0.42, 0.27, 640, 412, 0.62, YM - 0.03, ZM + 0.14, -0.14, -0.42, 'perf');
     [['BSP', -0.66], ['TWS', -0.33], ['TWA', 0], ['AWA', 0.33], ['POL', 0.66]].forEach(([k, x]) => mkDisp(0.28, 0.09, 320, 103, x, 1.87, 3.75 + Math.abs(x) * 0.08, 0.3, -x * 0.15, 'bar:' + k));
     // bandeau d'instruments fixé sous le toit (rouf rehaussé) : rail plaqué au plafond + attaches, hors du champ de vision vers l'avant
     box(1.6, 0.015, 0.04, m.carbon, 0, 1.94, 3.78); [-0.66, -0.33, 0, 0.33, 0.66].forEach(x => box(0.02, 0.03, 0.02, m.ti2, x, 1.92, 3.76 + Math.abs(x) * 0.08));
@@ -3133,7 +3141,7 @@ const O50I = (() => {
     const mcam = cabMastCam(V.root, [G], () => { const k = cabWindSide(); return [k * 1.45, 11.5, -0.35, k * 0.3]; }, -0.6, 80) /* au bout de la barre de flèche au vent : le foc ne masque pas la vue */;
     { const fr = dk.box(0.352, 0.232, 0.022, m.dark, -0.405, -0.15, 0.012); const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.33, 0.21), mcam.mat); scr.position.z = 0.012; fr.add(scr);
       const oc = document.createElement('canvas'); oc.width = 400; oc.height = 256; const ot = new THREE.CanvasTexture(oc), ov = new THREE.Mesh(new THREE.PlaneGeometry(0.33, 0.21), new THREE.MeshBasicMaterial({ map: ot, transparent: true, toneMapped: false, depthWrite: false })); ov.position.z = 0.014; fr.add(ov);
-      disp.push({ c: oc, g: oc.getContext('2d'), t: ot, kind: 'mastcam' }); }
+      disp.push({ c: oc, g: oc.getContext('2d'), t: ot, kind: 'mastcam' }); mcam.ovTex = ot; }
     // éclairage d'ambiance de nuit : plafonnier dans la bulle + rubans LED sous la console et au pied des parois
     const amb = cabAmbient(G, [[0, 2.3, 4.7, 1], [0, 1.6, 6.2, 0.5]], [[1.18, 0.012, 0.014, 0, YF + 0.45, ZD + 0.3], [0.012, 0.012, 1.6, 0.6, YF + 0.04, 5.2], [0.012, 0.012, 1.6, -0.6, YF + 0.04, 5.2]]);
     // winchs animés sur les consoles, manivelle sur le winch au vent
@@ -3619,6 +3627,7 @@ function cabAmbient(parent, lamps, strips) {
 }
 // caméra en tête de mât (mi-hauteur) qui filme la proue et le plan d'eau devant ; image rendue ~10 fois par seconde dans une cible HDR,
 // affichée telle quelle de jour, en infrarouge de nuit (luminance fortement amplifiée, niveaux de gris « blanc chaud », grain du capteur)
+const MCF = { on: false, sc: null, oc: null, scr: null, ov: null, shown: null }; // caméra de mât agrandie (vue cabine)
 const CAM_DT = 0.2; // caméra de mât : 5 images/s (était 10) ; le rendu complet de la scène est le plus gros coût de la vue cabine
 // passe thermique de la caméra de mât (nuit) : au lieu d'amplifier l'image visible (ciel saturé, mer en bruit gris), on rend une image « IR »
 // dédiée : ciel froid (noir), mer selon son émissivité (plus claire face à la caméra, sombre en rasant où elle reflète le ciel froid,
@@ -3667,7 +3676,7 @@ function cabMastCam(root, hide, mastPt, tilt = -0.6, fov = 80) {
   const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _e = new THREE.Euler(); let acc = 1, ir = 0;
   return { mat, rt, cam, gl: () => renderer, hf: v => THREE.DataUtils.fromHalfFloat(v), get ir() { return ir; },
     update(dt, active) { acc += dt; U.uT.value = (U.uT.value + dt * 37) % 1000; ir = (ENV.night || 0) > 0.45 ? 1 : 0; U.uIR.value = ir; U.uGain.value = 18 + 70 * Math.max(0, (ENV.night || 0) - 0.45);
-      if (!active || acc < CAM_DT || typeof renderer === 'undefined') return; acc = 0; root.updateMatrixWorld(); const mp = typeof mastPt === 'function' ? mastPt() : mastPt; cam.position.set(mp[0], mp[1], mp[2]).applyMatrix4(root.matrixWorld);
+      if (!active || acc < (MCF.on ? 0.08 : CAM_DT) || typeof renderer === 'undefined') return; if (MCF.on && rt.width !== 800) rt.setSize(800, 512); acc = 0; root.updateMatrixWorld(); const mp = typeof mastPt === 'function' ? mastPt() : mastPt; cam.position.set(mp[0], mp[1], mp[2]).applyMatrix4(root.matrixWorld);
       const fv = ir ? fov * 0.6 : fov; if (cam.fov !== fv) { cam.fov = fv; cam.updateProjectionMatrix(); } // IR : visée à l'horizon, champ resserré (détection)
       cam.quaternion.copy(root.getWorldQuaternion(_q)).multiply(_q2.setFromEuler(_e.set(ir ? -0.09 : tilt, mp[3] || 0, 0, 'YXZ'))); cam.updateMatrixWorld();
       const t0 = renderer.getRenderTarget(), cOn = SKYC.uCOn.value, vis = hide.map(o => o.visible); SKYC.uCOn.value = 0; hide.forEach(o => o.visible = false);
@@ -4000,7 +4009,7 @@ const boats = BOAT_DEFS.map(d => ({
   name: d.name, isPlayer: !!d.player, skill: d.skill || 1, hyst: d.hyst || 0, every: d.every || 12, strat: d.strat, color: hexCss(d.player ? d.acc : d.hull),
   def: d, visSet: {},
 }));
-const makeBoatOf = (cls, d0) => { const d = d0.player ? Object.assign({}, d0, { name: T('Vous', 'You') }) : d0; return makeBoatOf0(cls, d); }, makeBoatOf0 = (cls, d) => cls === 'imoca' ? makeBoat(d.hull, d.acc, d.name, !!d.player) : cls === 'o50' ? mergeStatic(makeTri(d.hull, d.acc, d.name, !!d.player)) : makeMini(d.hull, d.acc, d.name, !!d.player, cls === 'proto', cls === 'c40');
+const makeBoatOf = (cls, d0) => { const d = d0.player ? Object.assign({}, d0, { name: T('Vous', 'You') }) : d0, v = makeBoatOf0(cls, d); if (d0.player) v.root.children.forEach(o => { if (o.isSprite && o.userData.lbl) o.userData.you = true; }); return v; }, makeBoatOf0 = (cls, d) => cls === 'imoca' ? makeBoat(d.hull, d.acc, d.name, !!d.player) : cls === 'o50' ? mergeStatic(makeTri(d.hull, d.acc, d.name, !!d.player)) : makeMini(d.hull, d.acc, d.name, !!d.player, cls === 'proto', cls === 'c40');
 boats.forEach(b => { b.vis = b.visSet.imoca = makeBoatOf('imoca', b.def); });
 const player = boats[0];
 const TRAIN_ACCELS = [1, 5, 10, 30];
@@ -4850,6 +4859,27 @@ const CAM_LBL = { chase: ['🎥 Suiveuse', '🎥 Chase'], free: ['🎥 Libre', '
 const obMode = () => cam.mode === 'onboard' || cam.mode === 'cabin', hasCab = () => !!(player && player.vis && player.vis.cab);
 function setCamMode(m) { cam.mode = m; cam.az = 0; cam.obAz = 0; cam.obEl = 0; cam.obIdle = 9; $('camBtn').textContent = T(...CAM_LBL[m]); if (m === 'onboard') toast(T('🎥 Vue à bord : glisse pour tourner la tête, molette pour le champ de vision', '🎥 Onboard view: drag to look around, wheel for field of view'), 2600);
   if (m === 'cabin') toast(T('🎥 Vue cabine : sous la casquette, instruments en direct — glisse pour regarder autour', '🎥 Cabin view: under the doghouse, live instruments — drag to look around'), 2600); }
+// caméra de mât en grand, par-dessus la vue cabine (Maj+C ou bouton 📡) — même image que l'écran du pupitre, rafraîchie plus souvent
+const mcAvail = () => cam.mode === 'cabin' && hasCab() && player.vis.cab && player.vis.cab.mcam;
+function setMcFull(on) { on = !!on; if (on !== MCF.on && document.body.classList.contains('mobile')) { if (on) { MCF.fold0 = document.body.classList.contains('fold'); setFold(true); } else if (MCF.fold0 === false) setFold(false); } MCF.on = on; $('mcBtn').classList.toggle('on', MCF.on); $('mcBtn').textContent = MCF.on ? T('✕ Fermer la caméra', '✕ Close camera') : T('📡 Caméra de mât', '📡 Mast cam'); }
+function mcBtnSync() { const a = !!mcAvail(); if (a !== MCF.shown) { MCF.shown = a; $('mcBtn').style.display = a ? '' : 'none'; if (!a && MCF.on) setMcFull(false); else setMcFull(MCF.on); } }
+const _mcS = new THREE.Vector2(), _mcC = new THREE.Color();
+function mcFullDraw() {
+  if (!MCF.on || !mcAvail()) return; const mc = player.vis.cab.mcam;
+  if (!MCF.sc) { MCF.sc = new THREE.Scene(); MCF.oc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 2);
+    MCF.scr = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mc.mat); MCF.ov = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ transparent: true, toneMapped: false, depthTest: false, depthWrite: false }));
+    MCF.scr.position.z = MCF.ov.position.z = -1; MCF.ov.renderOrder = 1; MCF.scr.frustumCulled = MCF.ov.frustumCulled = false; MCF.sc.add(MCF.scr, MCF.ov); }
+  MCF.scr.material = mc.mat; if (MCF.ov.material.map !== (mc.ovTex || null)) { MCF.ov.material.map = mc.ovTex || null; MCF.ov.material.needsUpdate = true; } MCF.ov.visible = !!mc.ovTex;
+  renderer.getSize(_mcS); const W = _mcS.x, H = _mcS.y, ar = 400 / 256, mob = document.body.classList.contains('mobile');
+  // bureau : en haut au centre, sous le bouton ; mobile : sous la carte, au-dessus du panneau de commandes (replié)
+  let top = Math.max(56, H * 0.08), w = Math.min(W * 0.94, H * 0.6 * ar);
+  if (mob) { const tr = $('tr').getBoundingClientRect(); top = Math.max($('mcBtn').getBoundingClientRect().bottom || 120, tr.height ? tr.bottom : 0) + 8; const lim = ($('bc').getBoundingClientRect().top || H) - 8; w = Math.min(W * 0.96, Math.max(120, lim - top) * ar); }
+  const h = w / ar, x = (W - w) / 2, y = Math.max(8, H - top - h), b = 3;
+  const ac = renderer.autoClear, cc = renderer.getClearColor(_mcC).getHex(), ca = renderer.getClearAlpha();
+  renderer.autoClear = false; renderer.setScissorTest(true); renderer.setScissor(x - b, y - b, w + 2 * b, h + 2 * b); renderer.setClearColor(0x05080a, 1); renderer.clear(true, true, false);
+  renderer.setViewport(x, y, w, h); renderer.setScissor(x, y, w, h); renderer.render(MCF.sc, MCF.oc);
+  renderer.setScissorTest(false); renderer.setViewport(0, 0, W, H); renderer.setClearColor(cc, ca); renderer.autoClear = ac;
+}
 function toggleCam() { setCamMode(cam.mode === 'chase' ? 'free' : cam.mode === 'free' ? 'onboard' : cam.mode === 'onboard' && hasCab() ? 'cabin' : 'chase'); }
 
 const keys = {};
@@ -4873,7 +4903,7 @@ addEventListener('keydown', e => {
     case 'l': if (ROUTE.nodes) { ROUTE.follow = !ROUTE.follow; toast(`Pilote routeur ${ROUTE.follow ? 'activé' : 'désactivé'}`, 1500); } break;
     case 'k': if (ROUTE.nodes) applyAdvice(); break;
     case 'x': setSound(!AUD.on); break; case 'j': setCycle(!ENV.cycle); break;
-    case 'c': toggleCam(); break; case 'm': toggleMapBig(); break; case 'p': togglePause(); break;
+    case 'c': if (e.shiftKey && mcAvail()) setMcFull(!MCF.on); else toggleCam(); break; case 'm': toggleMapBig(); break; case 'p': togglePause(); break;
     case 'h': case '?': showHelp(); break; case 'escape': if (ROUTE.pick) { ROUTE.pick = false; } else if (MENU_VIEW === 'pause' && running && !$('overlay').classList.contains('hide')) { $('overlay').classList.add('hide'); paused = false; } else showMenu(); break;
     case '+': case '=': setAccel(ACCELS[Math.min(ACCELS.length - 1, ACCELS.indexOf(accel) + 1)]); break;
     case '-': case '_': setAccel(ACCELS[Math.max(0, ACCELS.indexOf(accel) - 1)]); break;
@@ -4890,7 +4920,7 @@ document.querySelectorAll('[data-steer]').forEach(b => {
   b.addEventListener('pointerdown', e => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (er) {} const v = +b.dataset.steer; steer(v); stop(); to = setTimeout(() => { iv = setInterval(() => steer(v), 100); }, 300); });
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => b.addEventListener(ev, stop));
 });
-$('mode').onclick = toggleMode; $('tackBtn').onclick = doTack; $('vmgBtn').onclick = doVMG; $('camBtn').onclick = toggleCam;
+$('mode').onclick = toggleMode; $('tackBtn').onclick = doTack; $('vmgBtn').onclick = doVMG; $('camBtn').onclick = toggleCam; $('mcBtn').onclick = () => setMcFull(!MCF.on);
 $('reefP').onclick = () => reefBy(1); $('reefM').onclick = () => reefBy(-1);
 $('foilP').onclick = () => toggleFoil('P'); $('foilS').onclick = () => toggleFoil('S'); $('foilSwap').onclick = foilLeeward;
 $('trim').oninput = e => { player.autoTrim = false; player.trim = e.target.value / 100; if (TUTO.on) TUTO.f.trim = 1; };
@@ -5387,7 +5417,7 @@ const CONTROLS_FR = `<ul>
   <li><kbd>Y</kbd> afficher / masquer les fantômes · 🛰 nouvelle prévision météo toutes les 6 à 9 min de jeu</li>
   <li>Routeur : <kbd>K</kbd> appliquer le cap conseillé · <kbd>L</kbd> pilote routeur · 📍 router vers un point de la carte · profils <b>⚡ Attaque</b> (cherche le vent fort et la zone de vol, route plus longue), <b>Normal</b> (route la plus rapide), <b>🛡 Prudent</b> (route plus directe, moins de manœuvres, évite brise forte et grains)</li>
   <li>Assistances : <kbd>A</kbd> voile auto, <kbd>G</kbd> foils auto, pilote routeur (−1,5 % chacune) · <kbd>R</kbd> écoute auto (95 % d'efficacité au plus) · <kbd>U</kbd> matossage auto (foils à 75 % de rendement au plus)</li>
-  <li><kbd>+</kbd>/<kbd>−</kbd> vitesse du temps · <kbd>M</kbd> carte plein écran · <kbd>C</kbd> caméra (suiveuse, libre, à bord) · <kbd>X</kbd> son · <kbd>P</kbd> pause · <kbd>Échap</kbd> menu</li></ul>`;
+  <li><kbd>+</kbd>/<kbd>−</kbd> vitesse du temps · <kbd>M</kbd> carte plein écran · <kbd>C</kbd> caméra (suiveuse, libre, à bord, cabine) · <kbd>Maj</kbd>+<kbd>C</kbd> caméra de mât en grand (cabine) · <kbd>X</kbd> son · <kbd>P</kbd> pause · <kbd>Échap</kbd> menu</li></ul>`;
 const CONTROLS_EN = `<ul>
   <li><kbd>←</kbd>/<kbd>→</kbd> or <kbd>Q</kbd>/<kbd>D</kbd> steer (<kbd>Shift</kbd> = fine) · <kbd>Space</kbd> tack/gybe · <kbd>T</kbd> lock heading ⇄ TWA · <kbd>V</kbd> VMG angle</li>
   <li><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> your 3 sails on board (★ = suggested sail) · <kbd>↑</kbd>/<kbd>↓</kbd> or <kbd>Z</kbd>/<kbd>S</kbd> sheet in / ease (green tick = optimum)</li>
@@ -5395,7 +5425,7 @@ const CONTROLS_EN = `<ul>
   <li><kbd>Y</kbd> show / hide ghosts · 🛰 new weather forecast every 6 to 9 min of play</li>
   <li>Router: <kbd>K</kbd> apply suggested heading · <kbd>L</kbd> router autopilot · 📍 route to a point on the map</li>
   <li>Assists: <kbd>A</kbd> auto sail, <kbd>G</kbd> auto foils, router autopilot (−1.5 % each) · <kbd>R</kbd> auto trim (95 % efficiency at most) · <kbd>U</kbd> auto stacking (foils at 75 % efficiency at most)</li>
-  <li><kbd>+</kbd>/<kbd>−</kbd> time speed · <kbd>M</kbd> full-screen map · <kbd>C</kbd> camera (chase, free, onboard) · <kbd>X</kbd> sound · <kbd>P</kbd> pause · <kbd>Esc</kbd> menu</li></ul>`;
+  <li><kbd>+</kbd>/<kbd>−</kbd> time speed · <kbd>M</kbd> full-screen map · <kbd>C</kbd> camera (chase, free, onboard, cabin) · <kbd>Shift</kbd>+<kbd>C</kbd> big mast cam (cabin) · <kbd>X</kbd> sound · <kbd>P</kbd> pause · <kbd>Esc</kbd> menu</li></ul>`;
 Object.defineProperty(window, 'CONTROLS', { get: () => T(CONTROLS_FR, CONTROLS_EN) });
 const sailNm = i => { const s = SAILS[i] || SAILS[0]; return T(s.name, s.en); };
 const cN = c => T(c.name, c.en || c.name), cZ = c => T(c.zone || '', c.zoneEn || c.zone || ''), mN = m => T(m.name, m.en || m.name);
@@ -5446,7 +5476,8 @@ function dailyPick(day) {
 let SOLO_TAB = 'ocean', REG_F = 'all';
 const sailLabels = () => { try { [msailBtns, sailBtns].forEach(L => L.forEach((b, i) => { b.firstChild.nodeValue = sailNm(i); b.title = `${sailNm(i)} (${i + 1}) — ${T(SAILS[i].d, SAILS[i].de)}`; b.style.borderBottomColor = SAILS[i].ui; })); } catch (e) {} };
 function refreshSailBtns() { sailLabels(); }
-function setLang(l) { LANG = l === 'en' ? 'en' : 'fr'; SETTINGS.lang = LANG; saveSettings(); applyStaticLang(); sailLabels(); if (MODE === 'race') buildMarkVis(); document.documentElement.lang = LANG; }
+function setLang(l) { LANG = l === 'en' ? 'en' : 'fr'; SETTINGS.lang = LANG; saveSettings(); applyStaticLang(); sailLabels();
+  boats.forEach(b => Object.values(b.visSet).forEach(v => v.root.children.forEach(o => { if (o.userData.you) paintLabel(o, T('Vous', 'You')); }))); if (MODE === 'race') buildMarkVis(); document.documentElement.lang = LANG; }
 /* ===== Éditeur de livrée (menu « Livrée ») : patron complet du bateau, déplié à plat =====
    Côté tribord (rabattu, quille en haut) · pont vu de dessus · côté bâbord (quille en bas) · dessous (carène).
    Tous alignés sur la longueur (étrave à gauche) : un trait qui passe d'une pièce à l'autre continue sur le bateau.
@@ -6657,7 +6688,7 @@ function updateEnv(rdt) {
     SKYU.uBoatOff.value.x += Math.sin(bh) * bs; SKYU.uBoatOff.value.y += Math.cos(bh) * bs; }
   CLOUDU.uWD.value.set(Math.sin(wa + 0.35), Math.cos(wa + 0.35));
   oceanU.uRain.value = rn; oceanU.uGustT.value += (player.tws || 10) * KN * 0.55 * rdt;
-  UL.value = light + fl * 0.5;
+  UL.value = light * (0.3 + 0.7 * dayF) + fl * 0.5; // écume du sillage : discrète de nuit, comme celle de la mer
   // humidité : air sec et visibilité de 40 km sous l'anticyclone, brume du secteur chaud et des alizés, pluie qui bouche l'horizon
   ENV.hum += ((MODE === 'race' ? 0.55 + 0.55 * ov[0] + 0.25 * smooth(1014, 1002, pr) + 0.15 * smooth(28, 12, Math.abs(lat)) : 0.8) - ENV.hum) * Math.min(1, rdt * 0.3);
   const fd = ENV.fd0 * (ENV.hum + 0.4 * cl + 3.2 * rn) * (GFX.fogK || 1); scene.fog.density = fd; oceanU.uFog.value = fd; scene.fog.color.copy(HORIZON); CLOUDU.uFogC.value = fd * 0.3;
@@ -7069,6 +7100,7 @@ function frame(now) {
   if (polAcc > 0.2) { polAcc = 0; drawPolar(); }
   renderClouds();
   renderer.render(scene, camera);
+  mcBtnSync(); mcFullDraw();
   if (need) menuSnap();
   rwPoll();
   if (JOBS.length) { const idle = !running || paused || MENU_CINE, used = performance.now() - now; runJobs(idle ? 12 : clamp(11 - used, 2.5, 8), idle ? 12 : 3); }
