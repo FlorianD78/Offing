@@ -72,5 +72,39 @@ async function call(file, { method = 'GET', body, query = {}, headers = {} } = {
   r = await call('me.js', { method: 'POST', body: { id: A.id, token: 'f'.repeat(64) } }); assert.equal(r.status, 401);
   r = await call('cron.js'); assert.equal(r.status, 401);
   r = await call('cron.js', { headers: { authorization: 'Bearer test-secret' } }); assert.equal(r.status, 200);
+  // ---- comptes : pseudo + mot de passe, sessions, livrée ----
+  const ip = { 'x-forwarded-for': '9.9.9.9' }, acc = (body, h = ip) => call('account.js', { method: 'POST', body, headers: h });
+  r = await acc({ action: 'signup', name: 'Marin', password: 'court' }); assert.equal(r.status, 400, 'mot de passe trop court');
+  r = await acc({ action: 'signup', name: 'flo', password: 'motdepasse' }); assert.equal(r.status, 409, 'pseudo déjà pris');
+  const M = (await acc({ action: 'signup', name: 'Marin', password: 'motdepasse' })).json; assert.ok(M.token && M.account);
+  // profil existant sans mot de passe -> compte (garde id et jeton)
+  r = await acc({ action: 'signup', name: 'Bob', password: 'secretbob1', id: B.id, token: 'faux' }); assert.equal(r.status, 401);
+  r = await acc({ action: 'signup', name: 'Bob', password: 'secretbob1', id: B.id, token: B.token }); assert.equal(r.json.id, B.id); assert.equal(r.json.token, B.token);
+  r = await acc({ action: 'signup', name: 'Bob', password: 'autre12345', id: B.id, token: B.token }); assert.equal(r.status, 409, 'déjà un mot de passe');
+  r = await acc({ action: 'login', name: 'Flo', password: 'nimportequoi' }); assert.equal(r.status, 401, 'profil sans mot de passe : pas de connexion');
+  r = await acc({ action: 'login', name: 'BOB', password: 'secretbob1' }); assert.equal(r.status, 200, 'casse du pseudo ignorée'); const B2 = r.json; assert.notEqual(B2.token, B.token);
+  r = await call('submit.js', { method: 'POST', body: { id: B.id, token: B2.token, log: {} } }); assert.notEqual(r.status, 401, 'la session ouvre aussi l\'envoi des chronos');
+  // livrée : enregistrée, nettoyée, relue depuis un autre appareil
+  const liv = { liv: { imoca: [{ c: '#ff0000', w: 0.01, p: [[0.1, 0.2], [0.3, 0.4]] }, { c: 'rouge', w: 1, p: [[0, 0]] }], hack: [1] }, sails: { imoca: { main: '#112233', pat: 'stripes', evil: '<script>' } } };
+  r = await acc({ action: 'livery', id: B.id, token: B2.token, livery: liv, at: Date.now() }); assert.equal(r.status, 200);
+  r = await acc({ action: 'login', name: 'bob', password: 'secretbob1' }); const B3 = r.json;
+  assert.deepEqual(B3.livery, { liv: { imoca: [{ c: '#ff0000', w: 0.01, p: [[0.1, 0.2], [0.3, 0.4]] }] }, sails: { imoca: { main: '#112233', pat: 'stripes' } } });
+  r = await acc({ action: 'livery', id: A.id, token: A.token }); assert.equal(r.status, 403, 'livrée réservée aux comptes');
+  r = await acc({ action: 'livery', id: B.id, token: B3.token, livery: { liv: { imoca: Array.from({ length: 3000 }, () => ({ c: '#ffffff', w: 0.01, p: Array.from({ length: 40 }, () => [0.123456, 0.654321]) })) } } }); assert.equal(r.status, 413);
+  // déconnexion : la session ne marche plus, les autres oui
+  r = await acc({ action: 'logout', id: B.id, token: B2.token }); assert.equal(r.status, 200);
+  r = await acc({ action: 'livery', id: B.id, token: B2.token }); assert.equal(r.status, 401);
+  r = await acc({ action: 'livery', id: B.id, token: B3.token }); assert.equal(r.status, 200);
+  // changement de mot de passe : les autres appareils sont déconnectés
+  r = await acc({ action: 'password', id: B.id, token: B3.token, old: 'mauvais', password: 'nouveau123' }); assert.equal(r.status, 401);
+  r = await acc({ action: 'password', id: B.id, token: B3.token, old: 'secretbob1', password: 'nouveau123' }); const B4 = r.json; assert.ok(B4.token);
+  r = await acc({ action: 'livery', id: B.id, token: B3.token }); assert.equal(r.status, 401);
+  r = await acc({ action: 'livery', id: B.id, token: B.token }); assert.equal(r.status, 401, 'jeton d\'origine invalidé');
+  r = await acc({ action: 'livery', id: B.id, token: B4.token }); assert.equal(r.status, 200);
+  // blocage après 5 échecs
+  for (let i = 0; i < 5; i++) r = await acc({ action: 'login', name: 'Marin', password: 'mauvais' + i });
+  r = await acc({ action: 'login', name: 'Marin', password: 'motdepasse' }); assert.equal(r.status, 429, 'compte bloqué un moment');
+  r = await acc({ action: 'bidule' }); assert.equal(r.status, 400);
+  console.log('✅ comptes : création, connexion, sessions, livrée, mot de passe, blocage OK');
   console.log('✅ register / submit / ghosts / leaderboard / cron OK');
 })().catch(e => { console.error('❌', e); process.exit(1); });

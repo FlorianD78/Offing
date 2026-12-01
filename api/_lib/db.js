@@ -13,13 +13,18 @@ function sb() {
 }
 const chk = ({ data, error }) => { if (error) { if (error.code === '23505') throw new HttpError(409, 'pseudo déjà pris'); throw new Error(error.message); } return data; };
 
+const PCOLS = 'id,name,token_hash,pass_hash,sessions,login_fails,login_lock';
 const supabaseDb = {
-  async getPlayer(id) { return chk(await sb().from('players').select('id,name,token_hash').eq('id', id).maybeSingle()); },
+  async getPlayer(id) { return chk(await sb().from('players').select(PCOLS).eq('id', id).maybeSingle()); },
+  // pseudo sans tenir compte de la casse (les jokers de ilike sont neutralisés)
+  async getPlayerByName(name) { return chk(await sb().from('players').select(PCOLS).ilike('name', String(name).replace(/[\\%_]/g, '\\$&')).maybeSingle()); },
+  async updatePlayer(id, f) { return chk(await sb().from('players').update(f).eq('id', id).select('id,name').single()); },
+  async getLivery(id) { return chk(await sb().from('players').select('livery,livery_at').eq('id', id).maybeSingle()); },
   async countRecentPlayersByIp(ipHash, sinceIso) {
     const { count, error } = await sb().from('players').select('id', { count: 'exact', head: true }).eq('ip_hash', ipHash).gte('created_at', sinceIso);
     if (error) throw new Error(error.message); return count || 0;
   },
-  async createPlayer({ name, tokenHash, ipHash }) { return chk(await sb().from('players').insert({ name, token_hash: tokenHash, ip_hash: ipHash }).select('id,name').single()); },
+  async createPlayer({ name, tokenHash, ipHash, passHash = null }) { return chk(await sb().from('players').insert({ name, token_hash: tokenHash, ip_hash: ipHash, pass_hash: passHash }).select('id,name').single()); },
   async renamePlayer(id, name) { return chk(await sb().from('players').update({ name }).eq('id', id).select('id,name').single()); },
   async getBest(player, day, course, cls) {
     return chk(await sb().from('bests').select('time_s,attempts').match({ player_id: player, day, course, cls }).maybeSingle());

@@ -29,7 +29,7 @@ Garde-robe (moteur v15) : le joueur embarque 3 voiles sur 5 avant le départ ; l
 ### 1. Supabase
 
 1. Crée un projet sur supabase.com (région Europe, par exemple Paris `eu-west-3`).
-2. Ouvre **SQL Editor > New query**, colle `supabase/migrations/0001_init.sql`, puis **Run**.
+2. Ouvre **SQL Editor > New query**, colle `supabase/migrations/0001_init.sql`, puis **Run** ; fais de même avec `0002_accounts.sql` (comptes et livrées).
 3. Dans **Project Settings > API Keys**, note l'**URL du projet** et une **Secret key** (`sb_secret_…`). Sur un projet ancien, la clé `service_role` fonctionne aussi.
 
 ### 2. GitHub
@@ -102,6 +102,7 @@ Le chrono n'est valable que si le client et le serveur ont le même moteur. Apr�
 | POST | `/api/register` | `{name}` crée un profil et renvoie `{id, token}` ; `{id, token, name}` renomme |
 | GET | `/api/ghosts?course&cls&player[&mode=top][&week=1]` | fantômes du jour (traces allégées à 1 point toutes les 2 min) ou de la semaine (`week=1`, 1 point / 10 min) ; `mode=top` : le top 10, pour l'analyse de course |
 | POST | `/api/me` | `{id, token}` : restaure un profil avec le code de récupération |
+| POST | `/api/account` | comptes pseudo + mot de passe : `signup` (crée, ou protège le profil de l'appareil avec `id, token`), `login` (ouvre une session par appareil, renvoie la livrée), `logout`, `password` (ferme les autres sessions), `livery` (lit ou enregistre la livrée du compte, 300 Ko max). Mots de passe hachés avec scrypt ; 5 échecs = connexion bloquée 15 min. |
 | POST | `/api/submit` | `{id, token, log}` : rejeu, enregistrement, rang |
 | GET | `/api/leaderboard?course&cls&player[&week=1]` | top 50 du jour (ou de la semaine) et ta place |
 | GET | `/api/cron` | ménage quotidien (appelé par Vercel avec `CRON_SECRET`) |
