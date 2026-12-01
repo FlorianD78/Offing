@@ -4,17 +4,21 @@ const { HttpError } = require('../api/_lib/util');
 function memDb() {
 const players = new Map(), bests = [];
 let seq = 0;
+const taken = (name, self) => [...players.values()].some(p => p.id !== self && p.name.toLowerCase() === String(name).toLowerCase());
 const key = (b) => [b.player_id, b.day, b.course, b.cls].join('|');
 const withName = (b) => ({ ...b, players: { name: players.get(b.player_id).name } });
 const scope = (day, course, cls) => bests.filter(b => b.day === day && b.course === course && b.cls === cls).sort((a, b) => a.time_s - b.time_s || a.seq - b.seq);
 return {
   async getPlayer(id) { return players.get(id) || null; },
   async countRecentPlayersByIp(ip) { return [...players.values()].filter(p => p.ip_hash === ip).length; },
-  async createPlayer({ name, tokenHash, ipHash }) {
-    if ([...players.values()].some(p => p.name.toLowerCase() === name.toLowerCase())) throw new HttpError(409, 'pseudo déjà pris');
-    const id = `00000000-0000-4000-8000-${String(++seq).padStart(12, '0')}`; players.set(id, { id, name, token_hash: tokenHash, ip_hash: ipHash }); return { id, name };
+  async createPlayer({ name, tokenHash, ipHash, passHash = null }) {
+    if (taken(name)) throw new HttpError(409, 'pseudo déjà pris');
+    const id = `00000000-0000-4000-8000-${String(++seq).padStart(12, '0')}`; players.set(id, { id, name, token_hash: tokenHash, ip_hash: ipHash, pass_hash: passHash, sessions: [], login_fails: 0, login_lock: null, livery: null, livery_at: null }); return { id, name };
   },
-  async renamePlayer(id, name) { players.get(id).name = name; return { id, name }; },
+  async renamePlayer(id, name) { if (taken(name, id)) throw new HttpError(409, 'pseudo déjà pris'); players.get(id).name = name; return { id, name }; },
+  async getPlayerByName(name) { return [...players.values()].find(p => p.name.toLowerCase() === String(name).toLowerCase()) || null; },
+  async updatePlayer(id, f) { const p = players.get(id); if (f.name && taken(f.name, id)) throw new HttpError(409, 'pseudo déjà pris'); Object.assign(p, JSON.parse(JSON.stringify(f))); return { id, name: p.name }; },
+  async getLivery(id) { const p = players.get(id); return p ? { livery: p.livery, livery_at: p.livery_at } : null; },
   async getBest(p, day, course, cls) { return bests.find(b => key(b) === [p, day, course, cls].join('|')) || null; },
   async submitBest(r) {
     const k = [r.player, r.day, r.course, r.cls].join('|'), cur = bests.find(b => key(b) === k);

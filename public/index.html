@@ -54,6 +54,7 @@ button{font:inherit;color:#eaf4fb;background:rgba(255,255,255,.08);border:1px so
 button:hover{background:rgba(255,255,255,.17)}
 #mcBtn{position:fixed;left:50%;transform:translateX(-50%);top:calc(12px + env(safe-area-inset-top));z-index:5;background:rgba(8,14,20,.72);backdrop-filter:blur(6px);padding:8px 14px;font-size:13px}
 #mcBtn.on{background:rgba(160,30,24,.8)}
+.accTabs{display:flex;gap:6px;margin-bottom:8px}.accTabs button{flex:1;padding:6px 8px!important;font-size:13px!important;margin:0!important;background:rgba(255,255,255,.06)!important;border:1px solid rgba(255,255,255,.14)!important}.accTabs button.on{background:#1f8fd6!important;border-color:#55b8f7!important}
 body.mobile #mcBtn{top:calc(env(safe-area-inset-top) + 92px);left:12px;transform:none;padding:7px 11px;font-size:12px}
 body.adfilm #mcBtn{display:none!important}
 button.on{background:#1f8fd6;border-color:#55b8f7}
@@ -2018,7 +2019,7 @@ const ACCM = {};
 function accOverride(cls) { const v = SAILC[cls] && SAILC[cls].acc; if (v) return v; const L = LIV[cls]; if (L && L.length) return L[0].c; return '#' + playerHull().toString(16).padStart(6, '0'); }
 function accMatFor(cls, base) { const hx = accOverride(cls); if (!hx) return base; const k = cls + hx; if (!ACCM[k]) { ACCM[k] = base.clone(); ACCM[k].color.set(hx); } return ACCM[k]; }
 function sailPat(cls) { const v = SAILC[cls]; if (!v || !v.pat || v.pat === 'none') return null; return { k: v.pat, c: v.patc || '#ffd23f' }; }
-function sailSave() { try { localStorage.setItem(SAIL_KEY, JSON.stringify(SAILC)); } catch (e) {} PORT_DIRTY.add(LIV_SEL); if (CLS.id === LIV_SEL) PORT_DIRTY.add('player'); MENU_VER++; }
+function sailSave() { try { localStorage.setItem(SAIL_KEY, JSON.stringify(SAILC)); } catch (e) {} livStamp(); PORT_DIRTY.add(LIV_SEL); if (CLS.id === LIV_SEL) PORT_DIRTY.add('player'); MENU_VER++; }
 // dessous (carène) : calque vu de dessous, même projection que le pont (u = longueur, étrave à gauche ; v = largeur, tribord en haut),
 // couleur de fond (antifouling) réglable ; traits stockés sous la clé « classe_bot »
 const BOT_DEF = { imoca: '#006970', c40: '#006970', mini: '#006970', o50: '#1f2328' }, BTEX = {};
@@ -5487,7 +5488,7 @@ const LIV_PAL = ['#ffffff', '#111418', '#d62839', '#f4a261', '#ffd60a', '#2a9d8f
 const LIV_BRUSHES = [['XS', 0.0035], ['S', 0.008], ['M', 0.018], ['L', 0.035]]; // fraction de la largeur du patron
 const edRefresh = () => { liveryRefresh(LIV_SEL); liveryDeckRefresh(LIV_SEL); liveryBotRefresh(LIV_SEL); };
 function livSave() {
-  try { localStorage.setItem(LIV_KEY, JSON.stringify(LIV)); } catch (e) { /* stockage plein : le dessin reste pour la session */ }
+  try { localStorage.setItem(LIV_KEY, JSON.stringify(LIV)); } catch (e) { /* stockage plein : le dessin reste pour la session */ } livStamp();
   PORT_DIRTY.add(LIV_SEL); if (CLS.id === LIV_SEL) PORT_DIRTY.add('player'); MENU_VER++;
 }
 // dimensions réelles (m) de chaque pièce : relevées sur la géométrie quand le bateau a été construit, sinon valeurs types
@@ -5750,7 +5751,7 @@ function showMenu(view) {
     <div class="setrow"><div><b>${T('Interface', 'Layout')}</b></div><div class="seg"><button id="mobToggle" class="${isMobile() ? 'on' : ''}">📱 ${T('Téléphone', 'Phone')}</button></div></div>
     <div class="setrow"><div><b>${T('Lumière de cabine', 'Cabin light')}</b><small>${T('Éclairage d’ambiance de la vue Cabine, la nuit. Le rouge préserve la vision nocturne.', 'Ambient lighting in the Cabin view at night. Red preserves night vision.')}</small></div>${seg('cabLight', [['blue', T('Bleu', 'Blue')], ['red', T('Rouge', 'Red')], ['green', T('Vert', 'Green')], ['white', T('Blanc', 'White')], ['off', T('Éteinte', 'Off')]])}</div>
     <div class="setrow"><div><b>${T('Son', 'Sound')}</b></div><div class="seg"><button id="sndToggle" class="${AUD.on ? 'on' : ''}">🔊 ${AUD.on ? T('Activé', 'On') : T('Coupé', 'Off')}</button></div></div>
-    <h3>🌐 ${T('Profil en ligne', 'Online profile')}</h3>${recoveryBlock()}${FOOT}`; }
+    <h3>👤 ${T('Compte', 'Account')}</h3>${acctBlock()}${NET.me && !NET.me.acct ? `<details style="margin-top:10px"><summary style="cursor:pointer;color:#a9c3d6">${T('Code de récupération (profil sans mot de passe)', 'Recovery code (profile without password)')}</summary>${recoveryBlock()}</details>` : ''}${FOOT}`; }
   else html = rxSolo();
   const lsc = $('rxList') ? $('rxList').scrollTop : 0, keepSc = MENU_KEEP_SC; MENU_KEEP_SC = false;
   $('card').innerHTML = html; $('card').classList.toggle('wide', view !== 'pause'); $('card').classList.toggle('rx', view === 'solo' || view === 'multi'); if (keepSc && $('rxList')) $('rxList').scrollTop = lsc;
@@ -5772,7 +5773,7 @@ function showMenu(view) {
   $('card').querySelectorAll('.clsPick [data-cls]').forEach(b => b.onclick = () => { const id = b.dataset.cls; if (CLS.id === id) return; const wasRunning = running; running = false; setClass(id); if (!DAILY.on && GAME.loaded) setupMode(MODE, COURSE.id); if (wasRunning) toast(T(`Classe ${CLS.name} : choisis une course pour repartir`, `${CLS.name}: pick a course to start again`), 2500); showMenu(view); });
   $('card').querySelectorAll('[data-daily]').forEach(bt => bt.onclick = () => { const cl = bt.dataset.dcls; if (cl && CLS.id !== cl) setClass(cl); startDaily(bt.dataset.daily, bt.dataset.week === '1'); });
   $('card').querySelectorAll('[data-board]').forEach(bt => bt.onclick = () => showBoard(bt.dataset.board, bt.dataset.dcls, bt.dataset.week === '1'));
-  bindNetBlock(); bindRecovery();
+  bindNetBlock(); bindRecovery(); bindAcct();
   $('card').querySelectorAll('[data-coast]').forEach(bt => bt.onclick = () => { const c = COURSES[bt.dataset.coast]; solo(); initAudio(); launch(ldInfo(c), () => setupMode('race', c.id), T(`Départ : ${cN(c)} ! ${c.marks.length - 1} marque${c.marks.length > 2 ? 's' : ''} à virer, ≈ ${c.nm} nm.`, `Start: ${cN(c)}! ${c.marks.length - 1} mark${c.marks.length > 2 ? 's' : ''} to round, ≈ ${c.nm} nm.`)); });
   on('goMiniT', () => { solo(); initAudio(); launch(ldInfo(COURSES.minitransat), () => setupMode('race', 'minitransat'), T('Départ de la Mini Transat ! Étape 1 : Les Sables → La Palma (≈ 1 350 nm).', 'Mini Transat start! Leg 1: Les Sables → La Palma (≈ 1,350 nm).')); });
   on('goRace', () => { solo(); initAudio(); launch(ldInfo(COURSES.transat), () => setupMode('race', 'transat'), T('Départ de la transat ! Le routage vers l\'arrivée se calcule (ligne rose sur la carte).', 'Transat start! Routing to the finish is being computed (pink line on the map).')); });
@@ -5979,14 +5980,14 @@ const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rj) => setTimeou
 async function api(path, body) {
   const r = await fetch(NET.base + '/api/' + path, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : { headers: { accept: 'application/json' } });
   let j = null; try { j = await r.json(); } catch (e) {}
-  if (!r.ok || !j) throw new Error((j && j.error) || 'HTTP ' + r.status); return j;
+  if (!r.ok || !j) { const e = new Error((j && j.error) || 'HTTP ' + r.status); e.status = r.status; throw e; } return j;
 }
 async function netInit(n = 0) {
   if (NET.base === null) { NET.checked = true; return; }
   try { const h = await withTimeout(api('health'), 12000); NET.ok = !!(h && h.ok && h.engine === ENGINE_VER); NET.day = h.day; NET.why = h.engine !== ENGINE_VER ? 'version' : ''; } catch (e) { NET.ok = false; }
   NET.checked = true;
   if (!NET.ok && NET.why !== 'version' && n < 4) setTimeout(() => netInit(n + 1), 8000 * (n + 1)); // serveur qui démarre à froid ou réseau coupé : on réessaie
-  if (NET.ok) netFlushPending();
+  if (NET.ok) { netFlushPending(); if (NET.me && NET.me.acct) livPull(); }
   if (MENU_VIEW === 'multi' && !$('overlay').classList.contains('hide') && !running) showMenu('multi');
 }
 const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -6002,16 +6003,18 @@ function netBlock() {
   const box = (h, c = 'rgba(127,163,189,.35)') => `<div class="mode" style="margin:0 0 12px;border-color:${c}">${h}</div>`;
   if (NET.base === null || (NET.checked && !NET.ok)) return box(`<p style="margin:0">📴 <b>${T('Hors ligne', 'Offline')}</b>${NET.why === 'version' ? T(' (nouvelle version du jeu : recharge la page)', ' (new game version: reload the page)') : ''} : ${T('défis et fantômes enregistrés dans ce navigateur. Le classement en ligne fonctionne sur la version hébergée du jeu.', 'challenges and ghosts are stored in this browser. The online leaderboard works on the hosted version of the game.')}</p>`);
   if (!NET.checked) return box(`<p style="margin:0">🌐 ${T('Connexion au classement en ligne…', 'Connecting to the online leaderboard…')}</p>`);
+  if (!NET.me && !NET.edit) return box(`<p style="margin:0 0 8px">🌐 <b>${T('Classement en ligne', 'Online leaderboard')}</b> : ${T('connecte-toi ou crée un compte (pseudo + mot de passe) pour que tes chronos vérifiés soient classés, que tes traces servent de fantômes aux autres et que ta livrée te suive sur tous tes appareils.', 'sign in or create an account (nickname + password) so your verified times are ranked, your tracks become ghosts for others and your livery follows you on every device.')}</p>${acctBlock()}`, 'rgba(255,209,102,.45)');
   if (!NET.me || NET.edit) return box(`<p style="margin:0 0 8px">🌐 <b>${T('Classement en ligne', 'Online leaderboard')}</b> : ${T('choisis un pseudo (3 à 20 caractères) pour que tes chronos vérifiés soient classés et que tes traces servent de fantômes aux autres.', 'pick a nickname (3 to 20 characters) so your verified times are ranked and your tracks become ghosts for others.')}</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><input id="netName" maxlength="20" value="${NET.me ? esc(NET.me.name) : ''}" placeholder="${T('Pseudo', 'Nickname')}" class="tin" style="flex:1;min-width:140px;padding:8px 10px;border-radius:8px;border:1px solid #2c4a63;background:#0b1a26;color:#e8f4ff;font:inherit"><button id="netGo">${NET.me ? T('Renommer', 'Rename') : T('Créer mon profil', 'Create my profile')}</button>${NET.edit ? `<button id="netCancel" class="sec">${T('Annuler', 'Cancel')}</button>` : ''}</div><p id="netErr" style="color:#ff8fab;margin:6px 0 0"></p>`, 'rgba(255,209,102,.45)');
-  return box(`<p style="margin:0">🌐 ${T('En ligne', 'Online')} : <b>${esc(NET.me.name)}</b> · ${T('premier essai du jour contre le top 10, ensuite contre les 10 chronos les plus proches du tien.', 'first attempt of the day against the top 10, then against the 10 times closest to yours.')} <a href="#" id="netRen" style="color:#7fd3ff">${T('changer de pseudo', 'change nickname')}</a></p>`, 'rgba(61,255,154,.4)');
+  return box(`<p style="margin:0">🌐 ${T('En ligne', 'Online')} : <b>${esc(NET.me.name)}</b> · ${T('premier essai du jour contre le top 10, ensuite contre les 10 chronos les plus proches du tien.', 'first attempt of the day against the top 10, then against the 10 times closest to yours.')} <a href="#" id="netRen" style="color:#7fd3ff">${T('changer de pseudo', 'change nickname')}</a>${NET.me.acct ? '' : ` · <a href="#" id="netProt" style="color:#ffd166">🔒 ${T('protéger par un mot de passe', 'protect with a password')}</a>`}</p>`, 'rgba(61,255,154,.4)');
 }
 function bindNetBlock() {
   const go = $('netGo'); if (go) go.onclick = async () => { const n = $('netName').value.trim(); go.disabled = true;
-    try { const r = await api('register', NET.me ? { id: NET.me.id, token: NET.me.token, name: n } : { name: n }); NET.me = { id: r.id, token: NET.me && NET.me.id === r.id ? NET.me.token : r.token, name: r.name }; localStorage.setItem('gl3d_online', JSON.stringify(NET.me)); NET.edit = false; netFlushPending(); showMenu('multi'); }
+    try { const r = await api('register', NET.me ? { id: NET.me.id, token: NET.me.token, name: n } : { name: n }); NET.me = { id: r.id, token: NET.me && NET.me.id === r.id ? NET.me.token : r.token, name: r.name, acct: !!(NET.me && NET.me.id === r.id && NET.me.acct) }; netSaveMe(); NET.edit = false; netFlushPending(); showMenu('multi'); }
     catch (e) { $('netErr').textContent = e.message; go.disabled = false; } };
   if ($('netCancel')) $('netCancel').onclick = () => { NET.edit = false; showMenu('multi'); };
   if ($('netRen')) $('netRen').onclick = e => { e.preventDefault(); NET.edit = true; showMenu('multi'); };
+  if ($('netProt')) $('netProt').onclick = e => { e.preventDefault(); ACC.mode = 'signup'; showMenu('settings'); };
 }
 function netPending(add) { let L = []; try { L = JSON.parse(localStorage.getItem('gl3d_pending')) || []; } catch (e) {} if (add) { L = L.filter(x => !(x.day === add.day && x.course === add.course && x.cls === add.cls && x.T <= add.T)); L.push(add); } try { localStorage.setItem('gl3d_pending', JSON.stringify(L.filter(x => x.day === parisDay() || x.day === weekKey()).slice(-8))); } catch (e) {} return L; }
 async function netSubmit(log, quiet) {
@@ -6054,8 +6057,85 @@ function bindRecovery() {
   if ($('recCopy')) $('recCopy').onclick = async () => { try { await navigator.clipboard.writeText($('recCode').value); $('recMsg').textContent = T('Code copié.', 'Code copied.'); } catch (e) { $('recCode').select(); } };
   if ($('recGo')) $('recGo').onclick = async () => { const v = $('recIn').value.trim(), m = v.match(/^([0-9a-f-]{36})\.([0-9a-f]{64})$/i);
     if (!m) { $('recMsg').textContent = T('Code invalide.', 'Invalid code.'); return; }
-    try { const r = await api('me', { id: m[1], token: m[2] }); NET.me = { id: r.id, name: r.name, token: m[2] }; localStorage.setItem('gl3d_online', JSON.stringify(NET.me)); $('recMsg').textContent = T(`Profil « ${r.name} » restauré.`, `Profile “${r.name}” restored.`); setTimeout(() => showMenu('settings'), 900); }
+    try { const r = await api('me', { id: m[1], token: m[2] }); NET.me = { id: r.id, name: r.name, token: m[2], acct: !!r.account }; netSaveMe(); if (NET.me.acct) livPull(); $('recMsg').textContent = T(`Profil « ${r.name} » restauré.`, `Profile “${r.name}” restored.`); setTimeout(() => showMenu('settings'), 900); }
     catch (e) { $('recMsg').textContent = T('Échec : ', 'Failed: ') + e.message; } };
+}
+/* ----- Compte joueur : pseudo + mot de passe ; la livrée (coque, pont, carène, voiles) est attachée au compte ----- */
+const ACC = { mode: 'login', msg: '', ok: false, syncT: null, sync: '' };
+const LIVAT_KEY = 'gl3d_livery_at'; let LIV_AT = 0; try { LIV_AT = +localStorage.getItem(LIVAT_KEY) || 0; } catch (e) {}
+const netSaveMe = () => { try { if (NET.me) localStorage.setItem('gl3d_online', JSON.stringify(NET.me)); else localStorage.removeItem('gl3d_online'); } catch (e) {} };
+const isAcct = () => !!(NET.me && NET.me.acct && NET.base !== null);
+const livHasAny = () => Object.values(LIV).some(v => v && v.length) || Object.keys(SAILC).length > 0;
+function livStamp() { LIV_AT = Date.now(); try { localStorage.setItem(LIVAT_KEY, String(LIV_AT)); } catch (e) {} if (isAcct()) { clearTimeout(ACC.syncT); ACC.sync = 'wait'; ACC.syncT = setTimeout(livPush, 2500); } }
+async function livPush() {
+  clearTimeout(ACC.syncT); ACC.syncT = null; if (!isAcct()) return true;
+  try { await withTimeout(api('account', { action: 'livery', id: NET.me.id, token: NET.me.token, livery: { liv: LIV, sails: SAILC }, at: LIV_AT || Date.now() }), 20000); ACC.sync = 'ok'; return true; }
+  catch (e) { ACC.sync = 'err'; if (e.status === 401) acctExpired(); else if (e.status === 413) toast(T('Livrée trop lourde pour être enregistrée sur le compte : simplifie le dessin.', 'Livery too heavy to save to your account: simplify the drawing.'), 4000); return false; }
+}
+function livApply(L, at) { // remplace la livrée locale par celle du compte (ou l'efface) et refait les textures
+  LIV = (L && L.liv) || {}; SAILC = (L && L.sails) || {}; LIV_AT = at || 0;
+  try { localStorage.setItem(LIV_KEY, JSON.stringify(LIV)); localStorage.setItem(SAIL_KEY, JSON.stringify(SAILC)); localStorage.setItem(LIVAT_KEY, String(LIV_AT)); } catch (e) {}
+  LIV_CLASSES.forEach(c => { liveryRefresh(c); liveryDeckRefresh(c); liveryBotRefresh(c); PORT_DIRTY.add(c); delete LIV_HIST[c]; delete LIV_FUT[c]; }); PORT_DIRTY.add('player'); MENU_VER++;
+}
+function livMerge(L, atIso) { // la plus récente l'emporte ; un compte vide reçoit la livrée de cet appareil
+  const at = atIso ? Date.parse(atIso) || 0 : 0;
+  if (L && (at >= LIV_AT || !livHasAny())) { livApply(L, at); ACC.sync = 'ok'; } else if (livHasAny()) livPush(); else ACC.sync = 'ok';
+}
+async function livPull() { if (!isAcct()) return; try { const r = await withTimeout(api('account', { action: 'livery', id: NET.me.id, token: NET.me.token }), 15000); livMerge(r.livery, r.liveryAt); if (!$('overlay').classList.contains('hide') && !running && ['settings', 'livery', 'home'].includes(MENU_VIEW)) showMenu(MENU_VIEW); } catch (e) { if (e.status === 401) acctExpired(); } }
+function acctExpired() { if (!NET.me) return; const n = NET.me.name; NET.me = null; netSaveMe(); ACC.mode = 'login'; ACC.prefill = n; toast(T(`Session expirée : reconnecte-toi avec ton mot de passe (${n}).`, `Session expired: sign in again with your password (${n}).`), 5000); }
+async function acctLogout() {
+  if (ACC.syncT || ACC.sync === 'err') { const ok = await livPush(); if (!ok && !confirm(T('Ta dernière modification de livrée n\'a pas pu être enregistrée sur le compte. Te déconnecter quand même ?', 'Your latest livery change could not be saved to your account. Sign out anyway?'))) return; }
+  try { await withTimeout(api('account', { action: 'logout', id: NET.me.id, token: NET.me.token }), 10000); } catch (e) {}
+  ACC.prefill = NET.me.name; NET.me = null; netSaveMe(); livApply(null, 0); ACC.mode = 'login'; ACC.msg = T('Déconnecté. Ta livrée reste sur ton compte.', 'Signed out. Your livery stays on your account.'); ACC.ok = true;
+}
+const accErr = (e, act) => e.status === 401 ? (act === 'login' ? T('Pseudo ou mot de passe incorrect.', 'Wrong nickname or password.') : act === 'password' ? T('Mot de passe actuel incorrect.', 'Current password is wrong.') : T('Session expirée : reconnecte-toi.', 'Session expired: sign in again.'))
+  : e.status === 409 ? (/mot de passe/.test(e.message) ? T('Ce profil a déjà un mot de passe : connecte-toi.', 'This profile already has a password: sign in.') : T('Ce pseudo est déjà pris.', 'This nickname is taken.'))
+  : e.status === 429 ? (act === 'login' ? T('Trop d\'essais : réessaie dans quelques minutes.', 'Too many attempts: try again in a few minutes.') : T('Trop de comptes créés depuis cette connexion aujourd\'hui.', 'Too many accounts created from this connection today.'))
+  : e.status === 400 ? (/mot de passe/.test(e.message) ? T('Mot de passe : 8 caractères minimum.', 'Password: at least 8 characters.') : /pseudo/.test(e.message) ? T('Pseudo : 3 à 20 lettres, chiffres, espaces, . _ - \'', 'Nickname: 3 to 20 letters, digits, spaces, . _ - \'') : e.message)
+  : T('Serveur injoignable, réessaie.', 'Server unreachable, try again.');
+function acctBlock() {
+  if (NET.base === null) return `<p style="color:#a9c3d6">${T('Disponible sur la version hébergée du jeu.', 'Available on the hosted version of the game.')}</p>`;
+  const fld = (id, ph, type, ac, val = '') => `<input id="${id}" type="${type}" autocomplete="${ac}" maxlength="${type === 'password' ? 128 : 20}" placeholder="${ph}" value="${esc(val)}" class="tin" style="flex:1;min-width:150px">`;
+  const msg = `<p id="accMsg" style="margin:6px 0 0;color:${ACC.ok ? '#7dffb0' : '#ff8fab'}">${esc(ACC.msg || '')}</p>`;
+  if (isAcct()) {
+    const sy = ACC.sync === 'err' ? `<span style="color:#ff8fab">⚠ ${T('livrée non synchronisée', 'livery not synced')}</span>` : ACC.sync === 'wait' ? T('livrée : envoi…', 'livery: saving…') : `✓ ${T('livrée synchronisée', 'livery synced')}`;
+    if (ACC.mode === 'pw') return `<p style="margin:0 0 8px">🔒 <b>${esc(NET.me.name)}</b> — ${T('nouveau mot de passe (les autres appareils seront déconnectés)', 'new password (other devices will be signed out)')}</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">${fld('accOld', T('Mot de passe actuel', 'Current password'), 'password', 'current-password')}${fld('accPw', T('Nouveau (8 caractères min.)', 'New (8+ characters)'), 'password', 'new-password')}${fld('accPw2', T('Confirmer', 'Confirm'), 'password', 'new-password')}</div>
+      <div style="display:flex;gap:8px;margin-top:8px"><button id="accGo">${T('Changer', 'Change')}</button><button id="accCancel" class="sec">${T('Annuler', 'Cancel')}</button></div>${msg}`;
+    return `<p style="margin:0 0 8px">🔒 ${T('Connecté', 'Signed in')} : <b>${esc(NET.me.name)}</b> · <small style="color:#a9c3d6">${sy}</small></p>
+      <p style="margin:0 0 8px;color:#a9c3d6;font-size:13px">${T('Ta livrée et tes couleurs de voiles sont enregistrées sur ton compte : connecte-toi sur un autre appareil pour les retrouver.', 'Your livery and sail colours are saved to your account: sign in on another device to get them back.')}</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button id="accPwBtn" class="sec">🔑 ${T('Changer de mot de passe', 'Change password')}</button><button id="accOut" class="sec">↩ ${T('Se déconnecter', 'Sign out')}</button></div>${msg}`;
+  }
+  const up = ACC.mode === 'signup', anon = NET.me && !NET.me.acct;
+  return `<div class="accTabs"><button data-accm="login" class="${up ? '' : 'on'}">${T('Se connecter', 'Sign in')}</button><button data-accm="signup" class="${up ? 'on' : ''}">${anon ? T('Protéger mon profil', 'Protect my profile') : T('Créer un compte', 'Create account')}</button></div>
+    ${up && anon ? `<p style="margin:0 0 8px;color:#a9c3d6;font-size:13px">${T(`Ton profil « ${esc(NET.me.name)} » et ses chronos deviennent un compte : choisis un mot de passe.`, `Your profile “${esc(NET.me.name)}” and its times become an account: choose a password.`)}</p>` : ''}
+    ${!up && anon ? `<p style="margin:0 0 8px;color:#ffd166;font-size:13px">${T(`Se connecter à un autre compte remplace le profil « ${esc(NET.me.name)} » sur cet appareil (garde son code de récupération).`, `Signing in to another account replaces the profile “${esc(NET.me.name)}” on this device (keep its recovery code).`)}</p>` : ''}
+    <form id="accForm" onsubmit="return false" style="display:flex;gap:8px;flex-wrap:wrap">${fld('accName', T('Pseudo', 'Nickname'), 'text', 'username', up && anon ? NET.me.name : (ACC.prefill || ''))}${fld('accPw', up ? T('Mot de passe (8 caractères min.)', 'Password (8+ characters)') : T('Mot de passe', 'Password'), 'password', up ? 'new-password' : 'current-password')}${up ? fld('accPw2', T('Confirmer', 'Confirm'), 'password', 'new-password') : ''}
+    <button id="accGo" type="submit">${up ? (anon ? T('Protéger', 'Protect') : T('Créer mon compte', 'Create my account')) : T('Connexion', 'Sign in')}</button></form>${msg}`;
+}
+function bindAcct() {
+  if (!$('accGo') && !$('accOut') && !$('accPwBtn')) return;
+  const view = MENU_VIEW, again = (m, ok = false) => { ACC.msg = m; ACC.ok = ok; showMenu(view); };
+  $('card').querySelectorAll('[data-accm]').forEach(b => b.onclick = () => { ACC.mode = b.dataset.accm; ACC.msg = ''; showMenu(view); });
+  $('card').querySelectorAll('#accForm input, #accOld, #accPw, #accPw2').forEach(i => i.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); $('accGo').click(); } }));
+  if ($('accPwBtn')) $('accPwBtn').onclick = () => { ACC.mode = 'pw'; ACC.msg = ''; showMenu(view); };
+  if ($('accCancel')) $('accCancel').onclick = () => { ACC.mode = 'login'; ACC.msg = ''; showMenu(view); };
+  if ($('accOut')) $('accOut').onclick = async () => { $('accOut').disabled = true; await acctLogout(); showMenu(view); };
+  const go = $('accGo'); if (!go) return;
+  go.onclick = async () => {
+    const pw = $('accPw').value, pw2 = $('accPw2') ? $('accPw2').value : pw, act = isAcct() ? 'password' : ACC.mode === 'signup' ? 'signup' : 'login';
+    if (pw2 !== pw) { $('accMsg').style.color = '#ff8fab'; $('accMsg').textContent = T('Les deux mots de passe ne correspondent pas.', 'The two passwords don\'t match.'); return; }
+    go.disabled = true; $('accMsg').style.color = '#a9c3d6'; $('accMsg').textContent = '…';
+    try {
+      if (act === 'password') { const r = await api('account', { action: 'password', id: NET.me.id, token: NET.me.token, old: $('accOld').value, password: pw }); NET.me.token = r.token; netSaveMe(); ACC.mode = 'login'; return again(T('Mot de passe changé. Les autres appareils sont déconnectés.', 'Password changed. Other devices are signed out.'), true); }
+      const name = $('accName').value.trim();
+      if (act === 'signup') { const anon = NET.me && !NET.me.acct, r = await api('account', Object.assign({ action: 'signup', name, password: pw }, anon ? { id: NET.me.id, token: NET.me.token } : {}));
+        NET.me = { id: r.id, name: r.name, token: r.token, acct: true }; netSaveMe(); if (livHasAny()) livPush(); else ACC.sync = 'ok'; netFlushPending(); ACC.mode = 'login'; return again(anon ? T(`Profil « ${r.name} » protégé par ton mot de passe. Ta livrée y est enregistrée.`, `Profile “${r.name}” is now protected by your password. Your livery is saved to it.`) : T(`Compte « ${r.name} » créé. Ta livrée y est enregistrée.`, `Account “${r.name}” created. Your livery is saved to it.`), true); }
+      const r = await api('account', { action: 'login', name, password: pw });
+      NET.me = { id: r.id, name: r.name, token: r.token, acct: true }; netSaveMe(); livMerge(r.livery, r.liveryAt); netFlushPending(); ACC.prefill = '';
+      again(T(`Bienvenue ${r.name} !`, `Welcome ${r.name}!`), true);
+    } catch (e) { go.disabled = false; $('accMsg').style.color = '#ff8fab'; $('accMsg').textContent = accErr(e, act); }
+  };
 }
 /* ----- Traduction des textes fixes de l'interface (le français est la langue de base) ----- */
 const I18N = {

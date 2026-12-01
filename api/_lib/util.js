@@ -1,7 +1,7 @@
 'use strict';
 const crypto = require('crypto');
 
-const LIMITS = { submitsPerDay: 40, registersPerIpPerDay: 5, maxLogBytes: 400_000, maxEvents: 20_000 };
+const LIMITS = { submitsPerDay: 40, registersPerIpPerDay: 5, maxLogBytes: 400_000, maxEvents: 20_000, loginFails: 5, lockMinutes: 15, maxSessions: 10, maxLiveryBytes: 300_000 };
 
 // Jour du défi = date à Paris (comme le client)
 function parisDay(d = new Date()) {
@@ -28,6 +28,20 @@ const newToken = () => crypto.randomBytes(32).toString('hex');
 const safeEq = (a, b) => { const A = Buffer.from(String(a)), B = Buffer.from(String(b)); return A.length === B.length && crypto.timingSafeEqual(A, B); };
 const NAME_RE = /^[\p{L}\p{N}][\p{L}\p{N} _.'-]{1,18}[\p{L}\p{N}]$/u;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// Jeton : celui du profil (premier appareil) ou une session ouverte par connexion
+const authOk = (p, token) => { if (!p || !token) return false; const h = sha256(token); return safeEq(p.token_hash, h) || (p.sessions || []).some(x => safeEq(x, h)); };
+// Mots de passe : scrypt avec sel aléatoire (jamais stockés en clair)
+const PASS_MIN = 8, PASS_MAX = 128, SC = { N: 16384, r: 8, p: 1, len: 32 };
+const scryptP = (pw, salt, o) => new Promise((ok, ko) => crypto.scrypt(String(pw).normalize('NFC'), salt, o.len, { N: o.N, r: o.r, p: o.p, maxmem: 64 * 1024 * 1024 }, (e, k) => e ? ko(e) : ok(k)));
+function checkPass(pw) { const s = String(pw || ''); if ([...s].length < PASS_MIN || [...s].length > PASS_MAX) throw new HttpError(400, `mot de passe : ${PASS_MIN} à ${PASS_MAX} caractères`); return s; }
+async function hashPass(pw) { const salt = crypto.randomBytes(16); const k = await scryptP(pw, salt, SC); return `scrypt$${SC.N}$${SC.r}$${SC.p}$${salt.toString('hex')}$${k.toString('hex')}`; }
+async function verifyPass(pw, stored) {
+  const m = String(stored || '').match(/^scrypt\$(\d+)\$(\d+)\$(\d+)\$([0-9a-f]+)\$([0-9a-f]+)$/);
+  if (!m) { await scryptP(pw, 'leurre', SC); return false; } // même durée quand le compte n'existe pas
+  const want = Buffer.from(m[5], 'hex'), k = await scryptP(pw, Buffer.from(m[4], 'hex'), { N: +m[1], r: +m[2], p: +m[3], len: want.length });
+  return crypto.timingSafeEqual(k, want);
+}
 
 function clientIpHash(req) {
   const ip = String(req.headers['x-forwarded-for'] || req.headers['x-real-ip'] || '').split(',')[0].trim() || 'unknown';
@@ -63,4 +77,4 @@ function thinTrace(trace, every = 120) {
   return out;
 }
 
-module.exports = { LIMITS, parisDay, acceptedDays, weekKey, acceptedWeeks, sha256, newToken, safeEq, NAME_RE, UUID_RE, clientIpHash, HttpError, handler, thinTrace };
+module.exports = { authOk, checkPass, hashPass, verifyPass, LIMITS, parisDay, acceptedDays, weekKey, acceptedWeeks, sha256, newToken, safeEq, NAME_RE, UUID_RE, clientIpHash, HttpError, handler, thinTrace };

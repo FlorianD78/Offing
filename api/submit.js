@@ -1,6 +1,6 @@
 'use strict';
 // POST { id, token, log } -> rejoue le journal d'ordres avec le moteur du jeu, enregistre le chrono vérifié
-const { handler, HttpError, UUID_RE, LIMITS, acceptedDays, acceptedWeeks, sha256, safeEq, thinTrace } = require('./_lib/util');
+const { authOk, handler, HttpError, UUID_RE, LIMITS, acceptedDays, acceptedWeeks, sha256, safeEq, thinTrace } = require('./_lib/util');
 const { db } = require('./_lib/db');
 const { loadEngine } = require('./_lib/engine');
 
@@ -23,7 +23,7 @@ module.exports = handler(['POST'], async (req) => {
   }
 
   const p = await db().getPlayer(b.id);
-  if (!p || !safeEq(p.token_hash, sha256(b.token))) throw new HttpError(401, 'profil inconnu');
+  if (!p || !authOk(p, b.token)) throw new HttpError(401, 'profil inconnu');
   const prev = await db().getBest(p.id, log.day, log.course, log.cls);
   if (prev && prev.attempts >= LIMITS.submitsPerDay) throw new HttpError(429, 'trop d\'envois aujourd\'hui sur ce défi');
 
