@@ -4000,13 +4000,13 @@ const boats = BOAT_DEFS.map(d => ({
   name: d.name, isPlayer: !!d.player, skill: d.skill || 1, hyst: d.hyst || 0, every: d.every || 12, strat: d.strat, color: hexCss(d.player ? d.acc : d.hull),
   def: d, visSet: {},
 }));
-const makeBoatOf = (cls, d) => cls === 'imoca' ? makeBoat(d.hull, d.acc, d.name, !!d.player) : cls === 'o50' ? mergeStatic(makeTri(d.hull, d.acc, d.name, !!d.player)) : makeMini(d.hull, d.acc, d.name, !!d.player, cls === 'proto', cls === 'c40');
+const makeBoatOf = (cls, d0) => { const d = d0.player ? Object.assign({}, d0, { name: T('Vous', 'You') }) : d0; return makeBoatOf0(cls, d); }, makeBoatOf0 = (cls, d) => cls === 'imoca' ? makeBoat(d.hull, d.acc, d.name, !!d.player) : cls === 'o50' ? mergeStatic(makeTri(d.hull, d.acc, d.name, !!d.player)) : makeMini(d.hull, d.acc, d.name, !!d.player, cls === 'proto', cls === 'c40');
 boats.forEach(b => { b.vis = b.visSet.imoca = makeBoatOf('imoca', b.def); });
 const player = boats[0];
 const TRAIN_ACCELS = [1, 5, 10, 30];
 let MODE = 'race', active = [], gameT = 0, running = false, paused = false, accel = 300, ACCELS = COURSE.accels, finishedShown = false, realRaceT = 0;
 let markVis = [];
-const buoyVis = TRAIN_BUOYS.map(b => makeMarkVis('Bouée ' + b.name, 0xff9f1c));
+const buoyVis = TRAIN_BUOYS.map(b => makeMarkVis(T('Bouée ', 'Buoy ') + b.name, 0xff9f1c));
 const bestKey = () => 'gl3d_best_' + COURSE.id + (CLS.id === 'imoca' ? '' : '_' + CLS.id);
 function getBest() { try { return parseFloat(localStorage.getItem(bestKey())) || null; } catch (e) { return null; } }
 
@@ -4754,13 +4754,13 @@ function routeAdvice() {
 }
 function fmtIn(sec) { sec = Math.max(0, sec); if (MODE !== 'race' || sec < 3600) return Math.max(1, Math.round(sec / 60)) + ' min'; const d = Math.floor(sec / 86400), h = Math.floor(sec % 86400 / 3600), m = Math.round(sec % 3600 / 60); return d ? `${d} j ${h} h` : `${h} h ${pad(m)}`; }
 const foilState = (a, twa, tws) => foilBoost(a, tws) > 0.02 ? (twa >= 0 ? 'P' : 'S') : '0';
-const foilName = f => f === 'P' ? 'bâbord ▼' : f === 'S' ? 'tribord ▼' : 'relevés';
+const foilName = f => f === 'P' ? T('bâbord ▼', 'port ▼') : f === 'S' ? T('tribord ▼', 'starboard ▼') : T('relevés', 'up');
 const myFoils = () => (player.tgtP > 0.5 && player.tgtS > 0.5) ? 'PS' : player.tgtP > 0.5 ? 'P' : player.tgtS > 0.5 ? 'S' : '0';
 /* Lecture de la route : prochaine manœuvre (virement / empannage), prochain changement de voile, conseil foils */
 function routePlan() {
   const R = ROUTE.nodes, adv = routeAdvice(); if (!R || !adv) return null;
   const w = curWind(), myTwa = norm180(w.twd - player.hdg), rs = Math.sign(adv.twa) || 1;
-  const plan = { adv, turnNow: !isTurnMan(player.man) && !player.queue.some(q => q.type === 'turn') && Math.sign(myTwa) !== rs && Math.abs(adv.twa) > 3, turnNowType: Math.abs(myTwa) + Math.abs(adv.twa) < 180 ? 'Virement' : 'Empannage', turn: null, sail: null, foilNow: foilState(Math.abs(adv.twa), adv.twa, w.tws), foilNext: null };
+  const plan = { adv, turnNow: !isTurnMan(player.man) && !player.queue.some(q => q.type === 'turn') && Math.sign(myTwa) !== rs && Math.abs(adv.twa) > 3, turnNowType: Math.abs(myTwa) + Math.abs(adv.twa) < 180 ? T('Virement', 'Tack') : T('Empannage', 'Gybe'), turn: null, sail: null, foilNow: foilState(Math.abs(adv.twa), adv.twa, w.tws), foilNext: null };
   let sign = rs, sail = adv.sail, foil = plan.foilNow, prevA = Math.abs(adv.twa);
   for (let j = adv.bi + 2; j < R.length; j++) {
     const n = R[j], a = Math.abs(n.twa), sg = Math.sign(n.twa) || sign, dt = R[j - 1].t - adv.tNear;
@@ -5215,7 +5215,8 @@ function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.asp
 addEventListener('resize', resize);
 function allure(a) { return a < 32 ? T('Face au vent', 'Head to wind') : a < 60 ? T('Près', 'Close-hauled') : a < 80 ? T('Bon plein', 'Close reach') : a < 100 ? T('Travers', 'Beam reach') : a < 140 ? T('Largue', 'Broad reach') : a < 165 ? T('Grand largue', 'Deep reach') : T('Vent arrière', 'Running'); }
 function row(l, v) { return `<div class="row"><span>${l}</span><b>${v}</b></div>`; }
-const twaTxt = t => `${Math.round(Math.abs(t))}° ${t >= 0 ? 'Tb' : 'Bd'}`;
+const twaTxt = t => `${Math.round(Math.abs(t))}° ${t >= 0 ? T('Tb', 'Stb') : T('Bd', 'Port')}`;
+const ordEn = r => r + (r % 100 >= 11 && r % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][r % 10] || 'th');
 const RALERT = { warned: null, nowState: false };
 function updateRouteBanner() {
   const el = $('rnext'), pl = (ROUTE.nodes && !player.finished) ? routePlan() : null, qa = $('qAdv');
@@ -5224,7 +5225,7 @@ function updateRouteBanner() {
     qa.classList.remove('off'); qa.classList.toggle('ok', !!ok); qa.textContent = ok ? `✓ ${twaTxt(ad.twa)}` : same ? `🧭 ${twaTxt(ad.twa)}` : `⟲ ${twaTxt(ad.twa)}`; }
   const lead = MODE === 'race' ? 1800 : 90, soon = pl.turn && pl.turn.dt <= lead;
   let txt;
-  if (pl.turnNow) txt = `🧭 <b>${pl.turnNowType} maintenant</b> ${isMobile() ? T('· touche ici', '· tap here') : T('(Espace)', '(Space)')} · ensuite foil <b>${foilName(foilState(Math.abs(pl.adv.twa), pl.adv.twa, curWind().tws))}</b>`;
+  if (pl.turnNow) txt = `🧭 <b>${pl.turnNowType} ${T('maintenant', 'now')}</b> ${isMobile() ? T('· touche ici', '· tap here') : T('(Espace)', '(Space)')} · ${T('ensuite foil', 'then foil')} <b>${foilName(foilState(Math.abs(pl.adv.twa), pl.adv.twa, curWind().tws))}</b>`;
   else txt = `🧭 ${pl.turn ? `${pl.turn.type} ${T('dans', 'in')} <b>${fmtIn(pl.turn.dt)}</b>` : T('Pas de manœuvre prévue', 'No manoeuvre planned')} · foil <b>${foilName(pl.foilNow)}</b>${pl.foilOk ? ' ✓' : ' <b style="color:#ffb36b">⚠</b>'}${pl.sail && pl.sail.dt < (MODE === 'race' ? 3 * 3600 : 300) ? ` · ${SAILS[pl.sail.to].name} dans ${fmtIn(pl.sail.dt)}` : ''}`;
   el.innerHTML = txt; el.className = 'on' + (pl.turnNow || soon ? ' now' : '');
   // alertes : une fois à l'approche, une fois au moment de la manœuvre
@@ -5286,10 +5287,10 @@ function updateHUD() {
   if (isMobile()) {
     const cell = (l, v, c) => `<div><small>${l}</small><b${c ? ` style="color:${c}"` : ''}>${v}</b></div>`;
     let last;
-    if (MODE === 'race') { const mk = curMarks()[player.mi], r = rankOf(player); last = cell(mk ? `${r}${r === 1 ? 'ER' : 'E'} · MARQUE` : 'ARRIVÉ', mk ? gcDist(player.lat, player.lon, mk.lat, mk.lon).toFixed(0) + ' nm' : '✓'); }
-    else last = cell('BOUÉES', `${TRAIN_BUOYS.filter(b => b.done).length}/${TRAIN_BUOYS.length}`);
+    if (MODE === 'race') { const mk = curMarks()[player.mi], r = rankOf(player); last = cell(mk ? (LANG === 'en' ? `${ordEn(r)} · MARK` : `${r}${r === 1 ? 'ER' : 'E'} · MARQUE`) : T('ARRIVÉ', 'FINISHED'), mk ? gcDist(player.lat, player.lon, mk.lat, mk.lon).toFixed(0) + ' nm' : '✓'); }
+    else last = cell(T('BOUÉES', 'BUOYS'), `${TRAIN_BUOYS.filter(b => b.done).length}/${TRAIN_BUOYS.length}`);
     const potM = bestFull(a, w.tws), pc = potM > 0.5 ? Math.round(player.spd / potM * 100) : 0, pcC = pc >= 97 ? '#5dff9e' : pc >= 90 ? '#ffd166' : '#ff8a6b';
-    $('mstrip').innerHTML = cell('VITESSE', (player.dspd || player.spd).toFixed(1) + (pc ? `<i style="color:${pcC}">${pc}%</i>` : '')) + cell('TWA', twaTxt(twa), twa >= 0 ? '#5dff9e' : '#ff6b6b') + cell('VENT', w.tws.toFixed(0) + ' nd', `rgb(${windRGB(w.tws).join(',')})`) + cell('CAP', Math.round(player.hdg) + '°') + last;
+    $('mstrip').innerHTML = cell(T('VITESSE', 'SPEED'), (player.dspd || player.spd).toFixed(1) + (pc ? `<i style="color:${pcC}">${pc}%</i>` : '')) + cell('TWA', twaTxt(twa), twa >= 0 ? '#5dff9e' : '#ff6b6b') + cell(T('VENT', 'WIND'), w.tws.toFixed(0) + T(' nd', ' kn'), `rgb(${windRGB(w.tws).join(',')})`) + cell(T('CAP', 'HDG'), Math.round(player.hdg) + '°') + last;
     $('tabPause').classList.toggle('on', paused); $('tabCam').classList.toggle('on', cam.mode !== 'chase');
     $('qPilot').classList.toggle('on', !!(ROUTE.follow && ROUTE.nodes)); $('qAcc').textContent = (paused ? '⏸ ' : '⏩ ') + accelLabel(accel);
   }
@@ -5345,7 +5346,7 @@ function updateHUD() {
   const best = CLS.load ? safeSail(player, a, w.tws) : bestSail(a, w.tws), ps = plannedSail(player); [...sailBtns, ...msailBtns].forEach((b, i0) => { const i = i0 % 3; b.classList.toggle('on', i === player.sail); b.classList.toggle('pending', i === ps && i !== player.sail); b.querySelector('.star').style.display = i === best ? 'block' : 'none'; });
   const leeP = twa >= 0, useful = foilBoost(a, w.tws) > 0.02;
   [[$('foilP'), 'Bâbord', player.foilP, player.tgtP, leeP], [$('foilS'), 'Tribord', player.foilS, player.tgtS, !leeP]].forEach(([el, nm, v, tg, isLee]) => {
-    const moving = Math.abs(v - tg) > 0.01; el.textContent = `${isMobile() ? (nm === 'Bâbord' ? 'Bd' : 'Tb') : nm} ${moving ? (tg > v ? '⇣ ' : '⇡ ') + Math.round(v * 100) + '%' : (v > 0.5 ? '▼ baissé' : '▲ relevé')}`;
+    const moving = Math.abs(v - tg) > 0.01; el.textContent = `${nm === 'Bâbord' ? (isMobile() ? T('Bd', 'Port') : T('Bâbord', 'Port')) : (isMobile() ? T('Tb', 'Stb') : T('Tribord', 'Starboard'))} ${moving ? (tg > v ? '⇣ ' : '⇡ ') + Math.round(v * 100) + '%' : (v > 0.5 ? T('▼ baissé', '▼ down') : T('▲ relevé', '▲ up'))}`;
     el.classList.remove('good', 'bad'); const cls = (v > 0.5 || tg > 0.5) ? (isLee && useful ? 'good' : (!isLee ? 'bad' : '')) : ''; if (cls) el.classList.add(cls);
   });
   const lee = leeP ? player.foilP : player.foilS, wnd = leeP ? player.foilS : player.foilP, ff = foilFactor(lee * (CLS.foils && player.flyK !== undefined ? player.flyK : 1), wnd, a, w.tws);
@@ -6050,6 +6051,8 @@ function applyStaticLang() {
     if (el.title) { if (el.__ttl === undefined) el.__ttl = el.title; el.title = LANG === 'en' ? (I18N[el.__ttl] || el.__ttl) : el.__ttl; }
     el.childNodes.forEach(n => { if (n.nodeType === 3) { if (n.__fr === undefined) n.__fr = n.nodeValue; const k = n.__fr.trim(); if (k && I18N[k]) n.nodeValue = LANG === 'en' ? n.__fr.replace(k, I18N[k]) : n.__fr; } else if (n.nodeType === 1 && n.tagName !== 'SCRIPT' && n.tagName !== 'CANVAS') walk(n); }); };
   try { walk(document.body); } catch (e) {}
+  try { const bp = $('balPad'); bp.querySelector('.l').innerHTML = T('bâ-<br>bord', 'port'); bp.querySelector('.r').innerHTML = T('tri-<br>bord', 'stbd'); } catch (e) {}
+  try { $('qPilot').textContent = T('🤖 Pilote', '🤖 Autopilot'); } catch (e) {}
 }
 
 const dailyPfx = () => DAILY.week ? 'gl3d_week_' : 'gl3d_daily_', dailyKey = () => `${dailyPfx()}${DAILY.day}_${COURSE.id}_${CLS.id}`;
