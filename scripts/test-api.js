@@ -106,5 +106,11 @@ async function call(file, { method = 'GET', body, query = {}, headers = {} } = {
   r = await acc({ action: 'login', name: 'Marin', password: 'motdepasse' }); assert.equal(r.status, 429, 'compte bloqué un moment');
   r = await acc({ action: 'bidule' }); assert.equal(r.status, 400);
   console.log('✅ comptes : création, connexion, sessions, livrée, mot de passe, blocage OK');
+  // ---- événement (Course de Noël) : clé fixe, toutes classes, envoi hors période refusé ----
+  r = await call('leaderboard.js', { query: { course: 'noel', cls: 'o50', week: '1' } }); assert.equal(r.status, 200); assert.equal(r.json.day, '2026-12-25', 'classement de l\'événement sur sa clé');
+  r = await call('ghosts.js', { query: { course: 'noel', cls: 'c40', week: '1' } }); assert.equal(r.status, 200);
+  r = await call('leaderboard.js', { query: { course: 'noel', cls: 'imoca' } }); assert.equal(r.status, 400, 'l\'événement n\'est pas un défi du jour');
+  r = await call('submit.js', { method: 'POST', body: { id: A.id, token: A.token, log: { v: 1, eng: 1, day: '2026-11-30', week: '2026-11-30', course: 'noel', cls: 'imoca', ev: [] } } }); assert.equal(r.status, 400, 'journal d\'événement avec une mauvaise clé');
+  console.log('✅ événement : clé, classement, fantômes, refus hors clé OK');
   console.log('✅ register / submit / ghosts / leaderboard / cron OK');
 })().catch(e => { console.error('❌', e); process.exit(1); });
