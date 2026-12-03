@@ -54,7 +54,38 @@ button{font:inherit;color:#eaf4fb;background:rgba(255,255,255,.08);border:1px so
 button:hover{background:rgba(255,255,255,.17)}
 #mcBtn{position:fixed;left:50%;transform:translateX(-50%);top:calc(12px + env(safe-area-inset-top));z-index:5;background:rgba(8,14,20,.72);backdrop-filter:blur(6px);padding:8px 14px;font-size:13px}
 #mcBtn.on{background:rgba(160,30,24,.8)}
+#card .mmnav button.xmasBtn{background:linear-gradient(100deg,rgba(200,16,46,.55),rgba(31,138,76,.5));border-color:rgba(255,220,220,.5)}#card .mmnav button.xmasBtn b{color:#fff}
+.rxBadge.xm{background:linear-gradient(90deg,#c8102e,#1f8a4c);color:#fff}
+.go button.share{background:linear-gradient(#ffd166,#f2b632);color:#1b1405;border-color:#ffe08a;font-weight:800}
 .accTabs{display:flex;gap:6px;margin-bottom:8px}.accTabs button{flex:1;padding:6px 8px!important;font-size:13px!important;margin:0!important;background:rgba(255,255,255,.06)!important;border:1px solid rgba(255,255,255,.14)!important}.accTabs button.on{background:#1f8fd6!important;border-color:#55b8f7!important}
+
+/* ===== Interface téléphone : barre par glissé, actions en un geste, commandes compactes ===== */
+#frWrap{display:contents}#steerLine{display:none}
+body.mobile #steerLine{display:flex}
+#steerTape{position:relative;flex:1;height:56px;border-radius:12px;background:linear-gradient(#0f2539,#091826);border:1px solid rgba(255,255,255,.16);overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;cursor:ew-resize}
+#steerTape.drag{border-color:#7fd3ff;box-shadow:0 0 0 2px rgba(127,211,255,.25) inset}
+#steerTape.lock{border-color:rgba(255,79,216,.55)}
+#stCv{position:absolute;inset:0;width:100%;height:100%;display:block}
+body.mobile #steerBtns{display:none!important}
+body.mobile #mquick{gap:4px}
+body.mobile #mquick button{flex:1;min-width:0;font-size:12.5px!important;padding:2px 3px!important}
+body.mobile #mquick #tackBtn{flex:1.45;background:rgba(255,209,102,.16);border-color:rgba(255,209,102,.5);font-weight:700}
+body.mobile #mquick #vmgBtn{flex:.8}
+body.mobile #mquick #qPilot{flex:.95}body.mobile #mquick #qAdv{flex:1.25!important}
+body.mobile #frWrap{display:flex;gap:4px;align-items:stretch}
+body.mobile #frWrap .line{flex:1;min-width:0;display:flex}
+body.mobile #frWrap #foilLine{flex:3.3}body.mobile #frWrap #reefLine{flex:2}body.mobile #frWrap #foilSwap{flex:1.25}
+body.mobile #frWrap .line>button,body.mobile #frWrap>button{min-height:38px!important;font-size:12.5px!important;padding:2px 3px!important;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.mobile #reefTxt{font-size:11px;min-width:0;align-self:center;padding:0 2px}
+body.mobile #frWrap>#mBal{flex:.75;margin:0}body.mobile #mBal.on{background:rgba(93,255,158,.2);border-color:rgba(93,255,158,.6)}
+body.mobile #msails button{min-height:40px!important}
+body.mobile #balLine{display:none}body.mobile #br #balLine{display:flex;flex-wrap:wrap;margin-top:8px}
+body.mobile #rnext,body.mobile #man{position:absolute;left:6px;right:6px;bottom:calc(100% + 6px);margin:0!important;border-radius:10px;background:rgba(8,22,36,.88);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);box-shadow:0 4px 14px rgba(0,0,0,.35)}
+body.mobile #man{bottom:calc(100% + 46px);padding:5px 8px}
+body.mobile #rnext:not(.on){display:none}
+body.mobile.fold #frWrap{display:none!important}
+body.mobile .mtabs button{min-height:38px!important}
+@media (max-height:520px) and (orientation:landscape){ body.mobile #steerTape{height:48px} body.mobile #rnext,body.mobile #man{position:static} }
 body.mobile #mcBtn{top:calc(env(safe-area-inset-top) + 92px);left:12px;transform:none;padding:7px 11px;font-size:12px}
 body.adfilm #mcBtn{display:none!important}
 button.on{background:#1f8fd6;border-color:#55b8f7}
@@ -404,7 +435,8 @@ body.mobile .card.rx{height:auto;max-height:calc(100dvh - 32px);overflow:auto;di
 </div>
 
 <div id="bc" class="panel">
-  <div class="line">
+  <div class="line mob" id="steerLine"><div id="steerTape" title="Glisse pour barrer · touche à gauche/droite : 1° · touche au centre : verrou TWA/cap"><canvas id="stCv"></canvas></div></div>
+  <div class="line" id="steerBtns">
     <button class="desk" data-steer="-10" title="10° à bâbord">«10</button>
     <button data-steer="-1" title="1° à bâbord (← / Q)">‹1</button>
     <button id="mode" title="Verrouiller le cap ou l'angle au vent (T)">TWA 🔒</button>
@@ -415,7 +447,7 @@ body.mobile .card.rx{height:auto;max-height:calc(100dvh - 32px);overflow:auto;di
   </div>
   <div class="line mob" id="mquick"><button id="qAdv">🧭 –</button><button id="qPilot">🤖 Pilote</button><button id="qAcc">⏩ –</button></div>
   <div class="line mob" id="msails"></div>
-  <div class="line" id="foilLine">
+  <div id="frWrap"><div class="line" id="foilLine">
     <span class="lbl">FOILS</span>
     <button class="foil" id="foilP" title="Foil bâbord (B)">Bâbord ▲</button>
     <button class="foil" id="foilS" title="Foil tribord (N)">Tribord ▲</button>
@@ -426,7 +458,7 @@ body.mobile .card.rx{height:auto;max-height:calc(100dvh - 32px);overflow:auto;di
     <button id="reefM" title="Larguer un ris (O)">− ris</button>
     <span id="reefTxt" class="reefTxt">0 ris</span>
     <button id="reefP" title="Prendre un ris (I)">+ ris</button>
-  </div>
+  </div><button id="mBal" class="mob" title="Matossage automatique">⚖ Auto</button></div>
   <div id="foilHint">–</div>
   <div class="line" id="balLine">
     <span class="lbl" title="Matossage : déplace le poids à bord (Z/S avant-arrière, W/E bâbord-tribord, U auto)">MATOS.</span>
@@ -519,7 +551,10 @@ const GFX_PRESETS = {
   med: { pr: 1.25, shadows: 1024, oceanA: 220, oceanK: 1.04, parts: 0.7, fogK: 1 },
   high: { pr: 2, shadows: 2048, oceanA: 288, oceanK: 1.032, parts: 1, fogK: 1 },
 };
-const autoGfx = () => { const mob = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent), cores = navigator.hardwareConcurrency || 4; return mob ? (cores >= 8 ? 'med' : 'low') : cores >= 8 ? 'high' : 'med'; };
+const GFX_ORDER = ['low', 'med', 'high'];
+let GFX_CAP = 'high'; try { GFX_CAP = localStorage.getItem('gl3d_gfxcap') || 'high'; } catch (e) {}
+const autoGfx = () => { const mob = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent), cores = navigator.hardwareConcurrency || 4, lv = mob ? (cores >= 8 ? 'med' : 'low') : cores >= 8 ? 'high' : 'med';
+  return GFX_ORDER[Math.min(GFX_ORDER.indexOf(lv), Math.max(0, GFX_ORDER.indexOf(GFX_CAP)))]; };
 const GFX = { level: 'med', halo: SETTINGS.halo, shore: SETTINGS.shore };
 function fmtClock(s) { s = Math.max(0, Math.floor(s)); return `${pad(Math.floor(s / 3600))}:${pad(Math.floor(s % 3600 / 60))}:${pad(s % 60)}`; }
 
@@ -3918,6 +3953,18 @@ COURSES.capvert = { id: 'capvert', week: true, name: 'Las Palmas → Mindelo', e
 COURSES.antilles = { id: 'antilles', week: true, name: 'Caraïbes 450 : Antigua → Martinique → Antigua', en: 'Caribbean 450: Antigua → Martinique → Antigua', title: 'CARAÏBES 450', zone: 'Antilles (alizés)', zoneEn: 'West Indies (trade winds)', start: { lat: 16.88, lon: -61.86 }, firstWp: [17.85, -61.6],
   marks: [{ name: 'Barbuda (nord)', en: 'Barbuda (north)', lat: 17.86, lon: -61.8, r: 1.2 }, { name: 'Basse-Terre (ouest)', en: 'Basse-Terre (west)', lat: 16.15, lon: -62.02, r: 1.2 }, { name: 'Martinique (sud)', en: 'Martinique (south)', lat: 14.22, lon: -60.9, r: 1.5 },
     { name: 'Arrivée · English Harbour', en: 'Finish · English Harbour', lat: 16.9, lon: -61.72, r: 1.2, finish: true }], accels: [30, 60, 120, 240], defAccel: 120, accelsMini: [60, 120, 240, 480], defAccelMini: 240, box: [13.8, 18.3, -62.8, -60.3] };
+/* ===== Événement : Course de Noël (même météo pour tous pendant tout l'événement, un classement par classe, toutes classes) =====
+   La ligne EVENT est lue telle quelle par le serveur (api/_lib/meta.js) : garder ce format. */
+const EVENT = { id: 'noel', course: 'noel', key: '2026-12-25', from: '2026-12-03', to: '2027-01-05' };
+const eventOn = (d = new Date()) => { const day = parisDay(d); return day >= EVENT.from && day <= EVENT.to; };
+const XMAS = { id: EVENT.course, sails: { main: '#c8102e', jib: '#f4f1ea', spi: '#1f8a4c', acc: '#c8102e', pat: 'diag', patc: '#f4f1ea' } };
+COURSES.noel = { id: 'noel', week: true, event: true, name: 'Course de Noël : Cherbourg → Bergen', en: 'Christmas Race: Cherbourg → Bergen', title: 'COURSE DE NOËL', zone: 'Manche et mer du Nord', zoneEn: 'Channel & North Sea', start: { lat: 49.74, lon: -1.6 }, firstWp: [50.4, 0.4],
+  marks: [{ name: 'Pas de Calais · bouée Varne', en: 'Dover Strait · Varne buoy', lat: 51.0, lon: 1.42, r: 2 }, { name: 'Bouée des Rois mages · Brown Ridge', en: 'Three Kings buoy · Brown Ridge', lat: 52.75, lon: 3.1, r: 2.5 },
+    { name: 'Étoile du Nord · Dogger Bank', en: 'North Star · Dogger Bank', lat: 55.0, lon: 3.0, r: 2.5 }, { name: 'Sapin d\'Ekofisk', en: 'Ekofisk Christmas tree', lat: 56.6, lon: 3.3, r: 2.5 },
+    { name: 'Arrivée · Bergen', en: 'Finish · Bergen', lat: 60.2, lon: 4.6, r: 2, finish: true }],
+  accels: [60, 120, 240, 480], defAccel: 240, accelsMini: [120, 240, 480, 900], defAccelMini: 480, box: [48.6, 61.6, -7.5, 10.0] };
+{ const c = COURSES.noel; let d = 0, p = c.start; c.marks.forEach(m => { d += gcDist(p.lat, p.lon, m.lat, m.lon); p = m; }); c.nm = Math.round(d / 10) * 10; }
+const weekOf = id => id === EVENT.course ? EVENT.key : weekKey();
 const WEEKLY_POOL = ['fastnet', 'gascogne', 'lmadere', 'horta', 'canaries', 'capvert', 'antilles'];
 WEEKLY_POOL.forEach(id => { const c = COURSES[id]; c.week = true; let d = 0, p = c.start; c.marks.forEach(m => { d += gcDist(p.lat, p.lon, m.lat, m.lon); p = m; }); c.nm = Math.round(d / 10) * 10; });
 // semaine = date (Paris) du lundi ; tirage par la date, jamais deux fois de suite le même parcours
@@ -4990,14 +5037,78 @@ function mapFit() { if (MODE === 'race') { const b = COURSE.box; fitBox(b[0], b[
 function mapBoat() { view.cLon = player.lon; view.cMy = mercY(player.lat); if (MODE === 'race') view.zoom = Math.max(view.zoom, COURSE.id === 'fastnet' ? 250 : 40); windDirty = true; }
 const isMobile = () => document.body.classList.contains('mobile');
 function setSheet(name) { const b = document.body, cur = b.classList.contains('sheet-' + name); b.classList.remove('sheet-course', 'sheet-sails'); if (name && !cur) { b.classList.add('sheet-' + name); if (isMobile()) setMapView('mini'); } $('tabCourse').classList.toggle('on', b.classList.contains('sheet-course')); $('tabSails').classList.toggle('on', b.classList.contains('sheet-sails')); requestAnimationFrame(sizeCanvases); }
+/* ----- Barre par glissé (téléphone) : un glissé = un coup de barre de plusieurs degrés, sans relâcher ;
+   toucher à gauche / à droite = 1° (maintenir répète), toucher au centre = verrou TWA / cap. La bande montre l'angle au vent :
+   zone interdite (face au vent), angles VMG optimaux (vert) et angle conseillé par le routeur (rose). ----- */
+const STAPE = { px: 6, drag: null, adv: null, rep: 0, repT: 0, lastBuzz: 0, w: 0, h: 0 };
+function drawTape() {
+  const cv = $('stCv'); if (!cv || !isMobile()) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2), r = cv.getBoundingClientRect(); if (!r.width) return;
+  if (cv.width !== Math.round(r.width * dpr) || cv.height !== Math.round(r.height * dpr)) { cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); }
+  const g = cv.getContext('2d'), W = r.width, H = r.height; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  const w = curWind(), twa = norm180(w.twd - player.hdg), lock = player.mode === 'twa', ppd = 4.2, cx = W / 2;
+  // la bande défile comme un compas : à droite = barrer à tribord (le TWA diminue)
+  const X = a => cx + norm180(twa - a) * ppd;
+  // zone face au vent
+  [[-35, 35]].forEach(([a0, a1]) => { for (let a = a0; a < a1; a += 1) { const x = X(a); if (x > -5 && x < W + 5) { g.fillStyle = 'rgba(255,80,80,.16)'; g.fillRect(x - ppd / 2, 0, ppd + 0.5, H); } } });
+  // graduations
+  g.lineWidth = 1; g.font = '600 10px system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'top';
+  const a0 = Math.round(twa - W / ppd / 2) - 2, a1 = Math.round(twa + W / ppd / 2) + 2;
+  for (let a = Math.ceil(a0 / 5) * 5; a <= a1; a += 5) {
+    const x = X(a), n = norm180(a), big = n % 30 === 0; g.strokeStyle = big ? 'rgba(255,255,255,.55)' : 'rgba(255,255,255,.22)';
+    g.beginPath(); g.moveTo(x, H); g.lineTo(x, H - (big ? 14 : 7)); g.stroke();
+    if (big) { g.fillStyle = n === 0 || Math.abs(n) === 180 ? 'rgba(255,255,255,.5)' : n > 0 ? 'rgba(93,255,158,.75)' : 'rgba(255,107,107,.8)'; g.fillText(Math.abs(n) + '', x, H - 27); }
+  }
+  // angles VMG optimaux (près et portant) des deux bords
+  const tri = (x, col, up) => { g.fillStyle = col; g.beginPath(); if (up) { g.moveTo(x, H - 16); g.lineTo(x - 6, H - 4); g.lineTo(x + 6, H - 4); } else { g.moveTo(x, 13); g.lineTo(x - 6, 2); g.lineTo(x + 6, 2); } g.fill(); };
+  try { const up = vmgOpt(w.tws, true).ang, dn = vmgOpt(w.tws, false).ang; [up, -up, dn, -dn].forEach(a => tri(X(a), 'rgba(93,255,158,.9)', true)); } catch (e) {}
+  if (STAPE.adv != null && ROUTE.nodes) tri(X(STAPE.adv), '#ff4fd8', false);
+  // aiguille et lecture
+  g.fillStyle = lock ? '#ff4fd8' : '#ffd166'; g.fillRect(cx - 1.5, 0, 3, H);
+  const tx = lock ? `🔒 TWA ${twaTxt(twa)}` : `${T('CAP', 'HDG')} ${Math.round(player.hdg)}° · ${twaTxt(twa)}`;
+  g.font = '800 16px system-ui,sans-serif'; g.textBaseline = 'middle'; const tw = g.measureText(tx).width;
+  g.fillStyle = 'rgba(6,16,26,.88)'; roundRect(g, cx - tw / 2 - 10, 6, tw + 20, 24, 8); g.fill();
+  g.fillStyle = '#fff'; g.fillText(tx, cx, 18.5);
+  g.font = '600 10px system-ui,sans-serif'; g.fillStyle = '#a9c3d6'; g.textAlign = 'left'; g.fillText('◀', 6, H / 2); g.textAlign = 'right'; g.fillText('▶', W - 6, H / 2);
+  g.textAlign = 'center';
+  $('steerTape').classList.toggle('lock', lock);
+}
+function tapeStep(n) { if (!n) return; steer(n); const t = performance.now(); if (t - STAPE.lastBuzz > 45) { STAPE.lastBuzz = t; buzz(4); } drawTape(); }
+(function bindTape() {
+  const el = $('steerTape'); if (!el) return;
+  const stopRep = () => { clearTimeout(STAPE.repT); clearInterval(STAPE.rep); STAPE.repT = STAPE.rep = 0; };
+  el.addEventListener('pointerdown', e => {
+    e.preventDefault(); try { el.setPointerCapture(e.pointerId); } catch (er) {}
+    const r = el.getBoundingClientRect(), zone = (e.clientX - r.left) / r.width;
+    STAPE.drag = { x: e.clientX, x0: e.clientX, t: performance.now(), moved: false, acc: 0, zone };
+    if (zone < 0.22 || zone > 0.78) { const d = zone < 0.22 ? -1 : 1; STAPE.repT = setTimeout(() => { STAPE.drag && (STAPE.drag.rep = true); STAPE.rep = setInterval(() => tapeStep(d), 110); }, 380); }
+  });
+  el.addEventListener('pointermove', e => {
+    const D = STAPE.drag; if (!D) return; const dx = e.clientX - D.x;
+    if (!D.moved && Math.abs(e.clientX - D.x0) > 7) { D.moved = true; stopRep(); el.classList.add('drag'); }
+    if (!D.moved) return;
+    D.acc += dx / STAPE.px; D.x = e.clientX; const n = D.acc > 0 ? Math.floor(D.acc) : Math.ceil(D.acc); if (n) { D.acc -= n; tapeStep(n); }
+  });
+  const up = e => {
+    const D = STAPE.drag; STAPE.drag = null; el.classList.remove('drag'); const wasRep = D && D.rep; stopRep(); if (!D || D.moved || wasRep) return;
+    if (D.zone < 0.22) tapeStep(-1); else if (D.zone > 0.78) tapeStep(1); else { toggleMode(); buzz(12); drawTape(); toast(player.mode === 'twa' ? T('Angle au vent verrouillé', 'Wind angle locked') : T('Cap verrouillé', 'Heading locked'), 1200); }
+  };
+  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+})();
+// commandes téléphone : virer et VMG rejoignent la rangée d'actions ; le matossage complet passe dans la feuille Réglages
+function mobileLayout(on) {
+  const q = $('mquick'), L = $('steerBtns');
+  if (on) { q.insertBefore($('vmgBtn'), q.firstChild); q.insertBefore($('tackBtn'), q.firstChild); }
+  else { L.appendChild($('tackBtn')); L.appendChild($('vmgBtn')); }
+}
+$('mBal').onclick = () => { $('balAuto').click(); buzz(10); };
 function setMobile(on, quiet) {
-  document.body.classList.toggle('mobile', on); setSheet(null);
+  document.body.classList.toggle('mobile', on); setSheet(null); mobileLayout(on);
   try { localStorage.setItem('gl3d_mobile', on ? '1' : '0'); } catch (e) {}
   applyGfx(SETTINGS.gfx);
   if (on && $('tr').classList.contains('big')) $('tr').classList.remove('big');
   cam.dist = on ? Math.max(cam.dist, 120) : cam.dist; cam.elev = on ? Math.max(cam.elev, 16) : cam.elev;
   if (on) { let f = null; try { f = localStorage.getItem('gl3d_fold'); } catch (e) {} setFold(f === '1'); } else document.body.classList.remove('fold');
-  document.querySelector('[data-steer="-1"]').textContent = on ? '◀' : '‹1'; document.querySelector('[data-steer="1"]').textContent = on ? '▶' : '1›';
   resize(); updateBcH(); mapFit();
   if (!quiet) toast(on ? 'Interface téléphone activée' : 'Interface ordinateur activée', 1500);
 }
@@ -5251,8 +5362,8 @@ const ordEn = r => r + (r % 100 >= 11 && r % 100 <= 13 ? 'th' : ['th', 'st', 'nd
 const RALERT = { warned: null, nowState: false };
 function updateRouteBanner() {
   const el = $('rnext'), pl = (ROUTE.nodes && !player.finished) ? routePlan() : null, qa = $('qAdv');
-  if (!pl) { el.className = ''; RALERT.nowState = false; qa.classList.remove('ok'); qa.classList.add('off'); qa.textContent = ROUTE.nodes ? '🧭 –' : T('🧭 Router', '🧭 Route'); return; }
-  { const ad = pl.adv, cur = norm180(curWind().twd - player.hdg), same = Math.sign(ad.twa) === Math.sign(cur) || Math.abs(ad.twa) < 2, ok = same && Math.abs(Math.abs(ad.twa) - Math.abs(cur)) < 1.5;
+  if (!pl) { STAPE.adv = null; el.className = ''; RALERT.nowState = false; qa.classList.remove('ok'); qa.classList.add('off'); qa.textContent = ROUTE.nodes ? '🧭 –' : T('🧭 Router', '🧭 Route'); return; }
+  STAPE.adv = pl.adv.twa; { const ad = pl.adv, cur = norm180(curWind().twd - player.hdg), same = Math.sign(ad.twa) === Math.sign(cur) || Math.abs(ad.twa) < 2, ok = same && Math.abs(Math.abs(ad.twa) - Math.abs(cur)) < 1.5;
     qa.classList.remove('off'); qa.classList.toggle('ok', !!ok); qa.textContent = ok ? `✓ ${twaTxt(ad.twa)}` : same ? `🧭 ${twaTxt(ad.twa)}` : `⟲ ${twaTxt(ad.twa)}`; }
   const lead = MODE === 'race' ? 1800 : 90, soon = pl.turn && pl.turn.dt <= lead;
   let txt;
@@ -5284,6 +5395,8 @@ function placeBoard() {
 // Panneau VOL entre la barre de commandes (centre) et le panneau polaire (droite) quand la place le permet (≥ 165 px)
 function placeBalP() {
   const P = $('balP'), L = $('balLine'), bc = $('bc').getBoundingClientRect(), br = $('br').getBoundingClientRect(), inP = L.parentNode === P;
+  if (document.body.classList.contains('mobile')) { if (L.parentNode !== $('br')) $('br').appendChild(L); document.body.classList.remove('balp'); P.style.display = 'none'; L.querySelector('.lbl').textContent = T('VOL · MATOSSAGE', 'FLIGHT · STACKING'); return false; }
+  if (L.parentNode === $('br')) $('bc').insertBefore(L, $('trimLine'));
   const gap = br.left - (inP ? bc.right : bc.right) - 24, ok = CLS.foils && !document.body.classList.contains('mobile') && br.width > 0 && gap >= 210; document.body.classList.toggle('balp', ok);
   if (ok) { if (!inP) P.appendChild(L); const w = Math.min(310, gap); P.style.width = w + 'px'; P.style.left = Math.round(bc.right + 12 + (gap - w) / 2) + 'px'; $('balLine').querySelector('.lbl').textContent = T('VOL · MATOSSAGE', 'FLIGHT · STACKING'); }
   else if (inP) { $('bc').insertBefore(L, $('trimLine')); $('balLine').querySelector('.lbl').textContent = T('MATOS.', 'STACK'); }
@@ -5323,7 +5436,7 @@ function updateHUD() {
     const potM = bestFull(a, w.tws), pc = potM > 0.5 ? Math.round(player.spd / potM * 100) : 0, pcC = pc >= 97 ? '#5dff9e' : pc >= 90 ? '#ffd166' : '#ff8a6b';
     $('mstrip').innerHTML = cell(T('VITESSE', 'SPEED'), (player.dspd || player.spd).toFixed(1) + (pc ? `<i style="color:${pcC}">${pc}%</i>` : '')) + cell('TWA', twaTxt(twa), twa >= 0 ? '#5dff9e' : '#ff6b6b') + cell(T('VENT', 'WIND'), w.tws.toFixed(0) + T(' nd', ' kn'), `rgb(${windRGB(w.tws).join(',')})`) + cell(T('CAP', 'HDG'), Math.round(player.hdg) + '°') + last;
     $('tabPause').classList.toggle('on', paused); $('tabCam').classList.toggle('on', cam.mode !== 'chase');
-    $('qPilot').classList.toggle('on', !!(ROUTE.follow && ROUTE.nodes)); $('qAcc').textContent = (paused ? '⏸ ' : '⏩ ') + accelLabel(accel);
+    $('qPilot').classList.toggle('on', !!(ROUTE.follow && ROUTE.nodes)); drawTape(); $('mBal').classList.toggle('on', !!player.autoBal); $('mBal').style.display = CLS.foils ? '' : 'none'; $('qAcc').textContent = (paused ? '⏸ ' : '⏩ ') + accelLabel(accel);
   }
   $('iSog').textContent = (player.dspd || player.spd).toFixed(1); $('iHdg').textContent = Math.round(player.hdg) + '°';
   const tw = $('iTwa'); tw.textContent = twaTxt(twa); tw.style.color = twa >= 0 ? '#5dff9e' : '#ff6b6b';
@@ -5377,7 +5490,7 @@ function updateHUD() {
   const best = CLS.load ? safeSail(player, a, w.tws) : bestSail(a, w.tws), ps = plannedSail(player); [...sailBtns, ...msailBtns].forEach((b, i0) => { const i = i0 % 3; b.classList.toggle('on', i === player.sail); b.classList.toggle('pending', i === ps && i !== player.sail); b.querySelector('.star').style.display = i === best ? 'block' : 'none'; });
   const leeP = twa >= 0, useful = foilBoost(a, w.tws) > 0.02;
   [[$('foilP'), 'Bâbord', player.foilP, player.tgtP, leeP], [$('foilS'), 'Tribord', player.foilS, player.tgtS, !leeP]].forEach(([el, nm, v, tg, isLee]) => {
-    const moving = Math.abs(v - tg) > 0.01; el.textContent = `${nm === 'Bâbord' ? (isMobile() ? T('Bd', 'Port') : T('Bâbord', 'Port')) : (isMobile() ? T('Tb', 'Stb') : T('Tribord', 'Starboard'))} ${moving ? (tg > v ? '⇣ ' : '⇡ ') + Math.round(v * 100) + '%' : (v > 0.5 ? T('▼ baissé', '▼ down') : T('▲ relevé', '▲ up'))}`;
+    const moving = Math.abs(v - tg) > 0.01; el.textContent = `${nm === 'Bâbord' ? (isMobile() ? T('Bd', 'Port') : T('Bâbord', 'Port')) : (isMobile() ? T('Tb', 'Stb') : T('Tribord', 'Starboard'))} ${moving ? (tg > v ? '⇣ ' : '⇡ ') + Math.round(v * 100) + '%' : (v > 0.5 ? (isMobile() ? '▼' : T('▼ baissé', '▼ down')) : (isMobile() ? '▲' : T('▲ relevé', '▲ up')))}`;
     el.classList.remove('good', 'bad'); const cls = (v > 0.5 || tg > 0.5) ? (isLee && useful ? 'good' : (!isLee ? 'bad' : '')) : ''; if (cls) el.classList.add(cls);
   });
   const lee = leeP ? player.foilP : player.foilS, wnd = leeP ? player.foilS : player.foilP, ff = foilFactor(lee * (CLS.foils && player.flyK !== undefined ? player.flyK : 1), wnd, a, w.tws);
@@ -5688,7 +5801,16 @@ function rxMulti() {
     .concat(pick.courses.map(id => { const c = COURSES[id]; return { key: id, icon: '⚓', t: T('Défi du jour', 'Daily challenge') + ' · ' + cN(c), sub: `${cZ(c)} · ${T(REGION_NAMES[c.region][0], REGION_NAMES[c.region][1])}`, img: courseThumb(c, 264, 148), meta: `${c.nm} nm · ${pick.classes.map(clsName).join(' / ')}`, badge: '<i class="rxBadge">☀ ' + T('Jour', 'Day') + '</i>',
       det: () => ({ icon: '⚓', t: cN(c), sub: `${T('Défi du jour', 'Daily challenge')} · ${dayTxt}`, big: courseThumb(c, 640, 360), stats: [[T('Distance', 'Distance'), `${c.nm} nm`], [T('Temps de jeu', 'Play time'), estTxt(c)], [T('Marques', 'Marks'), c.marks.length - 1], [T('Fin', 'Ends'), T('minuit', 'midnight')]],
         body: `<p class="rxNote">${T('Même météo, mêmes prévisions et même hasard pour tous jusqu\'à minuit. Ton premier essai rapporte les points de place ; ensuite seul un nouveau record du jour rapporte un bonus.', 'Same weather, forecasts and luck for everyone until midnight. Your first attempt earns placing points; after that only a new daily record earns a bonus.')}</p>${pick.classes.map(cl => clsRow(id, cl, `gl3d_daily_${day}_${id}_${cl}`, false)).join('')}` }) }; }));
-  const sel = items.some(x => x.key === RX_SEL.multi) ? RX_SEL.multi : 'week', it = items.find(x => x.key === sel);
+  if (eventOn()) { // événement en tête de liste, sélectionné par défaut
+    const ec = COURSES[EVENT.course], eLeft = Math.max(0, Math.round((Date.parse(EVENT.to + 'T23:59:00+01:00') - Date.now()) / 86400e3)), eEst = cl => ec.nm / ({ imoca: 16, o50: 18, c40: 11, proto: 8.5 }[cl] || 12);
+    const eRow = cl => clsRow(EVENT.course, cl, `gl3d_week_${EVENT.key}_${EVENT.course}_${cl}`, true).replace(/≈ \d+ h/, `≈ ${Math.round(eEst(cl))} h`);
+    const endTxt = new Date(EVENT.to + 'T12:00:00').toLocaleDateString(LOC(), { day: 'numeric', month: 'long' });
+    items.unshift({ key: EVENT.course, icon: '🎄', t: T('Course de Noël', 'Christmas Race'), sub: cN(ec), img: courseThumb(ec, 264, 148), meta: `${ec.nm} nm · ${T('toutes classes', 'all classes')} · ${T(`jusqu'au ${endTxt}`, `until ${endTxt}`)}`, badge: '<i class="rxBadge xm">🎄 ' + T('Événement', 'Event') + '</i>',
+      det: () => ({ icon: '🎄', t: T('Course de Noël', 'Christmas Race') + ' — ' + cN(ec), sub: `${cZ(ec)} · ${ec.nm} nm`, big: courseThumb(ec, 640, 360), stats: [[T('Distance', 'Distance'), `${ec.nm} nm`], [T('Fin', 'Ends'), T(`dans ${eLeft} j`, `in ${eLeft} d`)], [T('Classes', 'Classes'), 4], [T('Météo', 'Weather'), T('figée', 'fixed')]],
+        body: `<p class="rxNote">🎄 ${T(`De Cherbourg à Bergen par le pas de Calais et le Dogger Bank, en plein hiver. Même météo pour tous jusqu'au ${endTxt} ; un classement par classe, et une carte de résultat à partager à l'arrivée.`, `From Cherbourg to Bergen via the Dover Strait and the Dogger Bank, in the dead of winter. Same weather for everyone until ${endTxt}; one leaderboard per class, and a result card to share at the finish.`)}</p>
+          <p style="margin:6px 0 10px"><button id="xmasSails" class="sec">🎅 ${T('Voiles de Noël pour mon bateau', 'Christmas sails for my boat')}</button></p>${DAILY_CLASSES.map(eRow).join('')}` }) });
+  }
+  const sel = items.some(x => x.key === RX_SEL.multi) ? RX_SEL.multi : eventOn() ? EVENT.course : 'week', it = items.find(x => x.key === sel);
   return `<div class="rxHead"><button id="back" class="sec">← ${T('Retour', 'Back')}</button><h2>🌐 ${T('Multi', 'Multiplayer')}<small>${T('Même vent pour tous · classements en ligne', 'Same wind for everyone · online leaderboards')}</small></h2><span class="rxSp"></span></div>
     <div class="rxBody"><div class="rxList" id="rxList">${netBlock()}${items.map(x => rxRowH('multi', x, sel)).join('')}</div>${rxDetH(it.det())}</div>`;
 }
@@ -5725,6 +5847,7 @@ function showMenu(view) {
     ${!tutoDone() && !running ? `<div class="tutoInv"><span>🎓 <b>${T('Première fois ?', 'First time?')}</b> ${T('Tutoriel guidé de 4 minutes : barrer, régler, virer, router.', '4-minute guided tutorial: steer, trim, tack, route.')}</span><button id="tutoGo">${T('Lancer', 'Start')}</button><button id="tutoNo" class="sec">${T('Non merci', 'No thanks')}</button></div>` : ''}
     <nav class="mmnav">
       ${running ? `<button id="resume"><b>▶ ${T('Reprendre la course', 'Resume race')}</b><small>${MODE === 'race' ? cN(COURSE) : T('Navigation libre', 'Free sailing')} · ${CLS.name}</small></button>` : sv ? `<button id="goLoad"><b>💾 ${T('Continuer', 'Continue')}</b><small>${svCourse} · ${sv.mode === 'race' ? fmtRace(sv.gameT) : fmtClock(sv.gameT)}</small></button>` : ''}
+      ${eventOn() ? `<button id="goXmas" class="xmasBtn"><b>🎄 ${T('Course de Noël', 'Christmas Race')}</b><small>${cN(COURSES[EVENT.course])} · ${T('événement en ligne, toutes classes', 'online event, all classes')}</small></button>` : ''}
       <button id="goMulti" data-default><b>🌐 ${T('Multi : défi du jour & course de la semaine', 'Multiplayer: daily challenge & race of the week')}</b><small>${dc} — ${dl} · 🌊 ${cN(COURSES[weeklyPick(weekKey())])}</small></button>
       <button id="goSolo"><b>🧭 Solo</b><small>${T(`Transat, Mini Transat, Fastnet, ${COASTAL.length} côtiers, entraînement`, `Transat, Mini Transat, Fastnet, ${COASTAL.length} coastal courses, training`)}</small></button>
       <button id="goBoards"><b>🏆 ${T('Classements', 'Leaderboards')}</b><small>${NET.ok ? T('Classements du jour et de la semaine en ligne', 'Daily and weekly online leaderboards') : T('Tes essais et fantômes du jour', 'Your attempts and ghosts today')}</small></button>
@@ -5759,10 +5882,10 @@ function showMenu(view) {
   $('card').querySelectorAll('[data-lang]').forEach(b => b.onclick = () => { setLang(b.dataset.lang); showMenu(view); });
   on('goLiv', () => showMenu('livery')); on('goSet', () => showMenu('settings')); on('goSet2', () => showMenu('settings')); on('goBoards', () => showMenu('multi')); on('goMulti2', () => showMenu('multi'));
   on('tutoGo', tutoStart); on('tutoNo', () => { tutoMark('skip'); showMenu('home'); }); on('tutoGo2', tutoStart);
-  on('back', () => showMenu(running && GAME.loaded ? 'pause' : 'home')); on('quitGame', () => { unloadGame(); showMenu('home'); }); on('goSolo', () => showMenu('solo')); on('goMulti', () => showMenu('multi')); on('goHelp', () => showHelp(view));
+  on('back', () => showMenu(running && GAME.loaded ? 'pause' : 'home')); on('quitGame', () => { unloadGame(); showMenu('home'); }); on('goSolo', () => showMenu('solo')); on('goMulti', () => showMenu('multi')); on('goXmas', () => { RX_SEL.multi = EVENT.course; showMenu('multi'); }); on('goHelp', () => showHelp(view));
   on('mobToggle', () => { setMobile(!isMobile()); showMenu(view); }); on('sndToggle', () => { setSound(!AUD.on); showMenu(view); });
   $('card').querySelectorAll('[data-set]').forEach(b => b.onclick = () => { const k = b.dataset.set, v = b.dataset.val; SETTINGS[k] = v === 'true' ? true : v === 'false' ? false : v; saveSettings();
-    if (k === 'lang') setLang(v); else applyGfx(SETTINGS.gfx); showMenu(view); });
+    if (k === 'gfx' && v === 'auto') { GFX_CAP = 'high'; try { localStorage.removeItem('gl3d_gfxcap'); } catch (e) {} } if (k === 'lang') setLang(v); else applyGfx(SETTINGS.gfx); showMenu(view); });
   if (view === 'livery') initLivery();
   $('card').querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { SOLO_TAB = b.dataset.tab; showMenu('solo'); });
   $('card').querySelectorAll('[data-rsel]').forEach(b => { b.onclick = () => { const [tb, k] = b.dataset.rsel.split('|'); RX_SEL[tb === 'multi' ? 'multi' : tb] = k; MENU_KEEP_SC = true; showMenu(view); };
@@ -5771,6 +5894,7 @@ function showMenu(view) {
   $('card').querySelectorAll('[data-tleg]').forEach(b => b.onclick = () => tourLaunch(b.dataset.tleg));
   $('card').querySelectorAll('[data-treset]').forEach(b => b.onclick = () => { const t = TOURS[b.dataset.treset]; if (!confirm(T(`Recommencer le ${cN(t)} (${CLS.name}) ? Les temps des étapes déjà courues seront effacés.`, `Restart the ${cN(t)} (${CLS.name})? Times of legs already sailed will be erased.`))) return; tourPut(t.id, { legs: [] }); showMenu('solo'); });
   $('card').querySelectorAll('.clsPick [data-cls]').forEach(b => b.onclick = () => { const id = b.dataset.cls; if (CLS.id === id) return; const wasRunning = running; running = false; setClass(id); if (!DAILY.on && GAME.loaded) setupMode(MODE, COURSE.id); if (wasRunning) toast(T(`Classe ${CLS.name} : choisis une course pour repartir`, `${CLS.name}: pick a course to start again`), 2500); showMenu(view); });
+  if ($('xmasSails')) $('xmasSails').onclick = () => { SAILC[CLS.id] = { ...XMAS.sails }; sailSave(); PORT_DIRTY.add(CLS.id); PORT_DIRTY.add('player'); toast(T(`🎅 Voiles de Noël posées sur ton ${CLS.name}. Modifiables dans Livrée.`, `🎅 Christmas sails set on your ${CLS.name}. Editable in Livery.`), 3500); };
   $('card').querySelectorAll('[data-daily]').forEach(bt => bt.onclick = () => { const cl = bt.dataset.dcls; if (cl && CLS.id !== cl) setClass(cl); startDaily(bt.dataset.daily, bt.dataset.week === '1'); });
   $('card').querySelectorAll('[data-board]').forEach(bt => bt.onclick = () => showBoard(bt.dataset.board, bt.dataset.dcls, bt.dataset.week === '1'));
   bindNetBlock(); bindRecovery(); bindAcct();
@@ -5830,7 +5954,8 @@ async function launch(info, prep, msg) {
     IMOCA_VIS.forEach(applyImocaModel); SMALL_VIS.forEach(applySmallModel); if (player.vis) player.vis.fp = null;
     step(T('Météo et prévisions…', 'Weather and forecasts…'), 0.3); await nextFrame(); try { drawMap(); } catch (e) {}
     const t0 = performance.now();
-    while (ROUTE.busy && performance.now() - t0 < 15000) { const t1 = performance.now(); while (ROUTE.busy && performance.now() - t1 < 40) runJobs();
+    const rWait = isMobile() || GFX.level === 'low' ? 1500 : 5000;  // le routage finit en tâche de fond
+    while (ROUTE.busy && performance.now() - t0 < rWait) { const t1 = performance.now(); while (ROUTE.busy && performance.now() - t1 < 40) runJobs();
       step(T(`Calcul du routage… ${ROUTE.steps} isochrones`, `Routing… ${ROUTE.steps} isochrones`), 0.35 + 0.45 * Math.min(1, ROUTE.steps / 70)); await nextFrame(); }
     step(T('Côtes, hauts-fonds et vagues…', 'Coasts, shallows and waves…'), 0.84); await nextFrame(); SDF.valid = false; computeShoreField(); oceanFFTUpdate(0, true);
     step(T('Préparation des shaders…', 'Compiling shaders…'), 0.93); await nextFrame(); try { updateCamera(); renderer.compile(scene, camera); } catch (e) {}
@@ -6172,7 +6297,7 @@ function dailySave(d) { try { localStorage.setItem(dailyKey(), JSON.stringify(d)
 function dailyCleanup() { try { const pf = dailyPfx(), keep = pf + DAILY.day; for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && k.startsWith(pf) && !k.startsWith(keep)) localStorage.removeItem(k); } } catch (e) {} }
 function startDaily(id, weekly) { return launch(ldInfo(COURSES[id], weekly ? 'week' : true), () => startDailyPrep(id, weekly)); }
 async function startDailyPrep(id, weekly) {
-  DAILY.on = true; DAILY.week = weekly ? weekKey() : null; DAILY.step = weekly ? WSTEP : DSTEP; DAILY.day = DAILY.week || parisDay(); DAILY.seed = weekly ? hash32('W|' + DAILY.week + '|' + id) : hash32(DAILY.day + '|' + id); DAILY.net = null; dailyCleanup();
+  DAILY.on = true; DAILY.week = weekly ? weekOf(id) : null; DAILY.step = weekly ? WSTEP : DSTEP; DAILY.day = DAILY.week || parisDay(); DAILY.seed = weekly ? hash32('W|' + DAILY.week + '|' + id) : hash32(DAILY.day + '|' + id); DAILY.net = null; dailyCleanup();
   initAudio();
   if (NET.ok) { const m = $('card').querySelector(`[data-daily="${id}"]`); if (m) { m.disabled = true; m.textContent = 'Chargement des fantômes…'; }
     try { DAILY.net = await withTimeout(api(`ghosts?course=${id}&cls=${CLS.id}${weekly ? '&week=1' : ''}${NET.me ? '&player=' + NET.me.id : ''}`), 12000); } catch (e) { toast(T('Fantômes en ligne indisponibles : ', 'Online ghosts unavailable: ') + e.message, 3000); } }
@@ -6198,9 +6323,9 @@ const tSel = (desk, mob) => () => isMobile() ? mob : desk;
 const TUTO_STEPS = [
   { t: ['Bienvenue à bord !', 'Welcome aboard!'], d: ['En 4 minutes : barrer, régler les voiles, virer, suivre le routeur. Le bateau avance tout seul, à toi de le mener. Vent stable, environ 14 nœuds.', 'In 4 minutes: steer, trim, tack, follow the router. The boat sails by itself, you lead it. Steady wind, about 14 knots.'], next: true },
   { t: ['L\'angle au vent (TWA)', 'True wind angle (TWA)'], d: ['Le <b>TWA</b> est l\'angle entre ton cap et le vent. Le bateau est le plus rapide au <b>travers</b> : amène le TWA entre 90° et 120° avec ◀ ▶ (ou les flèches du clavier).', '<b>TWA</b> is the angle between your heading and the wind. The boat is fastest on a <b>reach</b>: bring TWA between 90° and 120° with ◀ ▶ (or the arrow keys).'],
-    hi: tSel('[data-steer]', '[data-steer="-1"],[data-steer="1"],#mode'), ok: () => { const a = Math.abs(player.twa || 0); return a >= 88 && a <= 122; }, hold: 1.5 },
+    hi: tSel('[data-steer]', '#steerTape'), ok: () => { const a = Math.abs(player.twa || 0); return a >= 88 && a <= 122; }, hold: 1.5 },
   { t: ['Remonter au vent (le près)', 'Upwind (close-hauled)'], d: ['Pour aller vers le vent, serre jusqu\'à <b>TWA 45°</b>. Plus serré que 40°, les voiles faseyent et le bateau s\'arrête.', 'To go towards the wind, head up to <b>TWA 45°</b>. Tighter than 40°, the sails luff and the boat stops.'],
-    hi: tSel('[data-steer]', '[data-steer="-1"],[data-steer="1"]'), ok: () => { const a = Math.abs(player.twa || 0); return a >= 40 && a <= 56; }, hold: 1.5 },
+    hi: tSel('[data-steer]', '#steerTape'), ok: () => { const a = Math.abs(player.twa || 0); return a >= 40 && a <= 56; }, hold: 1.5 },
   { t: ['Virer de bord', 'Tack'], d: ['Pour faire passer le vent de l\'autre côté du bateau : <b>⟲ Virer</b> (ou la touche Espace). Le virement coûte un peu de vitesse.', 'To bring the wind over the other side: <b>⟲ Tack</b> (or the Space key). A tack costs a little speed.'],
     hi: tSel('#tackBtn', '#tackBtn'), enter: () => { TUTO.side0 = Math.sign(player.twa || 1); }, ok: () => Math.sign(player.twa || 0) === -TUTO.side0 && Math.abs(player.twa || 0) > 30 },
   { t: ['Le spi au portant', 'Spinnaker downwind'], d: ['Abats jusqu\'à <b>TWA 140°</b> (vent arrière) et envoie la voile de <b>portant</b> (Gennaker / Spi) : la grande voile d\'avant colorée. Les voiles s\'adaptent toutes seules si « Voile auto » est actif.', 'Bear away to <b>TWA 140°</b> (downwind) and hoist the <b>downwind sail</b> (Gennaker / Spi): the big colourful headsail. Sails adapt by themselves when « Auto sail » is on.'],
@@ -6280,8 +6405,8 @@ function renderDailyResults() {
     <div id="netRes">${netResHtml()}</div>
     <h3>${TD('Tes meilleurs essais du jour', 'Your best attempts today', 'Tes meilleurs essais de la semaine', 'Your best attempts this week')}</h3>
     <table>${D.runs.map((r, i) => `<tr class="${r.n === D.n ? 'me' : ''}"><td>${i + 1}</td><td>👻 ${T('Essai', 'Attempt')} ${r.n}</td><td style="color:#7fa3bd">${W ? new Date(r.at).toLocaleDateString(LOC(), { weekday: 'short' }) + ' ' : ''}${new Date(r.at).toLocaleTimeString(LOC(), { hour: '2-digit', minute: '2-digit' })}</td><td style="text-align:right">${fmtDur(r.T)}${i ? ` <span style="color:#7fa3bd">+${fmtDur(r.T - best.T)}</span>` : ''}</td></tr>`).join('')}</table>
-    <div class="go"><button id="again" data-default>↻ ${T('Nouvel essai', 'Try again')}</button><button id="anaBtn" class="sec">📈 ${T('Analyse de course', 'Race analysis')}</button><button id="toMulti" class="sec">${T('Mode multi', 'Multiplayer')}</button><button id="toMenu" class="sec">Menu</button></div>`;
-  $('again').onclick = () => startDaily(COURSE.id, W); bindNetRes(); $('anaBtn').onclick = () => showAnalysis();
+    <div class="go"><button id="again" data-default>↻ ${T('Nouvel essai', 'Try again')}</button><button id="shareBtn" class="share">📤 ${T('Partager', 'Share')}</button><button id="anaBtn" class="sec">📈 ${T('Analyse de course', 'Race analysis')}</button><button id="toMulti" class="sec">${T('Mode multi', 'Multiplayer')}</button><button id="toMenu" class="sec">Menu</button></div>`;
+  $('again').onclick = () => startDaily(COURSE.id, W); bindNetRes(); $('anaBtn').onclick = () => showAnalysis(); $('shareBtn').onclick = shareResult;
   $('toMulti').onclick = () => { finishedShown = false; running = false; showMenu('multi'); };
   $('toMenu').onclick = () => { finishedShown = false; running = false; showMenu(); };
 }
@@ -6294,15 +6419,73 @@ function renderResults() {
     ${A ? awardHtml(A) + careerBadge() : ''}
     <table>${st.map((b, i) => `<tr class="${b.isPlayer ? 'me' : ''}"><td>${i + 1}</td><td><span class="dot" style="background:${b.color}"></span> ${b.isPlayer ? T('Vous', 'You') : b.name}</td><td style="color:#7fa3bd">${b.strat ? T(b.strat, b.strat.replace('Routage toutes les', 'Routes every').replace('régleur d’élite', 'elite trimmer').replace('très bon régleur', 'very good trimmer').replace('bon régleur', 'good trimmer').replace('régleur moyen', 'average trimmer').replace('régleur prudent', 'cautious trimmer').replace(' h', ' h')) : ''}</td><td style="color:#7fa3bd">${b.legT && b.legT.length ? 'E1 ' + fmtDur(b.legT[0]) + (b.finished ? ' · E2 ' + fmtDur(b.finishT - b.legT[0]) : '') : ''}</td><td style="text-align:right">${b.finished ? fmtDur(b.finishT) : T('en mer · ', 'at sea · ') + dtf(b).toFixed(0) + ' nm'}</td></tr>`).join('')}</table>
     ${COURSE.tour ? tourBlock() : ''}
-    <div class="go">${COURSE.tour && COURSE.leg < COURSE.legs ? `<button id="nextLeg" data-default>⛵ ${T('Étape suivante', 'Next leg')} : ${T(TOURS[COURSE.tour].legs[COURSE.leg].from, TOURS[COURSE.tour].legs[COURSE.leg].fromEn)} → ${T(TOURS[COURSE.tour].legs[COURSE.leg].to, TOURS[COURSE.tour].legs[COURSE.leg].toEn)}</button><button id="later" class="sec">⏸ ${T('Plus tard', 'Later')}</button>` : ''}<button id="again" ${COURSE.tour && COURSE.leg < COURSE.legs ? 'class="sec"' : 'data-default'}>↻ ${COURSE.tour ? T('Rejouer l’étape', 'Race this leg again') : T('Rejouer cette course', 'Race again')}</button><button id="anaBtn" class="sec">📈 ${T('Analyse de course', 'Race analysis')}</button><button id="watch" class="sec">${T('Suivre la flotte', 'Watch the fleet')}</button><button id="toMenu" class="sec">Menu</button></div>`;
+    <div class="go">${COURSE.tour && COURSE.leg < COURSE.legs ? `<button id="nextLeg" data-default>⛵ ${T('Étape suivante', 'Next leg')} : ${T(TOURS[COURSE.tour].legs[COURSE.leg].from, TOURS[COURSE.tour].legs[COURSE.leg].fromEn)} → ${T(TOURS[COURSE.tour].legs[COURSE.leg].to, TOURS[COURSE.tour].legs[COURSE.leg].toEn)}</button><button id="later" class="sec">⏸ ${T('Plus tard', 'Later')}</button>` : ''}<button id="again" ${COURSE.tour && COURSE.leg < COURSE.legs ? 'class="sec"' : 'data-default'}>↻ ${COURSE.tour ? T('Rejouer l’étape', 'Race this leg again') : T('Rejouer cette course', 'Race again')}</button><button id="shareBtn" class="share">📤 ${T('Partager', 'Share')}</button><button id="anaBtn" class="sec">📈 ${T('Analyse de course', 'Race analysis')}</button><button id="watch" class="sec">${T('Suivre la flotte', 'Watch the fleet')}</button><button id="toMenu" class="sec">Menu</button></div>`;
   $('again').onclick = () => launch(ldInfo(COURSE), () => setupMode('race', COURSE.id), T('Nouveau départ !', 'New start!'));
   if ($('nextLeg')) $('nextLeg').onclick = () => { finishedShown = false; running = false; tourLaunch(TOURS[COURSE.tour].legs[COURSE.leg].id); };
   if ($('later')) $('later').onclick = () => { finishedShown = false; running = false; SOLO_TAB = 'tours'; showMenu('solo'); };
-  $('anaBtn').onclick = () => showAnalysis();
+  $('anaBtn').onclick = () => showAnalysis(); if ($('shareBtn')) $('shareBtn').onclick = shareResult;
   $('watch').onclick = () => { finishedShown = false; $('overlay').classList.add('hide'); };
   $('toMenu').onclick = () => { finishedShown = false; running = false; showMenu(); };
 }
 /* ----- Analyse de course : ta trace face à une référence (n°1 en ligne, meilleur essai ou record), écart et temps intermédiaires ----- */
+/* ----- Carte de résultat à partager (image verticale 1080×1920) : photo du bateau (avec sa livrée), temps, rang, trace sur la carte,
+   et l'adresse du jeu. Partage natif sur téléphone (TikTok, Instagram, WhatsApp…), sinon téléchargement. ----- */
+function shareSnapshot() { // photo 3D du bateau : caméra suiveuse rapprochée, rendue une fois puis lue tout de suite
+  const C0 = { mode: cam.mode, dist: cam.dist, elev: cam.elev, az: cam.az }, out = document.createElement('canvas'); out.width = 1080; out.height = 1080;
+  try {
+    Object.assign(cam, { mode: 'chase', dist: Math.max(38, (CLS.loa || 18) * 2.6), elev: 9, az: 35 }); updateCamera(1);
+    const hid = []; scene.traverse(o => { if (o.isSprite && o.visible && o.material && o.material.sizeAttenuation === false) { o.visible = false; hid.push(o); } }); // pas d'étiquettes de noms sur la photo
+    renderer.render(scene, camera); hid.forEach(o => o.visible = true);
+    const src = renderer.domElement, sw = src.width, sh = src.height, side = Math.min(sw, sh * 1.0); // carré centré sur le bateau
+    out.getContext('2d').drawImage(src, (sw - side) / 2, Math.max(0, (sh - side) / 2 - sh * 0.06), side, side, 0, 0, 1080, 1080);
+  } catch (e) { const g = out.getContext('2d'); g.fillStyle = '#123'; g.fillRect(0, 0, 1080, 1080); }
+  Object.assign(cam, C0); updateCamera(1);
+  return out;
+}
+function shareCardCanvas() {
+  const W = 1080, H = 1920, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
+  const daily = DAILY.on && player.daily, Tm = daily && player.daily.T ? player.daily.T : player.finishT;
+  const gl = GHOST.list || [], N = daily ? (gl.length ? gl.length + 1 : active.length) : active.length;
+  const rank = daily ? (gl.length ? 1 + gl.filter(x => x.T < Tm).length : standings().indexOf(player) + 1) : standings().indexOf(player) + 1;
+  const xmas = COURSE.id === XMAS.id;
+  // fond
+  const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, xmas ? '#1a0d14' : '#06121e'); bg.addColorStop(1, xmas ? '#0c2a1c' : '#0a2236'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  // photo du bateau, fondue vers le bas
+  g.drawImage(shareSnapshot(), 0, 0, W, 1080);
+  const fade = g.createLinearGradient(0, 700, 0, 1080); fade.addColorStop(0, 'rgba(6,18,30,0)'); fade.addColorStop(1, xmas ? '#160f15' : '#071524'); g.fillStyle = fade; g.fillRect(0, 700, W, 380);
+  // logo
+  g.textBaseline = 'alphabetic'; g.font = '900 64px system-ui,sans-serif'; g.fillStyle = '#fff'; g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 18; g.fillText('OFF', 60, 110); const wO = g.measureText('OFF').width; g.fillStyle = '#ffd166'; g.fillText('ING', 60 + wO, 110); g.shadowBlur = 0;
+  if (xmas) { g.font = '800 34px system-ui,sans-serif'; g.fillStyle = '#ffdde6'; g.fillText('🎄 ' + T('Course de Noël', 'Christmas Race'), 62, 160); }
+  // course, classe, temps, rang
+  const name = cN(COURSE) + (daily ? (DAILY.week ? T(' · course de la semaine', ' · race of the week') : T(' · défi du jour', ' · daily challenge')) : '');
+  let fs = 54; do { g.font = `800 ${fs}px system-ui,sans-serif`; } while (g.measureText(name).width > W - 120 && --fs > 30); g.fillStyle = '#fff'; g.fillText(name, 60, 1010);
+  g.font = '600 34px system-ui,sans-serif'; g.fillStyle = '#a9c3d6'; g.fillText(`${CLS.name} · ${new Date().toLocaleDateString(LANG === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}`, 60, 1062);
+  g.font = '900 118px system-ui,sans-serif'; g.fillStyle = '#fff'; g.fillText(fmtDur(Tm), 60, 1205);
+  const rk = LANG === 'en' ? ordEn(rank) : `${rank}${rank === 1 ? 'ᵉʳ' : 'ᵉ'}`, rTxt = `${rank <= 3 ? ['🥇', '🥈', '🥉'][rank - 1] + ' ' : ''}${rk} / ${N}`;
+  g.font = '800 52px system-ui,sans-serif'; const rw = g.measureText(rTxt).width; g.fillStyle = rank === 1 ? '#ffd166' : 'rgba(255,255,255,.14)'; roundRect(g, 60, 1238, rw + 44, 80, 40); g.fill();
+  g.fillStyle = rank === 1 ? '#1b1405' : '#fff'; g.fillText(rTxt, 82, 1297);
+  g.font = '600 32px system-ui,sans-serif'; g.fillStyle = '#a9c3d6'; g.fillText(`${(player.log || 0).toFixed(0)} ${T('milles parcourus', 'nm sailed')}`, rw + 140, 1290);
+  // carte : trace du bateau
+  const me = player.gRec.slice(); me.push([Math.round(player.finishT), player.lat, player.lon]);
+  const mx = 60, my = 1360, mw = W - 120, mh = 400; let box = COURSE.box;
+  if (!COURSE.coastal) { let a = 90, b = -90, c = 180, d = -180; me.forEach(p => { a = Math.min(a, p[1]); b = Math.max(b, p[1]); c = Math.min(c, p[2]); d = Math.max(d, p[2]); }); const m = 0.25; box = [a - (b - a) * m - 0.2, b + (b - a) * m + 0.2, c - (d - c) * m - 0.3, d + (d - c) * m + 0.3]; }
+  try { const base = courseThumb({ ...COURSE, box, id: COURSE.id + '_share' }, mw, mh, () => {}); g.save(); roundRect(g, mx, my, mw, mh, 28); g.clip(); g.drawImage(base, mx, my);
+    const [la0, la1, lo0, lo1] = box, cl = Math.cos((la0 + la1) / 2 * D2R), sc = Math.min(mw / ((lo1 - lo0) * cl), mh / (la1 - la0)), X = lo => mx + mw / 2 + (lo - (lo0 + lo1) / 2) * cl * sc, Y = la => my + mh / 2 - (la - (la0 + la1) / 2) * sc;
+    g.strokeStyle = xmas ? '#ff4d6d' : '#ff4fd8'; g.lineWidth = 7; g.lineJoin = 'round'; g.beginPath(); me.forEach((p, i) => i ? g.lineTo(X(p[2]), Y(p[1])) : g.moveTo(X(p[2]), Y(p[1]))); g.stroke();
+    const p0 = me[0], p1 = me[me.length - 1]; [[p0, '#5dff9e'], [p1, '#ffd166']].forEach(([p, col]) => { g.fillStyle = col; g.beginPath(); g.arc(X(p[2]), Y(p[1]), 13, 0, 7); g.fill(); });
+    g.restore(); } catch (e) {}
+  // appel
+  g.fillStyle = '#ffd166'; roundRect(g, 60, 1800, W - 120, 84, 42); g.fill(); g.fillStyle = '#16120a'; g.font = '800 42px system-ui,sans-serif'; g.textAlign = 'center';
+  g.fillText(T('Bats-moi 👉 offing.vercel.app', 'Beat me 👉 offing.vercel.app'), W / 2, 1856); g.textAlign = 'left';
+  return { cv, rank, N, Tm };
+}
+async function shareResult() {
+  const { cv, rank, N, Tm } = shareCardCanvas(), txt = T(`J'ai bouclé ${cN(COURSE)} en ${fmtDur(Tm)} (${rank}ᵉ/${N}) sur Offing ⛵ Bats-moi : https://offing.vercel.app`, `I finished ${cN(COURSE)} in ${fmtDur(Tm)} (${ordEn(rank)}/${N}) on Offing ⛵ Beat me: https://offing.vercel.app`);
+  const blob = await new Promise(r => cv.toBlob(r, 'image/png')), file = new File([blob], `offing-${COURSE.id}.png`, { type: 'image/png' });
+  try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text: txt, title: 'Offing' }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  try { await navigator.clipboard.writeText(txt); toast(T('Image enregistrée, texte copié : colle-le avec ta publication.', 'Image saved, text copied: paste it with your post.'), 4000); } catch (e) { toast(T('Image enregistrée.', 'Image saved.'), 2500); }
+}
 async function showAnalysis() {
   finishedShown = 'analysis';
   const fin = b => [Math.round(b.finishT), b.lat, b.lon, b.hdg, b.spd, svi(b), curMarks().length, 0, 0, +(b.log || 0).toFixed(1)];
@@ -7123,7 +7306,7 @@ let last = performance.now(), hudAcc = 0, mapAcc = 0, polAcc = 0, projAcc = 0;
 // elle remonte quand la marge revient (5 s consécutives à la cadence de l'écran). Ignoré onglet masqué / gros à-coups.
 // Résolution adaptative : ne descend jamais sous 1 pixel physique par pixel CSS (aucun effet sur écran 1x ou préréglage bas),
 // attend 4 s de mesures stables, et se désactive si baisser la résolution n'accélère pas le rendu (jeu limité par le CPU).
-const PERF = { acc: 0, n: 0, win: 0, scale: 1, good: 0, probe: 0, warm: 0, off: false };
+const PERF = { acc: 0, n: 0, win: 0, scale: 1, good: 0, probe: 0, warm: 0, off: false, slow: 0 };
 function perfAdapt(ms) {
   if (PERF.off || ms > 120 || document.hidden || MENU_CINE || paused) { PERF.acc = PERF.n = PERF.win = 0; return; }
   PERF.acc += ms; PERF.n++; PERF.win += ms; if (PERF.win < 1000) return;
@@ -7133,6 +7316,12 @@ function perfAdapt(ms) {
   else if (avg > 24 && sc > floor) { PERF.probe = [sc, avg]; sc = Math.max(floor, sc - 0.1); PERF.good = 0; }
   else if (avg < 18) { if (++PERF.good >= 4 && sc < 1) { sc = Math.min(1, sc + 0.1); PERF.good = 0; } } else PERF.good = 0;
   if (sc !== PERF.scale) { PERF.scale = sc; renderer.setPixelRatio(GFX.pr * sc); }
+  // toujours lent (< 33 i/s) alors que la résolution est au plus bas : en mode auto, on descend d'un cran de qualité et on s'en souvient
+  if (SETTINGS.gfx === 'auto' && GFX.level !== 'low' && (PERF.off || sc <= floor + 1e-6) && avg > 30) {
+    if (++PERF.slow >= 3) { const nl = GFX_ORDER[GFX_ORDER.indexOf(GFX.level) - 1]; GFX_CAP = nl; try { localStorage.setItem('gl3d_gfxcap', nl); } catch (e) {}
+      Object.assign(PERF, { acc: 0, n: 0, win: 0, scale: 1, good: 0, probe: 0, warm: 0, off: false, slow: 0 }); applyGfx('auto');
+      toast(T('Graphismes allégés pour garder le jeu fluide (Réglages > Graphismes pour changer)', 'Graphics lowered to keep the game smooth (Settings > Graphics to change)'), 3500); }
+  } else PERF.slow = 0;
 }
 
 /* Cadence : 60 i/s par défaut (30 en mode éco, « max » = fréquence de l'écran). On ne dessine qu'un rafraîchissement sur n,
@@ -7193,10 +7382,10 @@ requestAnimationFrame(frame);
 // Rejeu côté serveur (fonction Vercel) : même moteur, état de départ officiel recalculé, ordres du joueur
 window.__ENGINE = {
   version: ENGINE_VER,
-  coastal: () => COASTAL.map(c => c.id), classes: () => DAILY_CLASSES.slice(), dailyPick: day => dailyPick(day), weeklyPick: wk => weeklyPick(wk), weekKey: d => weekKey(d), weekPool: () => WEEKLY_POOL.slice(),
+  event: () => ({ ...EVENT }), eventOn: d => eventOn(d), coastal: () => COASTAL.map(c => c.id), classes: () => DAILY_CLASSES.slice(), dailyPick: day => dailyPick(day), weeklyPick: wk => weeklyPick(wk), weekKey: d => weekKey(d), weekPool: () => WEEKLY_POOL.slice(),
   // day = jour du défi, ou lundi de la semaine pour la course de la semaine (log.week) — c'est l'appelant qui l'a validé
   serverReplay(log, day) {
-    const wk = !!(log && log.week), c = COURSES[log && log.course]; if (!c || !(wk ? weeklyPick(day) === log.course : c.coastal)) throw new Error('parcours invalide');
+    const wk = !!(log && log.week), c = COURSES[log && log.course]; if (!c || !(wk ? (log.course === EVENT.course ? day === EVENT.key : weeklyPick(day) === log.course) : c.coastal)) throw new Error('parcours invalide');
     if (!CLASSES[log.cls]) throw new Error('classe invalide');
     if (!Array.isArray(log.ev)) throw new Error('journal invalide');
     if (log.eng !== ENGINE_VER) throw new Error('version');

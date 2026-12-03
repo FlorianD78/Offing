@@ -2,6 +2,7 @@
 // POST { id, token, log } -> rejoue le journal d'ordres avec le moteur du jeu, enregistre le chrono vérifié
 const { authOk, handler, HttpError, UUID_RE, LIMITS, acceptedDays, acceptedWeeks, sha256, safeEq, thinTrace } = require('./_lib/util');
 const { db } = require('./_lib/db');
+const { isEvent, eventOpen, meta } = require('./_lib/meta');
 const { loadEngine } = require('./_lib/engine');
 
 module.exports = handler(['POST'], async (req) => {
@@ -10,13 +11,15 @@ module.exports = handler(['POST'], async (req) => {
   if (!log || typeof log !== 'object' || !Array.isArray(log.ev)) throw new HttpError(400, 'journal invalide');
   if (JSON.stringify(log).length > LIMITS.maxLogBytes || log.ev.length > LIMITS.maxEvents) throw new HttpError(413, 'journal trop volumineux');
   const weekly = log.week !== undefined && log.week !== null;
-  if (weekly) { if (log.week !== log.day || !acceptedWeeks().includes(log.week)) throw new HttpError(400, 'course d\'une autre semaine : journal refusé'); }
+  const event = weekly && isEvent(log.course);
+  if (event) { if (log.week !== log.day || log.week !== meta().event.key || !eventOpen()) throw new HttpError(400, 'événement terminé ou journal d\'une autre édition'); }
+  else if (weekly) { if (log.week !== log.day || !acceptedWeeks().includes(log.week)) throw new HttpError(400, 'course d\'une autre semaine : journal refusé'); }
   else if (!acceptedDays().includes(log.day)) throw new HttpError(400, 'défi d\'un autre jour : journal refusé');
 
   const E = loadEngine();
   if (log.eng !== E.version) throw new HttpError(409, 'version du jeu différente : recharge la page');
   if (weekly) { // course de la semaine : un parcours tiré par la semaine, toutes les classes du jeu
-    if (E.weeklyPick(log.week) !== log.course || !E.classes().includes(log.cls)) throw new HttpError(400, 'parcours ou classe hors de la course de la semaine');
+    if ((!event && E.weeklyPick(log.week) !== log.course) || !E.classes().includes(log.cls)) throw new HttpError(400, 'parcours ou classe hors de la course de la semaine');
   } else {
     const pick = E.dailyPick(log.day); // 2 parcours × 2 classes tirés par la date, identiques côté jeu
     if (!pick.courses.includes(log.course) || !pick.classes.includes(log.cls)) throw new HttpError(400, 'parcours ou classe hors du défi du jour');
