@@ -1830,7 +1830,7 @@ function rotAxis(p, o, k, ang) { // rotation de p autour de l'axe (o, k unitaire
 const SAIL_GPU = !(typeof location !== 'undefined' && /[?&]sailcpu/.test(location.search || ''));
 const TAU = Math.PI * 2;
 const SAIL_GLSL = `
-uniform vec3 uST, uSK; uniform vec4 uS0, uS1, uS2, uSPh, uSR[${SNV + 1}];
+uniform vec3 uST, uSK; uniform vec4 uS0, uS1, uS2, uS3, uSPh, uSR[${SNV + 1}];
 attribute vec2 aSU;
 vec3 sailP(float u, int j) {
   float v = float(j) / ${SNV}.0; vec4 R = uSR[j]; vec3 e = R.xyz; float cv = R.w, ch = length(e);
@@ -1841,6 +1841,10 @@ vec3 sailP(float u, int j) {
     float lz = smoothstep(0.78, 1.0, u); off += uS2.y * ch * 0.011 * sin(uSPh.z + v * 19.0 + sd * 1.7) * lz - uS2.z * ch * 0.018 * lz * v;
   }
   if (uS1.z > 0.0) off += uS1.z * ch * 0.05 * (0.7 * sin(uSPh.x + v * 10.0 + u * 5.0 + sd) + 0.3 * sin(uSPh.w + v * 23.0 - u * 9.0 + sd * 2.0)) * (1.15 - u) * sh;
+  // choc sur une vague : la voile se vide un instant puis se regonfle, une onde remonte du bas vers la tête et la chute claque
+  if (uS3.x > 0.0) { off *= 1.0 - 0.32 * uS3.x * (0.5 + 0.5 * cos(uS3.y * 0.45)); off += uS3.x * ch * (0.065 * sin(uS3.y - v * 8.0 - u * 3.0 + sd) * sh * (0.45 + 0.75 * v) + 0.03 * sin(uS3.y * 1.7 - v * 14.0 + sd) * smoothstep(0.7, 1.0, u)); }
+  // petit temps : toile molle qui ondule doucement (plus elle est détendue, plus ça se voit)
+  if (uS3.w > 0.0) off += uS3.w * ch * 0.03 * (0.6 * sin(uSPh.x * 0.23 + v * 4.0 + u * 3.0 + sd) + 0.4 * sin(uSPh.y * 0.17 - v * 6.0 + u * 2.0 + sd * 1.3)) * sh * (0.4 + 0.6 * v);
   return L + e * u + n * off;
 }`;
 const SAIL_VN = `int sJ = int(aSU.y * ${SNV}.0 + 0.5); float sU = aSU.x, sDu = 1.0 / ${SNU}.0;
@@ -1848,7 +1852,7 @@ const SAIL_VN = `int sJ = int(aSU.y * ${SNV}.0 + 0.5); float sU = aSU.x, sDu = 1
   vec3 objectNormal = dot(sN, sN) > 1e-14 ? normalize(sN) : vec3(uS0.y, 0.0, 0.0);`;
 function sailGPU(m) {
   if (!SAIL_GPU) return m;
-  const S = { uST: { value: new Float32Array(3) }, uSK: { value: new Float32Array(3) }, uS0: { value: new Float32Array(4) }, uS1: { value: new Float32Array(4) }, uS2: { value: new Float32Array(4) }, uSPh: { value: new Float32Array(4) }, uSR: { value: new Float32Array((SNV + 1) * 4) } };
+  const S = { uST: { value: new Float32Array(3) }, uSK: { value: new Float32Array(3) }, uS0: { value: new Float32Array(4) }, uS1: { value: new Float32Array(4) }, uS2: { value: new Float32Array(4) }, uS3: { value: new Float32Array(4) }, uSPh: { value: new Float32Array(4) }, uSR: { value: new Float32Array((SNV + 1) * 4) } };
   const g = m.geometry, uv = g.attributes.uv; g.setAttribute('aSU', new THREE.BufferAttribute(new Float32Array(uv.array), 2)); g.userData.su = S;
   const patch = (sh, normal) => { Object.assign(sh.uniforms, S); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + SAIL_GLSL)
     .replace('#include <beginnormal_vertex>', normal ? SAIL_VN : '#include <beginnormal_vertex>').replace('#include <begin_vertex>', normal ? 'vec3 transformed = sailPos;' : 'vec3 transformed = sailP(aSU.x, int(aSU.y * ' + SNV + '.0 + 0.5));'); };
@@ -1867,9 +1871,12 @@ function sailVtx(S, u, j, out) {
     const lz = smooth(0.78, 1, u); off += P2[1] * ch * 0.011 * Math.sin(PH[2] + v * 19 + sd * 1.7) * lz - P2[2] * ch * 0.018 * lz * v;
   }
   if (P1[2] > 0) off += P1[2] * ch * 0.05 * (0.7 * Math.sin(PH[0] + v * 10 + u * 5 + sd) + 0.3 * Math.sin(PH[3] + v * 23 - u * 9 + sd * 2)) * (1.15 - u) * sh;
+  const P3 = S.uS3.value;
+  if (P3[0] > 0) { off *= 1 - 0.32 * P3[0] * (0.5 + 0.5 * Math.cos(P3[1] * 0.45)); off += P3[0] * ch * (0.065 * Math.sin(P3[1] - v * 8 - u * 3 + sd) * sh * (0.45 + 0.75 * v) + 0.03 * Math.sin(P3[1] * 1.7 - v * 14 + sd) * smooth(0.7, 1, u)); }
+  if (P3[3] > 0) off += P3[3] * ch * 0.03 * (0.6 * Math.sin(PH[0] * 0.23 + v * 4 + u * 3 + sd) + 0.4 * Math.sin(PH[1] * 0.17 - v * 6 + u * 2 + sd * 1.3)) * sh * (0.4 + 0.6 * v);
   const h = v * P0[0]; out[0] = T[0] + K[0] * h + ex * u + nx * off; out[1] = T[1] + K[1] * h + ey * u + ny * off; out[2] = T[2] + K[2] * h + ez * u + nz * off; return out;
 }
-const _sailS = { uST: { value: new Float32Array(3) }, uSK: { value: new Float32Array(3) }, uS0: { value: new Float32Array(4) }, uS1: { value: new Float32Array(4) }, uS2: { value: new Float32Array(4) }, uSPh: { value: new Float32Array(4) }, uSR: { value: new Float32Array((SNV + 1) * 4) } };
+const _sailS = { uST: { value: new Float32Array(3) }, uSK: { value: new Float32Array(3) }, uS0: { value: new Float32Array(4) }, uS1: { value: new Float32Array(4) }, uS2: { value: new Float32Array(4) }, uS3: { value: new Float32Array(4) }, uSPh: { value: new Float32Array(4) }, uSR: { value: new Float32Array((SNV + 1) * 4) } };
 function updateSailGeo(geo, D, angDeg, side, hoist, flutter, t, seed, chord = 1, fx = null) {
   const T = D.T, H = D.H, C = D.C, HA = D.HA || D.H, gpu = geo.userData && geo.userData.su, S = gpu || _sailS, R = S.uSR.value;
   const kx = H[0] - T[0], ky = H[1] - T[1], kz = H[2] - T[2], kl = Math.hypot(kx, ky, kz), k = [kx / kl, ky / kl, kz / kl];
@@ -1884,7 +1891,7 @@ function updateSailGeo(geo, D, angDeg, side, hoist, flutter, t, seed, chord = 1,
     const ex = (E[0] - L[0]) * chord, ey = (E[1] - L[1]) * chord, ez = (E[2] - L[2]) * chord;
     let cv = D.kind === 'main' ? (0.35 + 0.65 * Math.min(1, v * 3)) * (1 - 0.35 * v) : D.kind === 'spi' ? 0.55 + 0.6 * Math.sin(Math.PI * Math.min(1, v * 1.05)) : (1 - 0.4 * v);
     cv *= D.camber * (hoist < 0.98 ? 0.4 + 0.6 * hoist : 1) * (chord < 1 ? chord * chord : 1);
-    if (fx) cv *= (1 - 0.28 * fx.stall * v) * (1 + 0.07 * fx.gust); // trop bordée : le haut s'aplatit et la chute se ferme ; risées : le creux respire
+    if (fx) cv *= (1 - 0.28 * fx.stall * v) * (1 + 0.07 * fx.gust) * (D.kind === 'spi' ? 0.35 + 0.7 * fx.inf : 0.55 + 0.47 * fx.inf) * (1 - 0.1 * fx.flat); // trop bordée : le haut s'aplatit et la chute se ferme ; risées : le creux respire ; vent apparent : toile molle ou gonflée, aplatie dans la brise
     R[j * 4] = ex; R[j * 4 + 1] = ey; R[j * 4 + 2] = ez; R[j * 4 + 3] = cv;
     if (j === 0) clew = [L[0] + ex, L[1] + ey, L[2] + ez];
   }
@@ -1895,6 +1902,7 @@ function updateSailGeo(geo, D, angDeg, side, hoist, flutter, t, seed, chord = 1,
   S.uS0.value[0] = hz; S.uS0.value[1] = -side; S.uS0.value[2] = chord; S.uS0.value[3] = D.kind === 'spi' ? 1 : 0;
   S.uS1.value[0] = 0; S.uS1.value[1] = seed; S.uS1.value[2] = flutter; S.uS1.value[3] = on ? 1 : 0;
   S.uS2.value[0] = on ? fx.luff : 0; S.uS2.value[1] = on ? fx.leech : 0; S.uS2.value[2] = on ? fx.stall : 0;
+  S.uS3.value[0] = on ? fx.shock : 0; S.uS3.value[1] = on ? fx.shockPh : 0; S.uS3.value[2] = on ? fx.inf : 1; S.uS3.value[3] = on ? (1 - fx.inf) * (D.kind === 'spi' ? 1.4 : 1) : 0;
   const PH = S.uSPh.value; PH[0] = (t * 19) % TAU; PH[1] = (t * 23) % TAU; PH[2] = (t * 33) % TAU; PH[3] = (t * 41) % TAU;
   if (gpu) return clew;
   const pos = geo.attributes.position.array, q = [0, 0, 0]; let o = 0;
@@ -3463,7 +3471,7 @@ function updateWake(b, px, pz, fx, fz, rx, rz) {
 }
 
 /* ----- Embruns : étrave, claquements dans les vagues, foil, safrans, crêtes arrachées par le vent ----- */
-const SP_N = 2400, sp = { x: new Float32Array(SP_N), y: new Float32Array(SP_N), z: new Float32Array(SP_N), vx: new Float32Array(SP_N), vy: new Float32Array(SP_N), vz: new Float32Array(SP_N), life: new Float32Array(SP_N), max: new Float32Array(SP_N), size: new Float32Array(SP_N), head: 0 };
+const SP_N = 4096, sp = { x: new Float32Array(SP_N), y: new Float32Array(SP_N), z: new Float32Array(SP_N), vx: new Float32Array(SP_N), vy: new Float32Array(SP_N), vz: new Float32Array(SP_N), life: new Float32Array(SP_N), max: new Float32Array(SP_N), size: new Float32Array(SP_N), head: 0 };
 sp.max.fill(1); sp.life.fill(1);
 const spGeo = new THREE.BufferGeometry(), spPos = new Float32Array(SP_N * 3), spA = new Float32Array(SP_N), spS = new Float32Array(SP_N);
 spGeo.setAttribute('position', new THREE.BufferAttribute(spPos, 3)); spGeo.setAttribute('aA', new THREE.BufferAttribute(spA, 1)); spGeo.setAttribute('aS', new THREE.BufferAttribute(spS, 1));
@@ -3474,7 +3482,7 @@ const spMat = new THREE.ShaderMaterial({
   fragmentShader: `uniform float uLight; varying float vA; void main(){ vec2 c = gl_PointCoord - 0.5; float d = length(c); float a = smoothstep(0.5, 0.05, d) * vA; if (a < 0.01) discard; gl_FragColor = vec4(vec3(0.94, 0.97, 1.0) * uLight, a); }`,
 });
 const spPoints = new THREE.Points(spGeo, spMat); spPoints.frustumCulled = false; spPoints.renderOrder = 2; scene.add(spPoints);
-function spawn(x, y, z, vx, vy, vz, life, size) { const i = sp.head; sp.head = (sp.head + 1) % SP_N; sp.x[i] = x; sp.y[i] = y; sp.z[i] = z; sp.vx[i] = vx; sp.vy[i] = vy; sp.vz[i] = vz; sp.life[i] = 0; sp.max[i] = life; sp.size[i] = size; }
+function spawn(x, y, z, vx, vy, vz, life, size) { if (GFX.level === 'low' && Math.random() < 0.45) return; const i = sp.head; sp.head = (sp.head + 1) % SP_N; sp.x[i] = x; sp.y[i] = y; sp.z[i] = z; sp.vx[i] = vx; sp.vy[i] = vy; sp.vz[i] = vz; sp.life[i] = 0; sp.max[i] = life; sp.size[i] = size; }
 const rnd = (a, b) => a + Math.random() * (b - a);
 /* Gerbe d'impact : deux nappes d'eau arrachées de part et d'autre de l'étrave, projetées vers l'extérieur et un peu vers l'avant,
    rasantes (≈ 15 à 35° au-dessus de l'horizontale) ; plus l'impact est fort, plus elles partent loin. Les gouttes près de la coque
@@ -3486,17 +3494,28 @@ function sideSheet(P, y, fx, fz, rx, rz, bv, power, sz, cnt, z0, z1, hw) {
     spawn(p[0], y + 0.15 * sz, p[2], fx * fwd + rx * s * out, up, fz * fwd + rz * s * out, rnd(0.7, 1.5), (0.3 + 0.9 * Math.random() * (0.4 + Math.random())) * sz);
   }
 }
+/* repère « IMOCA » des gerbes (étrave ≈ 8,6 k devant le centre, demi-largeur ≈ 2,9 k) recalé sur l'empreinte réelle de la coque :
+   sans ça les gerbes d'un Class40 (k de Mini) partaient du milieu du bateau */
+function sprayP(b, px, pz, fx, fz, rx, rz, k) { const fp = b.vis.fp, kz = fp ? clamp(fp.bow / (8.6 * k), 0.7, 2) : 1, kx = fp ? clamp(Math.max(...fp.hb) / (2.94 * k), 0.6, 2.2) : 1;
+  return (lx, ly, lz) => [px + (rx * lx * kx - fx * lz * kz) * k, ly, pz + (rz * lx * kx - fz * lz * kz) * k]; }
+/* choc transmis au gréement : relance l'onde dans les voiles (cf. uS3) */
+function sailShock(b, p) { if (p > (b.shock || 0) * 0.7) b.shockPh = 0; b.shock = Math.max(b.shock || 0, p); }
 function boatSpray(b, px, pz, fx, fz, rx, rz, hb, rdt) {
-  const k = b.vis.cd.k, sz = 0.55 + 0.45 * k, sp0 = b.dspd || b.spd, bv = sp0 * KN, side = (b.twa || 0) >= 0 ? 1 : -1, P = (lx, ly, lz) => [px + (rx * lx - fx * lz) * k, ly, pz + (rz * lx - fz * lz) * k];
+  const k = b.vis.cd.k, sz = 0.55 + 0.45 * k, sp0 = b.dspd || b.spd, bv = sp0 * KN, side = (b.twa || 0) >= 0 ? 1 : -1, P = sprayP(b, px, pz, fx, fz, rx, rz, k);
   // étrave : gerbe continue des deux bords
   const air = b.airK || 0, wash = b.bowWash || 0, rate = (Math.max(0, sp0 - 4 * k - 1) * 6 * (k < 1 ? 1.4 : 1) * (0.6 + seaAmp * 0.5) * (1 - air) ** 2 + wash * 40 * sz) * (1 + 2.5 * wash) * (1 - Math.min(0.7, b.lift * 0.5) * (1 - air));
-  let n = Math.floor(rate * rdt + Math.random());
+  const hiV = Math.max(0, sp0 - 13 * k - 2), seaK = 1 + 0.45 * Math.min(2.5, seaAmp), dry = (1 - air) ** 2;
+  let n = Math.floor((rate + Math.pow(hiV, 1.5) * 4.5 * seaK * dry) * rdt + Math.random());
+  // « moustache » : nappe continue arrachée à l'épaule sous le vent quand le bateau déboule (plus haute dans la mer formée)
+  let nm = Math.floor(hiV * 13 * seaK * dry * rdt + Math.random());
+  while (nm-- > 0) { const s = Math.random() < 0.8 ? -side : side, u = Math.random(), p = P(s * rnd(1.3, 2.0), 0, -rnd(5.0, 7.6)), out = (3 + 6 * Math.random()) * sz * (0.6 + 0.03 * sp0) * (1.2 - 0.4 * u);
+    spawn(p[0], waveH(p[0], p[2]) + 0.1, p[2], fx * bv * rnd(0.55, 0.8) + rx * s * out, rnd(3.0, 6.5) * sz * (0.7 + 0.2 * seaK), fz * bv * rnd(0.55, 0.8) + rz * s * out, rnd(0.7, 1.4), (Math.random() < 0.6 ? rnd(0.18, 0.4) : rnd(0.4, 0.9)) * sz); }
   while (n-- > 0) { const s = Math.random() < 0.5 ? 1 : -1, p = P(s * rnd(1.0, 1.6), 0, -rnd(7.4, 8.8)); const out = (1.2 + b.spd * 0.16) * (1 + wash * 1.2);
     spawn(p[0], air > 0.5 ? waveH(p[0], p[2]) + 0.15 : hb + 0.2 * k, p[2], fx * bv * 0.82 + rx * s * out * sz + rnd(-0.6, 0.6), (rnd(1.0, 2.0) + sp0 * 0.1) * sz * (1 + wash * 2.2), fz * bv * 0.82 + rz * s * out * sz + rnd(-0.6, 0.6), rnd(0.5, 1.0) * (1 + wash * 0.5), rnd(0.25, 0.6) * sz * (1 + wash * 1.3)); }
   // claquement de l'étrave dans une vague
   b.slamCd -= rdt; const dh = (hb - b.prevHb) / Math.max(rdt, 1e-3); b.prevHb = hb;
   if (dh > (0.7 + 0.25 / Math.max(seaAmp, 0.3)) * (0.6 + 0.4 * k) && sp0 > 6 * k + 1.5 && b.slamCd <= 0 && b.lift < 0.8) {
-    b.slamCd = 0.7 + Math.random() * 0.5; const power = clamp(dh / 3 * (sp0 / (18 * k + 2)), 0.3, 1.4), cnt = Math.round((30 + 50 * power) * sz);
+    b.slamCd = 0.7 + Math.random() * 0.5; const power = clamp(dh / 3 * (sp0 / (18 * k + 2)), 0.3, 1.4), cnt = Math.round((30 + 50 * power) * sz); sailShock(b, 0.4 + 0.5 * power);
     if (b.mz) { b.mz.vp += 0.07 * power; b.mz.vy += 0.25 * power; b.mz.shu = Math.min(1.2, b.mz.shu + power); } // l'étrave est rejetée vers le haut, le gréement vibre
     sideSheet(P, hb, fx, fz, rx, rz, bv, power, sz, cnt, 5.5, 9, 2.2);
     if (b.isPlayer) { sfxSplash(power); camKick = Math.min(0.6, camKick + power * 0.35); lensHit(Math.round(4 + 10 * power), true); }
@@ -3505,24 +3524,32 @@ function boatSpray(b, px, pz, fx, fz, rx, rz, hb, rdt) {
   // foil qui perce la surface : panache fin et haut (« queue de coq ») qui retombe derrière, et voile de bruine
   const fk = Math.max(air, b.lift > 0.25 ? b.lift * 0.6 : 0);
   if (fk > 0.05 && sp0 > 8) { const ap = appendWater(b, px, pz, fx, fz, rx, rz), sv = smooth(8, 30, sp0), out = Math.sign((ap.foil[0] - px) * rx + (ap.foil[1] - pz) * rz) || -side;
-    let n3 = Math.floor((90 + 260 * sv) * fk * rdt + Math.random());
+    let n3 = Math.floor((90 + 260 * sv) * fk * (1 + 0.35 * Math.min(2.5, seaAmp)) * rdt + Math.random());
     while (n3-- > 0) { const x = ap.foil[0] + rnd(-0.25, 0.25) * k, z = ap.foil[1] + rnd(-0.3, 0.3) * k, mist = Math.random() < 0.2;
       spawn(x, waveH(x, z) + 0.05, z, fx * bv * rnd(0.12, 0.3) + rx * out * rnd(0.2, 1.2), (mist ? rnd(1.5, 3) : rnd(4, 7.5)) * (0.6 + 0.6 * sv), fz * bv * rnd(0.12, 0.3) + rz * out * rnd(0.2, 1.2), mist ? rnd(0.7, 1.3) : rnd(0.7, 1.3), (mist ? rnd(0.3, 0.6) : rnd(0.12, 0.3)) * sz); }
     // safran : petite gerbe fendue, continue tant que le bateau vole vite
     let n4 = Math.floor(50 * sv * air * rdt + Math.random());
     while (n4-- > 0) { const x = ap.rud[0] + rnd(-0.15, 0.15) * k, z = ap.rud[1]; spawn(x, waveH(x, z) + 0.05, z, fx * bv * rnd(0.1, 0.25) + rnd(-0.4, 0.4), rnd(1.5, 3.2) * (0.6 + 0.6 * sv), fz * bv * rnd(0.1, 0.25) + rnd(-0.4, 0.4), rnd(0.5, 0.9), rnd(0.18, 0.4) * sz); }
   }
+  // retombée d'un foiler (la coque reprend l'eau à pleine vitesse) : nappe le long des deux bords
+  b.airHi = Math.max(air, (b.airHi || 0) * Math.exp(-rdt / 1.5));
+  if (b.airHi > 0.75 && air < 0.35 && !b.tdDone && sp0 > 12) { b.tdDone = true; sailShock(b, 1.2); sideSheet(P, waveH(px, pz), fx, fz, rx, rz, bv, clamp(sp0 / 22, 0.6, 1.5), sz, Math.round(150 * sz), 1, 9, 2.4); if (b.isPlayer) { sfxSplash(1); camKick = Math.min(0.9, camKick + 0.5); } }
+  if (air > 0.75) b.tdDone = false;
   // safrans à haute vitesse
   if (sp0 > 15 * k + 2 && air < 0.5) { let n2 = Math.floor((sp0 - 15 * k - 2) * 2.5 * rdt + Math.random()); while (n2-- > 0) { const s = Math.random() < 0.5 ? 1 : -1, p = k < 1 ? P(s * 2.2, 0, 9.4) : P(s * 1.8, 0, 9.2); spawn(p[0], waveH(p[0], p[2]) + 0.1, p[2], fx * bv * 0.7 + rnd(-0.5, 0.5), rnd(1.5, 3.5), fz * bv * 0.7 + rnd(-0.5, 0.5), rnd(0.4, 0.8), rnd(0.2, 0.45)); } }
 }
 function updateSpray(rdt, sceneVx, sceneVz) {
   // embruns arrachés aux crêtes par vent fort
   const w = curWind();
-  if (w.tws > 22) { let k = Math.floor((w.tws - 22) * 6 * rdt + Math.random()); const a = (w.twd + 180) * D2R, wx = Math.sin(a) * w.tws * KN, wz = -Math.cos(a) * w.tws * KN;
+  const wa0 = (w.twd + 180) * D2R, wvx = Math.sin(wa0) * w.tws * KN * 0.7, wvz = -Math.cos(wa0) * w.tws * KN * 0.7, wr = Math.min(1, 1.3 * rdt);
+  // près du bateau : crêtes qui fument (plus dense, là où on les voit)
+  if (w.tws > 20) { let k = Math.floor((w.tws - 20) * 5 * (0.6 + 0.3 * seaAmp) * rdt + Math.random()); const a = wa0, wx = Math.sin(a) * w.tws * KN, wz = -Math.cos(a) * w.tws * KN;
+    while (k-- > 0) { const x = rnd(-70, 70), z = rnd(-70, 70), h = waveH(x, z); if (h < 0.45 * (seaAmp + swellAmp * 0.5)) continue; for (let j = 0; j < 6; j++) spawn(x + rnd(-1.5, 1.5), h + 0.15, z + rnd(-1.5, 1.5), wx * rnd(0.35, 0.6), rnd(0.8, 2.6), wz * rnd(0.35, 0.6), rnd(0.9, 1.8), rnd(0.35, 0.9)); } }
+  if (w.tws > 19) { let k = Math.floor((w.tws - 19) * 7 * rdt + Math.random()); const a = (w.twd + 180) * D2R, wx = Math.sin(a) * w.tws * KN, wz = -Math.cos(a) * w.tws * KN;
     while (k-- > 0) { const x = rnd(-220, 220), z = rnd(-220, 220), h = waveH(x, z); if (h < 0.6 * (seaAmp + swellAmp * 0.5)) continue; for (let j = 0; j < 4; j++) spawn(x + rnd(-1, 1), h + 0.2, z + rnd(-1, 1), wx * 0.45 + rnd(-1, 1), rnd(0.5, 2), wz * 0.45 + rnd(-1, 1), rnd(0.8, 1.6), rnd(0.3, 0.7)); } }
   for (let i = 0; i < SP_N; i++) {
     if (sp.life[i] >= sp.max[i]) { spA[i] = 0; continue; }
-    sp.life[i] += rdt; sp.vy[i] -= 9.81 * rdt; const dr = 1 - 0.8 * rdt; sp.vx[i] *= dr; sp.vz[i] *= dr;
+    sp.life[i] += rdt; sp.vy[i] -= 9.81 * rdt; sp.vx[i] += (wvx - sp.vx[i]) * wr; sp.vz[i] += (wvz - sp.vz[i]) * wr; // freinées par l'air, puis emportées par le vent (par-dessus le pont au près)
     sp.x[i] += (sp.vx[i] - sceneVx) * rdt; sp.y[i] += sp.vy[i] * rdt; sp.z[i] += (sp.vz[i] - sceneVz) * rdt;
     if (sp.vy[i] < 0 && sp.y[i] < waveH(sp.x[i], sp.z[i]) - 0.1) sp.life[i] = sp.max[i];
     const f = sp.life[i] / sp.max[i];
@@ -5884,7 +5911,7 @@ function showMenu(view) {
     ${!tutoDone() && !running ? `<div class="tutoInv"><span>🎓 <b>${T('Première fois ?', 'First time?')}</b> ${T('Tutoriel guidé de 4 minutes : barrer, régler, virer, router.', '4-minute guided tutorial: steer, trim, tack, route.')}</span><button id="tutoGo">${T('Lancer', 'Start')}</button><button id="tutoNo" class="sec">${T('Non merci', 'No thanks')}</button></div>` : ''}
     <nav class="mmnav">
       ${running ? `<button id="resume"><b>▶ ${T('Reprendre la course', 'Resume race')}</b><small>${MODE === 'race' ? cN(COURSE) : T('Navigation libre', 'Free sailing')} · ${CLS.name}</small></button>` : sv ? `<button id="goLoad"><b>💾 ${T('Continuer', 'Continue')}</b><small>${svCourse} · ${sv.mode === 'race' ? fmtRace(sv.gameT) : fmtClock(sv.gameT)}</small></button>` : ''}
-      ${eventOn() ? `<button id="goXmas" class="xmasBtn"><b>🎄 ${T('Course de Noël', 'Christmas Race')}</b><small>${cN(COURSES[EVENT.course])} · ${T('événement en ligne, toutes classes', 'online event, all classes')}</small></button>` : ''}
+      ${eventOn() ? `<button id="goXmas" class="xmasBtn"><b>🎄 ${T('Course de Noël', 'Christmas Race')}</b><small>${cN(COURSES[EVENT.course]).replace(/^[^:]*:\s*/, '')} · ${T('toutes classes, jusqu\'au ', 'all classes, until ')}${new Date(EVENT.to + 'T12:00:00').toLocaleDateString(LANG === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'long' })}</small></button>` : ''}
       <button id="goMulti" data-default><b>🌐 ${T('Multi : défi du jour & course de la semaine', 'Multiplayer: daily challenge & race of the week')}</b><small>${dc} — ${dl} · 🌊 ${cN(COURSES[weeklyPick(weekKey())])}</small></button>
       <button id="goSolo"><b>🧭 Solo</b><small>${T(`Transat, Mini Transat, Fastnet, ${COASTAL.length} côtiers, entraînement`, `Transat, Mini Transat, Fastnet, ${COASTAL.length} coastal courses, training`)}</small></button>
       <button id="goBoards"><b>🏆 ${T('Classements', 'Leaderboards')}</b><small>${NET.ok ? T('Classements du jour et de la semaine en ligne', 'Daily and weekly online leaderboards') : T('Tes essais et fantômes du jour', 'Your attempts and ghosts today')}</small></button>
@@ -6659,10 +6686,16 @@ function updateHeads(b, v, cd, SD, tr, side, flutter, seed, rdt, fx) {
    Le calcul se fait sur la mer complète (houle + vagues du vent), pas sur la mer filtrée qui pilote le mouvement de la coque. */
 const _bw = new THREE.Vector3();
 // plantage d'un foiler : la coque retombe d'un coup, deux énormes nappes d'eau, coup dans la caméra
+/* Gros impact : gerbe qui monte droit devant l'étrave (jusqu'à 6-8 m dans la mer formée), que le vent rabat ensuite sur le bateau */
+function bowPlume(P, wh, fx, fz, rx, rz, bv, power, sz, k) {
+  if (power < 0.75) return; const m = Math.round((power - 0.6) * 90 * sz);
+  for (let n = 0; n < m; n++) { const s = Math.random() < 0.5 ? 1 : -1, p = P(s * rnd(0, 1.2), 0, -rnd(7.8, 9.4)), up = rnd(4, 9.5) * Math.min(1.6, power) * Math.sqrt(sz);
+    spawn(p[0], wh + rnd(0, 0.4) * k, p[2], fx * bv * rnd(0.6, 0.9) + rx * s * rnd(0.3, 2.2), up, fz * bv * rnd(0.6, 0.9) + rz * s * rnd(0.3, 2.2), rnd(1.2, 2.2), rnd(0.4, 1.3) * sz); }
+}
 function crashSplash(b, px, pz, fx, fz, rx, rz) {
-  const k = b.vis.cd.k, sz = 0.55 + 0.45 * k, bv = (b.dspd || b.spd) * KN, P = (lx, ly, lz) => [px + (rx * lx - fx * lz) * k, ly, pz + (rz * lx - fz * lz) * k];
+  const k = b.vis.cd.k, sz = 0.55 + 0.45 * k, bv = (b.dspd || b.spd) * KN, P = sprayP(b, px, pz, fx, fz, rx, rz, k);
   sideSheet(P, waveH(px, pz), fx, fz, rx, rz, bv, 1.7, sz, Math.round(260 * sz), 0, 9, 2.8);
-  if (b.isPlayer) { sfxSplash(1.5); camKick = Math.min(1.2, camKick + 1); }
+  sailShock(b, 1.3); if (b.isPlayer) { sfxSplash(1.5); camKick = Math.min(1.2, camKick + 1); }
 }
 function bowImpact(b, v, M, fp, px, pz, fx, fz, rx, rz, rdt) {
   if (!fp || b.lift > 0.9) return;
@@ -6670,7 +6703,7 @@ function bowImpact(b, v, M, fp, px, pz, fx, fz, rx, rz, rdt) {
   R.updateMatrixWorld(); _bw.set(0, fb / sc, -fp.bow * 0.88 / sc); R.localToWorld(_bw);
   const wh = waveH(_bw.x, _bw.z), clear = _bw.y - wh, vrel = b.bowClear === undefined ? 0 : (clear - b.bowClear) / Math.max(rdt, 1e-3);
   const wasHigh = (b.bowMax || 0) > 0.55 * k; b.bowClear = clear; b.bowMax = clear > 0 ? Math.max((b.bowMax || 0) * Math.exp(-rdt * 0.8), clear) : 0;
-  b.impCd = (b.impCd || 0) - rdt; b.bowWash = Math.max(0, (b.bowWash || 0) - rdt * 0.9); const P = (lx, ly, lz) => [px + (rx * lx - fx * lz) * k, ly, pz + (rz * lx - fz * lz) * k];
+  b.impCd = (b.impCd || 0) - rdt; b.bowWash = Math.max(0, (b.bowWash || 0) - rdt * 0.9); const P = sprayP(b, px, pz, fx, fz, rx, rz, k);
   const imm = 0.3 * k - clear; // eau au-dessus du pont d'étrave (l'étrave « ouvre » ≈ 30 cm de vague)
   // étrave qui fend une face de vague (eau qui monte vite contre la coque, étrave basse) : l'eau blanchit et s'empile à l'étrave
   if (vrel < -0.6 && clear < 0.9 * fb) b.bowWash = Math.max(b.bowWash, Math.min(0.75, -vrel * 0.18) * smooth(2, 8 * k + 2, sp) * (1 - clamp(clear / fb, 0, 1) * 0.6));
@@ -6680,17 +6713,19 @@ function bowImpact(b, v, M, fp, px, pz, fx, fz, rx, rz, rdt) {
     b.surfF = (b.surfF || 1) * (1 - Math.min(0.3, e * 0.16) * Math.min(1, rdt * 3)); // il « bute » dans la vague
     if (b.impCd <= 0 && sp > 3 * k + 1 && e > 0.12) {
       const power = clamp(e * 0.7 + sp / (25 * k + 5), 0.35, 1.6), cnt = Math.round((50 + 90 * power) * sz); b.impCd = 1.1 + Math.random() * 0.6; b.bowWash = Math.max(b.bowWash, Math.min(1, 0.5 + power * 0.4));
-      sideSheet(P, wh, fx, fz, rx, rz, bv, power * 1.15, sz, Math.round(cnt * 0.8), 4.5, 9, 2.4);
+      const big = 1 + 0.35 * clamp(seaAmp - 1, 0, 2.5);
+      sideSheet(P, wh, fx, fz, rx, rz, bv, power * 1.15 * big, sz, Math.round(cnt * 0.8 * big * big), 4.5, 9, 2.4); bowPlume(P, wh, fx, fz, rx, rz, bv, power * big, sz, k);
       for (let n = 0, m = Math.round(cnt * 0.2); n < m; n++) { const s = Math.random() < 0.5 ? 1 : -1, p = P(s * rnd(0, 1.6), 0, -rnd(6.5, 9)); // eau verte qui balaie le pont
         spawn(p[0], wh + rnd(0.2, 0.6) * k, p[2], fx * bv * rnd(0.2, 0.5) + rx * s * rnd(0.3, 1.5) * sz, rnd(1, 2.5) * power * sz, fz * bv * rnd(0.2, 0.5) + rz * s * rnd(0.3, 1.5) * sz, rnd(0.8, 1.4), rnd(0.5, 1.2) * sz); }
-      if (b.isPlayer) { sfxSplash(Math.min(1.4, power)); camKick = Math.min(0.9, camKick + power * 0.5); }
+      sailShock(b, 0.5 + 0.55 * power); if (b.isPlayer) { sfxSplash(Math.min(1.4, power)); camKick = Math.min(0.9, camKick + power * 0.5); }
     }
   } else if (wasHigh && clear < 0.25 * k && vrel < -2.5 && b.impCd <= 0 && sp > 4 * k + 1) {
     // retombée de l'étrave après une crête : claquement
     const power = clamp(-vrel / 6 * (0.5 + sp / (20 * k + 4)), 0.3, 1.4), cnt = Math.round((40 + 60 * power) * sz); b.impCd = 0.9 + Math.random() * 0.5; b.bowMax = 0;
     M.vp += power * 0.25; M.vy += power * 0.4; b.bowWash = Math.max(b.bowWash, Math.min(1, 0.4 + power * 0.4));
-    sideSheet(P, wh, fx, fz, rx, rz, bv, power * 1.2, sz, cnt, 3.5, 8.5, 2.6);
-    if (b.isPlayer) { sfxSplash(power); camKick = Math.min(0.8, camKick + power * 0.45); }
+    const big = 1 + 0.35 * clamp(seaAmp - 1, 0, 2.5);
+    sideSheet(P, wh, fx, fz, rx, rz, bv, power * 1.2 * big, sz, Math.round(cnt * big * big), 3.5, 8.5, 2.6); bowPlume(P, wh, fx, fz, rx, rz, bv, power * big * 0.8, sz, k);
+    sailShock(b, 0.4 + 0.5 * power); if (b.isPlayer) { sfxSplash(power); camKick = Math.min(0.8, camKick + power * 0.45); }
   }
 }
 function updateBoatVisual(b, rdt) {
@@ -6785,7 +6820,12 @@ function updateBoatVisual(b, rdt) {
   if (near) {
     const seed = b.isPlayer ? 0 : px * 0.01;
     // état de réglage lu par les voiles : guindant qui faseye si choqué, voile fermée si trop bordée, chute qui vibre dans la brise
-    const fx = { luff: clamp((ease - 0.03) / 0.14, 0, 1), stall: clamp((-ease - 0.05) / 0.14, 0, 1), leech: smooth(14, 32, b.tws || 0), gust: typeof gn === 'number' ? gn : 0 };
+    // vent apparent → toile molle (petit temps) ou gonflée et tendue ; chocs sur les vagues → la toile se vide et claque, puis se regonfle
+    const twr = (b.twa || 90) * D2R, tws0 = (b.tws || 0) * (1 + 0.15 * (typeof gn === 'number' ? gn : 0)), bs0 = b.dspd || b.spd || 0, aws = Math.sqrt(Math.max(0, tws0 * tws0 + bs0 * bs0 + 2 * tws0 * bs0 * Math.cos(twr)));
+    b.sInf = (b.sInf ?? smooth(2, 15, aws)) + (smooth(2, 15, aws) - (b.sInf ?? 0)) * Math.min(1, rdt * 1.5);
+    b.shock = (b.shock || 0) * Math.exp(-rdt * 2.6); b.shockPh = (b.shockPh || 0) + rdt * 30;
+    const fx = { luff: clamp((ease - 0.03) / 0.14, 0, 1), stall: clamp((-ease - 0.05) / 0.14, 0, 1), leech: smooth(14, 32, b.tws || 0), gust: typeof gn === 'number' ? gn : 0,
+      inf: b.sInf, flat: smooth(22, 38, aws), shock: Math.min(1.3, b.shock), shockPh: b.shockPh };
     updateSailGeo(v.mainMesh.geometry, dm, mainAng, side, 1 - 0.16 * (b.reef || 0), flutter * 0.6, realT, seed, 1, { ...fx, luff: fx.luff * 0.6 });
     const clew = updateHeads(b, v, cd, SD, tr, side, flutter, seed, rdt, fx);
     if (b.isPlayer && Math.hypot(px - camera.position.x, pz - camera.position.z) < 160 * Math.max(0.5, cd.k || 1)) updateTelltales(b, v, cd, side, fx); else if (v.tt) v.tt.visible = false;
