@@ -22,7 +22,7 @@ if (fw.log.eng === E.version) {
 } else console.log('ℹ️  fixture semaine à régénérer');
 // garde-robe : le jeu de 3 voiles du journal est bien appliqué (autre jeu → autre chrono) et un jeu invalide est refusé
 if (Array.isArray(fx.log.kit)) {
-  const alt = ['j2', 'j1', 'c0', 'gk', 'a2'].filter(k => !fx.log.kit.includes(k)).concat(fx.log.kit[0]), k2 = E.serverReplay({ ...fx.log, kit: alt }, fx.log.day);
+  const alt = ['j3', 'j2', 'j1', 'fr0', 'c0', 'gk', 'a2'].filter(k => !fx.log.kit.includes(k)).slice(0, fx.log.kit.length - 1).concat(fx.log.kit[0]), k2 = E.serverReplay({ ...fx.log, kit: alt }, fx.log.day);
   const okK = k2.T !== r.T; ok = ok && okK; console.log(`${okK ? '✅' : '❌'} garde-robe ${fx.log.kit.join('+')} → ${r.T} s · ${alt.join('+')} → ${k2.T} s`);
   let badK = false; try { E.serverReplay({ ...fx.log, kit: ['j1', 'j1', 'a2'] }, fx.log.day); badK = true; } catch (e) { /* attendu */ }
   if (badK) { console.log('❌ une garde-robe invalide a été acceptée'); ok = false; }

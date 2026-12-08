@@ -6,7 +6,9 @@ Jeu de course au large en 3D dans le navigateur. Le Défi du jour et la Course d
 
 Course de la semaine : un parcours du large (450 à 1 300 nm) par semaine ISO (lundi, heure de Paris), même météo toute la semaine, toutes les classes. Même table `bests` que le défi du jour, avec `day` = date du lundi ; journal `log.week`, rejeu au pas de 5 s (≈ 2 s pour 60 h de course).
 
-Garde-robe (moteur v15) : le joueur embarque 3 voiles sur 5 avant le départ ; le journal porte `log.kit` (3 identifiants parmi `j2 j1 c0 gk a2`), validé et appliqué par `serverReplay` avant le rejeu. Class40 / Mini : jauge de charge déterministe (rafales calculées depuis la graine), plus de tirage aléatoire de départ au lof.
+Garde-robe (moteur v16) : le joueur embarque 3 voiles (côtier) ou 5 (large) parmi 7 avant le départ, plus le tourmentin toujours à bord ; le journal porte `log.kit` (identifiants parmi `j3 j2 j1 fr0 c0 gk a2`), validé et appliqué par `serverReplay` avant le rejeu. La trinquette envoyée en plus (« double headed ») est un contrôle du journal (13e champ de `c`).
+
+Météo de Méditerranée (moteur v16) : épisodes tirés au sort selon la date de la course (mistral, coup d'est, libeccio, calme, meltem, coup de nord / de sud), dépressions de Gênes, brise thermique, mer limitée par le fetch. Hors Méditerranée, la météo est inchangée. Class40 / Mini : jauge de charge déterministe (rafales calculées depuis la graine), plus de tirage aléatoire de départ au lof.
 
 - **Front** : `public/index.html`, un seul fichier + `public/lib/three.min.js` (Three.js r187, WebGL 2, empaqueté en IIFE `THREE` avec esbuild), servis en statique par Vercel.
 - **API** : fonctions Node dans `api/`. Elles chargent le moteur du jeu (le même `index.html`) dans une sandbox `vm` et rejouent le journal d'ordres du joueur.
