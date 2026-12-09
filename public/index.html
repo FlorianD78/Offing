@@ -1306,8 +1306,8 @@ const NOISE_TEX = (() => {
    Rendu greffé sur les matériaux standard : surface assombrie (antidérapant poreux), rugosité qui chute (reflets du ciel et du soleil),
    flaques dans les creux du pont (côté sous le vent à la gîte), filets qui descendent la ligne de plus grande pente (rouf, vitres, bordé)
    ou qui filent sous le vent sur le pont quand le bateau gîte, gouttes en relief sur le gelcoat et les vitres. Purement visuel. */
-const WET = { w: 0, f: 0, t: 0 };
-const WETU = { uWet: { value: 0 }, uWetF: { value: 0 }, uWetT: { value: 0 }, uWetU: { value: 1 }, uWetZ: { value: new THREE.Vector2(-9, 9) }, uWetN: { value: NOISE_TEX.tex } };
+const WET = { w: 0, f: 0, t: 0, sh: 0, shp: 0 };
+const WETU = { uWet: { value: 0 }, uWetF: { value: 0 }, uWetT: { value: 0 }, uWetU: { value: 1 }, uWetZ: { value: new THREE.Vector2(-9, 9) }, uWetN: { value: NOISE_TEX.tex }, uSheet: { value: new THREE.Vector3(-1, 0, 0) } };
 // sorte de surface : assombrissement (porosité), rugosité du film d'eau, gouttes posées
 const WET_KIND = { deck: { dk: 0.5, r: 0.18, rv: 0.1, bead: 0 }, gel: { dk: 0.07, r: 0.08, rv: 0.16, bead: 1 }, glass: { dk: 0, r: 0.03, rv: 0, bead: 1 }, hull: { dk: 0.05, r: 0.08, rv: 0.1, bead: 1 } };
 function wetShader(sh, kind) {
@@ -1315,14 +1315,14 @@ function wetShader(sh, kind) {
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP; varying vec3 vWN; varying vec3 vWG;')
     .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP = position; vWN = normal; vWG = transpose(mat3(modelMatrix)) * vec3(0.0, -1.0, 0.0);');
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-    uniform float uWet; uniform float uWetF; uniform float uWetT; uniform float uWetU; uniform vec2 uWetZ; uniform sampler2D uWetN;
+    uniform float uWet; uniform float uWetF; uniform float uWetT; uniform float uWetU; uniform vec2 uWetZ; uniform sampler2D uWetN; uniform vec3 uSheet;
     varying vec3 vWP; varying vec3 vWN; varying vec3 vWG;
     float wH1(float x){ return fract(sin(x * 127.1) * 43758.5453); }
     float wH2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
     vec3 wetBump(vec3 sp, vec3 sn, float h, float fd){ vec3 sx = dFdx(sp), sy = dFdy(sp), r1 = cross(sy, sn), r2 = cross(sn, sx); float det = dot(sx, r1) * fd;
       vec2 dh = vec2(dFdx(h), dFdy(h)); return normalize(abs(det) * sn - sign(det) * (dh.x * r1 + dh.y * r2)); }`)
   .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-    float wetM = 0.0, wetP = 0.0, wetR = 0.0, wetB = 0.0, wetHt = 0.0;
+    float wetM = 0.0, wetP = 0.0, wetR = 0.0, wetB = 0.0, wetHt = 0.0, wetS = 0.0;
     if (uWet > 0.002) {
       vec3 wp = vWP * uWetU, n = normalize(vWN), g = normalize(vWG);
       // pente propre de la surface (ligne de plus grande pente, fixe dans le repère du bateau) ; surfaces planes tournées vers le haut :
@@ -1337,6 +1337,13 @@ function wetShader(sh, kind) {
       // flaques dans les creux du pont, rassemblées sous le vent quand le bateau gîte
       float lee = mix(1.0, smoothstep(-0.4, 0.8, wp.x * sgn), smoothstep(0.04, 0.2, heel));
       wetP = smoothstep(0.5, 0.6, texture2D(uWetN, wp.xz * 0.034 + 0.37).r) * flatK * smoothstep(0.3, 0.75, uWet) * lee;
+      // lame d'eau : après un paquet de mer, un front blanc court de l'étrave au tableau sur le pont, sa traînée s'écoule sous le vent
+      float shF = 0.0;
+      if (uSheet.y > 0.01) { float dz = zb - uSheet.x, fr = exp(-dz * dz / 0.003), tr = dz < 0.0 ? exp(dz / 0.2) * mix(1.0, lee, 0.7) : 0.0;
+        float fn = texture2D(uWetN, vec2(wp.x * 0.3, (vWP.z - uSheet.x * 18.0) * uWetU * 0.02)).a; // stries d'écume étirées dans le sens de l'écoulement
+        float sh = clamp((fr * 0.95 + tr * 0.6) * uSheet.y * smoothstep(0.3, 0.75, n.y), 0.0, 1.0); wetP = max(wetP, sh);
+        wetS = sh * (fr * smoothstep(0.3, 0.62, fn) + tr * 0.7 * smoothstep(0.6, 0.8, fn));         // crête blanche au front, stries dans la traînée
+        shF = sh * (0.5 + 0.5 * sin((zb - uSheet.x) * 150.0)) * (0.4 + 0.6 * fn); }                 // rides qui filent vers l'arrière
       // filets : colonnes de 9 cm, une partie active (davantage juste après un paquet de mer), têtes qui descendent avec une traîne
       float ax = across * 11.0, ci = floor(ax), cf = fract(ax) - 0.5, h1 = wH1(ci), h2 = wH1(ci + 17.3), h3 = wH1(ci + 41.1);
       float seg = fract(along * 0.8 - uWetT * spd * (0.6 + 0.8 * h3) + h2 * 5.0);
@@ -1346,10 +1353,10 @@ function wetShader(sh, kind) {
       ${K.bead ? `{ vec2 bq = vec2(across, along) * 26.0, bc = floor(bq), bo = (vec2(wH2(bc + 3.1), wH2(bc + 5.3)) - 0.5) * 0.5; float r = 0.14 + 0.24 * wH2(bc + 7.0);
         float d = length(fract(bq) - 0.5 - bo) / r, on = step(wH2(bc), uWet * 0.5 * (1.0 - 0.6 * flatK)) * (1.0 - smoothstep(0.25, 0.7, fwidth(bq.x)));
         wetB = on * sqrt(max(0.0, 1.0 - d * d)); }` : ''}
-      wetHt = wetB * 0.002 + wetR * 0.001;
+      wetHt = wetB * 0.002 + wetR * 0.001 + shF * 0.004;
     }`)
   .replace('#include <color_fragment>', `#include <color_fragment>
-    diffuseColor.rgb *= (1.0 - ${K.dk.toFixed(2)} * max(wetM, wetP)) * (1.0 - ${K.rv.toFixed(2)} * wetR);`)
+    diffuseColor.rgb *= (1.0 - ${K.dk.toFixed(2)} * max(wetM, wetP)) * (1.0 - ${K.rv.toFixed(2)} * wetR); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.96, 0.98), clamp(wetS, 0.0, 1.0) * 0.9);`)
   .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
     roughnessFactor = mix(roughnessFactor, min(roughnessFactor, ${K.r.toFixed(2)}), wetM); roughnessFactor = mix(roughnessFactor, 0.04, clamp(max(wetP, max(wetR, wetB) * 0.9), 0.0, 1.0));`)
   .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
@@ -1368,7 +1375,7 @@ function wetBoat(V, pairs, hullGeo) {
   if (hullGeo) { if (!hullGeo.boundingBox) hullGeo.computeBoundingBox(); WETU.uWetZ.value.set(hullGeo.boundingBox.min.z, hullGeo.boundingBox.max.z); }
   WETU.uWetU.value = V.root.scale.x || 1;
 }
-const wetImpact = p => { WET.w = Math.min(1, WET.w + 0.45 * p); WET.f = Math.min(1, WET.f + 0.8 * p); if (p > 0.5) setTimeout(() => sfxDeckWash(Math.min(1, p * 0.75)), 180); };
+const wetImpact = p => { WET.w = Math.min(1, WET.w + 0.45 * p); WET.f = Math.min(1, WET.f + 0.8 * p); if (p > 0.5) { setTimeout(() => sfxDeckWash(Math.min(1, p * 0.75)), 180); if (WET.shp <= 0 || WET.sh > 0.8) { WET.sh = 0; WET.shp = Math.min(1, p); } } };
 function wetTick(rdt) {
   const b = player, on = MODE === 'race' ? running : true;
   if (!b || !b.vis || !on || GFX.level === 'low') { WETU.uWet.value = 0; return; }
@@ -1380,6 +1387,9 @@ function wetTick(rdt) {
   if (tgt > WET.w) WET.w += (tgt - WET.w) * Math.min(1, rdt * 0.6);
   else WET.w = Math.max(tgt, WET.w - rdt * (0.004 + 0.0006 * tws + 0.006 * (ENV.sunUp || 0) * (1 - ENV.cloud)));
   WET.f = Math.max(rain * 0.5, WET.f - rdt * 0.3); WET.t += rdt * (0.5 + 0.7 * WET.f);
+  // lame d'eau : le front traverse le pont en ~1,2 s, puis la traînée s'écoule en 1 s
+  if (WET.shp > 0) { WET.sh += rdt; if (WET.sh > 2.4) WET.shp = 0; }
+  WETU.uSheet.value.set(-0.1 + WET.sh / 1.1, WET.shp * (1 - smooth(1.1, 2.4, WET.sh)), 0);
   WETU.uWet.value = WET.w; WETU.uWetF.value = WET.f; WETU.uWetT.value = WET.t;
 }
 const MOON = new THREE.Vector3(0.3, 0.5, 0.8).normalize(), SUNCOL = new THREE.Color(1, 0.93, 0.8);
@@ -3718,18 +3728,43 @@ function updateWake(b, px, pz, fx, fz, rx, rz) {
 }
 
 /* ----- Embruns : étrave, claquements dans les vagues, foil, safrans, crêtes arrachées par le vent ----- */
-const SP_N = 4096, sp = { x: new Float32Array(SP_N), y: new Float32Array(SP_N), z: new Float32Array(SP_N), vx: new Float32Array(SP_N), vy: new Float32Array(SP_N), vz: new Float32Array(SP_N), life: new Float32Array(SP_N), max: new Float32Array(SP_N), size: new Float32Array(SP_N), head: 0 };
+/* Gouttes et brume : deux sortes de particules dans le même tampon.
+   - gouttes (t = 0) : étirées à l'écran dans le sens de leur vitesse (filé d'une pose de ~1/30 s), elles s'effacent en touchant l'eau
+     au lieu de disparaître d'un coup ;
+   - brume (t = 1) : grandes bouffées très transparentes qui gonflent et dérivent avec le vent, presque sans gravité ; elles
+     s'illuminent à contre-jour (diffusion vers l'avant). Plafonnées selon la qualité (coût de remplissage). */
+const SP_N = 6144, sp = { x: new Float32Array(SP_N), y: new Float32Array(SP_N), z: new Float32Array(SP_N), vx: new Float32Array(SP_N), vy: new Float32Array(SP_N), vz: new Float32Array(SP_N), life: new Float32Array(SP_N), max: new Float32Array(SP_N), size: new Float32Array(SP_N), t: new Uint8Array(SP_N), head: 0, mist: 0 };
 sp.max.fill(1); sp.life.fill(1);
-const spGeo = new THREE.BufferGeometry(), spPos = new Float32Array(SP_N * 3), spA = new Float32Array(SP_N), spS = new Float32Array(SP_N);
+const spGeo = new THREE.BufferGeometry(), spPos = new Float32Array(SP_N * 3), spA = new Float32Array(SP_N), spS = new Float32Array(SP_N), spV = new Float32Array(SP_N * 3), spT = new Float32Array(SP_N);
 spGeo.setAttribute('position', new THREE.BufferAttribute(spPos, 3)); spGeo.setAttribute('aA', new THREE.BufferAttribute(spA, 1)); spGeo.setAttribute('aS', new THREE.BufferAttribute(spS, 1));
+spGeo.setAttribute('aV', new THREE.BufferAttribute(spV, 3)); spGeo.setAttribute('aT', new THREE.BufferAttribute(spT, 1));
 const spMat = new THREE.ShaderMaterial({
-  transparent: true, depthWrite: false, uniforms: { uPx: { value: 600 }, uLight: UL },
-  vertexShader: `attribute float aA; attribute float aS; uniform float uPx; varying float vA;
-    void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = clamp(aS * 2.1 * uPx / -mv.z, 0.0, 130.0); vA = aA; gl_Position = projectionMatrix * mv; }`,
-  fragmentShader: `uniform float uLight; varying float vA; void main(){ vec2 c = gl_PointCoord - 0.5; float d = length(c); float a = smoothstep(0.5, 0.05, d) * vA; if (a < 0.01) discard; gl_FragColor = vec4(vec3(0.94, 0.97, 1.0) * uLight, a); }`,
+  transparent: true, depthWrite: false, uniforms: { uPx: { value: 600 }, uLight: UL, uSunV: { value: SUN }, uSunC: { value: SUNCOL }, uSunK: { value: 1 } },
+  vertexShader: `attribute float aA; attribute float aS; attribute vec3 aV; attribute float aT; uniform float uPx; uniform vec3 uSunV;
+    varying float vA; varying float vT; varying vec2 vDir; varying float vStr; varying float vFwd;
+    void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); float px = aS * 2.1 * uPx / -mv.z;
+      vec2 sv = (modelViewMatrix * vec4(aV, 0.0)).xy * 0.035 * uPx / -mv.z; float len = length(sv);   // filé à l'écran (pixels)
+      float st = aT < 0.5 ? clamp(len / max(px, 1.0), 0.0, 3.0) : 0.0;
+      vDir = len > 1e-3 ? sv / len : vec2(0.0, 1.0); vStr = 1.0 + st; vT = aT; vA = aA;
+      vFwd = pow(max(dot(normalize(position - cameraPosition), uSunV), 0.0), 5.0);
+      gl_PointSize = clamp(px * vStr, 0.0, aT < 0.5 ? 150.0 : 260.0); gl_Position = projectionMatrix * mv; }`,
+  fragmentShader: `uniform float uLight; uniform vec3 uSunC; uniform float uSunK; varying float vA; varying float vT; varying vec2 vDir; varying float vStr; varying float vFwd;
+    void main(){ vec2 c = gl_PointCoord - 0.5; c.y = -c.y; float a; vec3 col;
+      if (vT < 0.5) { vec2 q = vec2(dot(c, vDir), dot(c, vec2(-vDir.y, vDir.x))); float d = length(vec2(q.x, q.y * vStr));
+        a = smoothstep(0.5, 0.14, d) * vA; col = (vec3(0.94, 0.97, 1.0) + 0.2 * smoothstep(0.3, 0.0, d)) * uLight + uSunC * vFwd * 0.6 * uSunK; } // cœur un peu plus brillant
+      else { float d = length(c) * 2.0; a = pow(max(0.0, 1.0 - d), 1.6) * vA; col = vec3(0.86, 0.9, 0.95) * uLight * 0.95 + uSunC * vFwd * 1.4 * uSunK; }
+      if (a < 0.006) discard; gl_FragColor = vec4(col, a); }`,
 });
 const spPoints = new THREE.Points(spGeo, spMat); spPoints.frustumCulled = false; spPoints.renderOrder = 2; scene.add(spPoints);
-function spawn(x, y, z, vx, vy, vz, life, size) { if (GFX.level === 'low' && Math.random() < 0.45) return; const i = sp.head; sp.head = (sp.head + 1) % SP_N; sp.x[i] = x; sp.y[i] = y; sp.z[i] = z; sp.vx[i] = vx; sp.vy[i] = vy; sp.vz[i] = vz; sp.life[i] = 0; sp.max[i] = life; sp.size[i] = size; }
+function spawn(x, y, z, vx, vy, vz, life, size, t = 0) { if (GFX.level === 'low' && Math.random() < 0.45) return;
+  if (t) { const cap = GFX.level === 'high' ? 280 : GFX.level === 'med' ? 120 : 0; if (sp.mist >= cap) return; sp.mist++; } // brume : plafond selon la qualité
+  // qualité haute : deux gouttes plus fines au lieu d'une (gerbes plus denses, moins « boules de coton »)
+  const n = !t && GFX.level === 'high' ? 2 : 1, sz = n > 1 ? size * 0.68 : size;
+  for (let k = 0; k < n; k++) { const i = sp.head; sp.head = (sp.head + 1) % SP_N; if (sp.t[i] && sp.life[i] < sp.max[i]) sp.mist--; const j = k ? 1 : 0;
+    sp.x[i] = x + j * rnd(-0.25, 0.25); sp.y[i] = y + j * rnd(0, 0.2); sp.z[i] = z + j * rnd(-0.25, 0.25); sp.vx[i] = vx * (1 + j * rnd(-0.15, 0.15)); sp.vy[i] = vy * (1 + j * rnd(-0.2, 0.1)); sp.vz[i] = vz * (1 + j * rnd(-0.15, 0.15));
+    sp.life[i] = 0; sp.max[i] = life * (1 + j * rnd(-0.2, 0.1)); sp.size[i] = sz; sp.t[i] = t; spT[i] = t; } }
+// bouffée de brume : n puffs autour d'un point, lentes, qui gonflent (taille finale ≈ ×3)
+function mist(x, y, z, vx, vz, n, sz) { for (let k = 0; k < n; k++) spawn(x + rnd(-1.2, 1.2) * sz, y + rnd(0, 1.5) * sz, z + rnd(-1.2, 1.2) * sz, vx * rnd(0.3, 0.7) + rnd(-1, 1), rnd(0.3, 1.4), vz * rnd(0.3, 0.7) + rnd(-1, 1), rnd(1.8, 3.4), rnd(1.2, 2.4) * sz, 1); }
 const rnd = (a, b) => a + Math.random() * (b - a);
 /* Gerbe d'impact : deux nappes d'eau arrachées de part et d'autre de l'étrave, projetées vers l'extérieur et un peu vers l'avant,
    rasantes (≈ 15 à 35° au-dessus de l'horizontale) ; plus l'impact est fort, plus elles partent loin. Les gouttes près de la coque
@@ -3758,6 +3793,8 @@ function boatSpray(b, px, pz, fx, fz, rx, rz, hb, rdt) {
   let nm = Math.floor(hiV * 13 * seaK * dry * rdt + Math.random());
   while (nm-- > 0) { const s = Math.random() < 0.8 ? -side : side, u = Math.random(), p = P(s * rnd(1.3, 2.0), 0, -rnd(5.0, 7.6)), out = (3 + 6 * Math.random()) * sz * (0.6 + 0.03 * sp0) * (1.2 - 0.4 * u);
     spawn(p[0], waveH(p[0], p[2]) + 0.1, p[2], fx * bv * rnd(0.55, 0.8) + rx * s * out, rnd(3.0, 6.5) * sz * (0.7 + 0.2 * seaK), fz * bv * rnd(0.55, 0.8) + rz * s * out, rnd(0.7, 1.4), (Math.random() < 0.6 ? rnd(0.18, 0.4) : rnd(0.4, 0.9)) * sz); }
+  // la moustache laisse un voile de brume sous le vent
+  if (hiV > 0 && Math.random() < rdt * hiV * 0.5 * seaK * dry) { const p = P(-side * 2.2, 0, -rnd(4.5, 6.5)); mist(p[0], waveH(p[0], p[2]) + 0.6 * k, p[2], fx * bv * 0.7, fz * bv * 0.7, 1, sz); }
   while (n-- > 0) { const s = Math.random() < 0.5 ? 1 : -1, p = P(s * rnd(1.0, 1.6), 0, -rnd(7.4, 8.8)); const out = (1.2 + b.spd * 0.16) * (1 + wash * 1.2);
     spawn(p[0], air > 0.5 ? waveH(p[0], p[2]) + 0.15 : hb + 0.2 * k, p[2], fx * bv * 0.82 + rx * s * out * sz + rnd(-0.6, 0.6), (rnd(1.0, 2.0) + sp0 * 0.1) * sz * (1 + wash * 2.2), fz * bv * 0.82 + rz * s * out * sz + rnd(-0.6, 0.6), rnd(0.5, 1.0) * (1 + wash * 0.5), rnd(0.25, 0.6) * sz * (1 + wash * 1.3)); }
   // claquement de l'étrave dans une vague
@@ -3765,7 +3802,7 @@ function boatSpray(b, px, pz, fx, fz, rx, rz, hb, rdt) {
   if (dh > (0.7 + 0.25 / Math.max(seaAmp, 0.3)) * (0.6 + 0.4 * k) && sp0 > 6 * k + 1.5 && b.slamCd <= 0 && b.lift < 0.8) {
     b.slamCd = 0.7 + Math.random() * 0.5; const power = clamp(dh / 3 * (sp0 / (18 * k + 2)), 0.3, 1.4), cnt = Math.round((30 + 50 * power) * sz); sailShock(b, 0.4 + 0.5 * power);
     if (b.mz) { b.mz.vp += 0.07 * power; b.mz.vy += 0.25 * power; b.mz.shu = Math.min(1.2, b.mz.shu + power); } // l'étrave est rejetée vers le haut, le gréement vibre
-    sideSheet(P, hb, fx, fz, rx, rz, bv, power, sz, cnt, 5.5, 9, 2.2);
+    sideSheet(P, hb, fx, fz, rx, rz, bv, power, sz, cnt, 5.5, 9, 2.2); if (power > 0.6) { const c = P(-side * 2, 0, -7); mist(c[0], hb + 0.6 * k, c[2], fx * bv, fz * bv, Math.round(3 * power * sz) + 1, sz); }
     if (b.isPlayer) { sfxSplash(power); camKick = Math.min(0.6, camKick + power * 0.35); lensHit(Math.round(4 + 10 * power), true); }
   }
   // foil : gerbe en bout de foil quand le bateau vole
@@ -3792,19 +3829,30 @@ function updateSpray(rdt, sceneVx, sceneVz) {
   const wa0 = (w.twd + 180) * D2R, wvx = Math.sin(wa0) * w.tws * KN * 0.7, wvz = -Math.cos(wa0) * w.tws * KN * 0.7, wr = Math.min(1, 1.3 * rdt);
   // près du bateau : crêtes qui fument (plus dense, là où on les voit)
   if (w.tws > 20) { let k = Math.floor((w.tws - 20) * 5 * (0.6 + 0.3 * seaAmp) * rdt + Math.random()); const a = wa0, wx = Math.sin(a) * w.tws * KN, wz = -Math.cos(a) * w.tws * KN;
-    while (k-- > 0) { const x = rnd(-70, 70), z = rnd(-70, 70), h = waveH(x, z); if (h < 0.45 * (seaAmp + swellAmp * 0.5)) continue; for (let j = 0; j < 6; j++) spawn(x + rnd(-1.5, 1.5), h + 0.15, z + rnd(-1.5, 1.5), wx * rnd(0.35, 0.6), rnd(0.8, 2.6), wz * rnd(0.35, 0.6), rnd(0.9, 1.8), rnd(0.35, 0.9)); } }
+    while (k-- > 0) { const x = rnd(-70, 70), z = rnd(-70, 70), h = waveH(x, z); if (h < 0.45 * (seaAmp + swellAmp * 0.5)) continue; for (let j = 0; j < 6; j++) spawn(x + rnd(-1.5, 1.5), h + 0.15, z + rnd(-1.5, 1.5), wx * rnd(0.35, 0.6), rnd(0.8, 2.6), wz * rnd(0.35, 0.6), rnd(0.9, 1.8), rnd(0.35, 0.9));
+      if (Math.random() < 0.3) mist(x, h + 0.5, z, wx, wz, 1, 0.8); } } // crête qui fume
   if (w.tws > 19) { let k = Math.floor((w.tws - 19) * 7 * rdt + Math.random()); const a = (w.twd + 180) * D2R, wx = Math.sin(a) * w.tws * KN, wz = -Math.cos(a) * w.tws * KN;
     while (k-- > 0) { const x = rnd(-220, 220), z = rnd(-220, 220), h = waveH(x, z); if (h < 0.6 * (seaAmp + swellAmp * 0.5)) continue; for (let j = 0; j < 4; j++) spawn(x + rnd(-1, 1), h + 0.2, z + rnd(-1, 1), wx * 0.45 + rnd(-1, 1), rnd(0.5, 2), wz * 0.45 + rnd(-1, 1), rnd(0.8, 1.6), rnd(0.3, 0.7)); } }
+  const mr = Math.min(1, 2.2 * rdt); let nm = 0;
   for (let i = 0; i < SP_N; i++) {
     if (sp.life[i] >= sp.max[i]) { spA[i] = 0; continue; }
-    sp.life[i] += rdt; sp.vy[i] -= 9.81 * rdt; sp.vx[i] += (wvx - sp.vx[i]) * wr; sp.vz[i] += (wvz - sp.vz[i]) * wr; // freinées par l'air, puis emportées par le vent (par-dessus le pont au près)
+    sp.life[i] += rdt; const f = Math.min(1, sp.life[i] / sp.max[i]);
+    if (sp.t[i]) { // brume : quasi en suspension, emportée par le vent, gonfle et s'efface
+      sp.vy[i] -= 0.5 * rdt; sp.vx[i] += (wvx - sp.vx[i]) * mr; sp.vz[i] += (wvz - sp.vz[i]) * mr;
+      sp.x[i] += (sp.vx[i] - sceneVx) * rdt; sp.y[i] += sp.vy[i] * rdt; sp.z[i] += (sp.vz[i] - sceneVz) * rdt;
+      if (sp.life[i] >= sp.max[i]) { spA[i] = 0; continue; } nm++;
+      spPos[i * 3] = sp.x[i]; spPos[i * 3 + 1] = sp.y[i]; spPos[i * 3 + 2] = sp.z[i]; spV[i * 3] = spV[i * 3 + 1] = spV[i * 3 + 2] = 0;
+      spA[i] = Math.min(1, sp.life[i] * 3) * (1 - f) * (1 - f) * 0.09; spS[i] = sp.size[i] * (1 + f * 2); continue; }
+    sp.vy[i] -= 9.81 * rdt; sp.vx[i] += (wvx - sp.vx[i]) * wr; sp.vz[i] += (wvz - sp.vz[i]) * wr; // freinées par l'air, puis emportées par le vent (par-dessus le pont au près)
     sp.x[i] += (sp.vx[i] - sceneVx) * rdt; sp.y[i] += sp.vy[i] * rdt; sp.z[i] += (sp.vz[i] - sceneVz) * rdt;
-    if (sp.vy[i] < 0 && sp.y[i] < waveH(sp.x[i], sp.z[i]) - 0.1) sp.life[i] = sp.max[i];
-    const f = sp.life[i] / sp.max[i];
-    spPos[i * 3] = sp.x[i]; spPos[i * 3 + 1] = sp.y[i]; spPos[i * 3 + 2] = sp.z[i];
-    spA[i] = Math.min(1, sp.life[i] * 10) * (1 - f) * 0.8; spS[i] = sp.size[i] * (1 + f * 1.5);
+    const ah = sp.y[i] - waveH(sp.x[i], sp.z[i]); if (sp.vy[i] < 0 && ah < -0.1) { sp.life[i] = sp.max[i]; spA[i] = 0; continue; }
+    spPos[i * 3] = sp.x[i]; spPos[i * 3 + 1] = sp.y[i]; spPos[i * 3 + 2] = sp.z[i]; spV[i * 3] = sp.vx[i] - sceneVx; spV[i * 3 + 1] = sp.vy[i]; spV[i * 3 + 2] = sp.vz[i] - sceneVz;
+    // contact adouci : la goutte qui retombe s'efface dans les 30 derniers cm au lieu de disparaître d'un coup
+    spA[i] = Math.min(1, sp.life[i] * 10) * (1 - f) * 0.8 * (sp.vy[i] < 0 ? clamp((ah + 0.1) / 0.4, 0, 1) : 1); spS[i] = sp.size[i] * (1 + f * 1.5);
   }
-  spGeo.attributes.position.needsUpdate = true; spGeo.attributes.aA.needsUpdate = true; spGeo.attributes.aS.needsUpdate = true;
+  sp.mist = nm;
+  const A = spGeo.attributes; A.position.needsUpdate = A.aA.needsUpdate = A.aS.needsUpdate = A.aV.needsUpdate = A.aT.needsUpdate = true;
+  spMat.uniforms.uSunK.value = (ENV.sunUp || 0) * (ENV.sunVis ?? 1);
 }
 
 /* ----- Sons (synthèse Web Audio, aucun fichier) ----- */
@@ -6999,10 +7047,12 @@ function bowPlume(P, wh, fx, fz, rx, rz, bv, power, sz, k) {
   if (power < 0.75) return; const m = Math.round((power - 0.6) * 90 * sz);
   for (let n = 0; n < m; n++) { const s = Math.random() < 0.5 ? 1 : -1, p = P(s * rnd(0, 1.2), 0, -rnd(7.8, 9.4)), up = rnd(4, 9.5) * Math.min(1.6, power) * Math.sqrt(sz);
     spawn(p[0], wh + rnd(0, 0.4) * k, p[2], fx * bv * rnd(0.6, 0.9) + rx * s * rnd(0.3, 2.2), up, fz * bv * rnd(0.6, 0.9) + rz * s * rnd(0.3, 2.2), rnd(1.2, 2.2), rnd(0.4, 1.3) * sz); }
+  const c = P(0, 0, -8.4); mist(c[0], wh + 1.2 * k, c[2], fx * bv, fz * bv, Math.round((5 + 9 * Math.min(1.6, power)) * sz), 1.1 * sz); // nuage d'embruns que le vent rabat
 }
 function crashSplash(b, px, pz, fx, fz, rx, rz) {
   const k = b.vis.cd.k, sz = 0.55 + 0.45 * k, bv = (b.dspd || b.spd) * KN, P = sprayP(b, px, pz, fx, fz, rx, rz, k);
   sideSheet(P, waveH(px, pz), fx, fz, rx, rz, bv, 1.7, sz, Math.round(260 * sz), 0, 9, 2.8);
+  [1, -1].forEach(s => { const c = P(s * 3.2, 0, -3); mist(c[0], waveH(px, pz) + 0.8, c[2], fx * bv, fz * bv, Math.round(12 * sz), 1.4 * sz); });
   sailShock(b, 1.3); if (b.isPlayer) { sfxSplash(1.5); camKick = Math.min(1.2, camKick + 1); wetImpact(1.3); }
 }
 function bowImpact(b, v, M, fp, px, pz, fx, fz, rx, rz, rdt) {
