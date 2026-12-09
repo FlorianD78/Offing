@@ -64,6 +64,13 @@ Pour vérifier : `https://offing.vercel.app/api/health` (ou le domaine attribué
 
 `public/models/imoca-hi.json` (joueur) et `imoca-lo.json` (bots, qualité basse) contiennent l'IMOCA importé des STL : coque, pont, quille, foils, safrans. Le mât, la bôme et les voiles restent générés par le jeu. Pour régénérer après une modification des STL : `python3 tools/stl_to_model.py` (voir l'en-tête du script). Si le fichier ne se charge pas, le jeu garde le modèle paramétrique.
 
+## Rendu (purement visuel, hors rejeu)
+
+- **Résolution** : qualité haute plafonnée à ×1,5 (mobile ×1,25) ; la résolution adaptative baisse dès ~50 i/s.
+- **Océan** : le shader saute ce qui vaut zéro (sillage loin des coques, lune le jour, stries d'écume sous 24 nd, motif d'écume au-delà de 420 m, houle au-delà de 6 km) ; anneaux lointains allégés.
+- **Bateau mouillé** (`WET`, joueur seul, qualités moyenne et haute) : humidité 0..1 qui monte avec les paquets de mer, l'eau d'étrave, la mer formée à vitesse et la pluie, puis sèche (vent, soleil). Greffe sur les matériaux du pont, du rouf, des vitres et de la coque : antidérapant assombri, film brillant, flaques sous le vent, filets d'eau le long de la pente (vers le bord sous le vent sur le pont quand le bateau gîte), gouttes posées. Aucun coût quand le pont est sec.
+- **Son** (tout est synthétisé, aucun fichier) : bus ambiance (vent, mer, pluie, chant des foils), effets (chocs, manœuvres, faune) et interface, avec un volume par bus dans les réglages (mémorisé). Ambiance et effets sont étouffés en vue cabine. Compresseur puis limiteur doux : rien ne sature, même gerbes et tonnerre cumulés. Plafond de 28 sons ponctuels (les secondaires sautent). Contexte suspendu quand le son est coupé ou l'onglet masqué, repris au geste suivant après une interruption. Sons d'événements : cliquet de winch, claquement de voile au choc, paquet de mer sur le pont, bôme à l'empannage, chant des foils (le ruissellement s'efface quand la coque vole).
+
 ## En local
 
 ```bash
