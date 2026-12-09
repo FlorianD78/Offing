@@ -179,6 +179,7 @@ body.mobile .card.help .go{bottom:-16px;margin:12px -16px -16px;padding:10px 16p
 .mmtag{margin:8px 0 22px!important;color:#a9c3d6!important;font-style:italic;letter-spacing:.06em}
 .mmprof{font-size:13px;color:#dbe9f5;margin-bottom:22px;max-width:320px}.mmprof .bar{height:4px;background:rgba(255,255,255,.12);border-radius:3px;margin-top:6px;overflow:hidden}.mmprof .bar i{display:block;height:100%;background:linear-gradient(90deg,#4ea8de,#7fd1ff)}
 .mmnav{display:flex;flex-direction:column;gap:4px}
+#card .mmnav button.qplay{background:linear-gradient(90deg,rgba(31,143,214,.5),rgba(31,143,214,.08))!important;border-left-color:#7fd1ff!important;border-radius:0 12px 12px 0}#card .mmnav button.qplay small{color:#d4ecfb}
 .mmnav button{display:block;width:100%;text-align:left;background:none!important;border:0!important;border-left:3px solid transparent!important;border-radius:0 10px 10px 0;padding:11px 16px;color:#fff;transition:all .15s}
 .mmnav button b{font-size:20px;font-weight:700;letter-spacing:.02em}.mmnav button small{display:block;font-size:12.5px;color:#a9c3d6;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mmnav button:hover,.mmnav button:focus-visible{border-left-color:#7fd1ff!important;background:linear-gradient(90deg,rgba(127,209,255,.16),transparent)!important;padding-left:22px}
@@ -210,6 +211,10 @@ body.mobile .mmside{display:none}body.mobile #overlay.mm{background:rgba(3,12,22
 .dcls{display:grid;grid-template-columns:1fr auto auto;gap:6px;align-items:center;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.05)}.dcls small{display:block;color:#a9c3d6;font-size:11.5px}.dcls button{padding:7px 12px}.dcls button[data-daily]{background:#1f8fd6;border-color:#55b8f7}
 .clsPick{display:grid!important;grid-template-columns:repeat(4,1fr)}.clsPick button i{display:block;font-style:normal;color:#7fd1ff;font-size:11.5px;margin:1px 0 3px}
 .volgrid{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;min-width:220px}.volgrid label{display:flex;flex-direction:column;font-size:12px;color:#a9c3d6}.volgrid input{width:100%}
+#overlay.liv{justify-content:flex-start;background:linear-gradient(90deg,rgba(3,12,22,.9) 0,rgba(3,12,22,.72) 600px,rgba(3,12,22,0) 760px)}#overlay.liv .card{max-width:min(660px,56vw);background:rgba(10,26,42,.9)}
+.livHint{font-size:13px;color:#a9c3d6;margin:2px 0 8px}.livHint details{display:inline}.livHint summary{display:inline;cursor:pointer;color:#7fd1ff}.livDrag{position:fixed;right:18px;bottom:16px;padding:6px 12px;border-radius:16px;background:rgba(3,12,22,.7);color:#cfe6f5;font-size:12px;pointer-events:none}
+@media (max-width:900px){#overlay.liv{align-items:flex-end;padding:0;background:linear-gradient(0deg,rgba(3,12,22,.96) 56%,rgba(3,12,22,0) 68%)}#overlay.liv .card{max-width:none;max-height:58vh;max-height:58dvh;border-radius:16px 16px 0 0}.livDrag{display:none}}
+body.mobile #overlay.liv{align-items:flex-end;padding:0;background:linear-gradient(0deg,rgba(3,12,22,.96) 56%,rgba(3,12,22,0) 68%)}body.mobile #overlay.liv .card{max-width:none;max-height:58vh;max-height:58dvh;border-radius:16px 16px 0 0}body.mobile .livDrag{display:none}
 .setrow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.08)}.setrow small{display:block;color:#a9c3d6;font-size:12px;max-width:520px}
 .seg{display:flex;gap:4px;flex-wrap:wrap}.seg button{padding:6px 11px;font-size:13px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.15)}.seg button.on{background:rgba(78,168,222,.3);border-color:#4ea8de}
 .tin{padding:8px 10px;border-radius:8px;border:1px solid #2c4a63;background:#0b1a26;color:#e8f4ff;font:inherit}
@@ -1583,7 +1588,7 @@ function updateEnvMap(force) {
   if (!ENVMAP.pm) ENVMAP.pm = new THREE.PMREMGenerator(renderer);
   SKYU.uEnv.value = 1; const fl = SKYU.uFlash.value; SKYU.uFlash.value = 0;
   const rt = ENVMAP.pm.fromScene(ENVMAP.sc, 0, 1, 100000); SKYU.uEnv.value = 0; SKYU.uFlash.value = fl;
-  if (ENVMAP.rt) ENVMAP.rt.dispose(); ENVMAP.rt = rt; scene.environment = rt.texture; ENVMAP.on = true; ENVMAP.st = st; ENVMAP.t = realT;
+  if (ENVMAP.rt) ENVMAP.rt.dispose(); ENVMAP.rt = rt; scene.environment = rt.texture; ENVMAP.on = true; ENVMAP.st = st; ENVMAP.t = realT; oceanU.uEnvLod.value = Math.log2(rt.width || (rt.texture.image && rt.texture.image.width) || 256);
 }
 
 /* ----- Océan : houle longue + mer du vent (Gerstner), moutons, écume ; maillage polaire centré sur le bateau ----- */
@@ -1925,7 +1930,7 @@ const oceanMat = new THREE.ShaderMaterial({
       if (uFOn > 0.5) { // pentes de la mer FFT (différences finies) et écume des crêtes déferlantes
         float e = 1.0 / 64.0; vec2 ua = (vP0 + uFG.xy) * uFL.x + 0.5 / 64.0, ub = (vP0 + uFG.zw) * uFL.y + 0.5 / 64.0;
         float kA = (1.0 - smoothstep(900.0, 5000.0, camD)) * vAtt * aaA / (2.0 * e / uFL.x), kB = (1.0 - smoothstep(80.0, 450.0, camD)) * aaB / (2.0 * e / uFL.y);
-        vec3 sa = texture2D(uSA, ua).xyz; vec2 sb = texture2D(uSB, ub).xy; float k2e = 2.0 * e; // pentes précalculées : 2 lectures au lieu de 9
+        vec3 sa = texture2D(uSA, ua).xyz; vec2 sb = kB > 0.0 ? texture2D(uSB, ub).xy : vec2(0.0); /* petite cascade : rien à lire au-delà de 450 m (pas de mipmaps : lecture conditionnelle sûre) */ float k2e = 2.0 * e; // pentes précalculées : 2 lectures au lieu de 9
         dx += sa.x * k2e / uFL.x * kA + sb.x * k2e / uFL.y * kB; dz += sa.y * k2e / uFL.x * kA + sb.y * k2e / uFL.y * kB;
         foamF = sa.z;
       }
@@ -1991,7 +1996,11 @@ const oceanMat = new THREE.ShaderMaterial({
       water += vec3(0.03, 0.34, 0.3) * thin * (0.25 + 0.75 * back) * 0.6 * vAtt * uDay * (1.0 - 0.6 * uCloud);
       // eau aérée du sillage : bulles en suspension, turquoise laiteux
       water = mix(water, vec3(0.1, 0.42, 0.45) * light * (0.6 + 0.4 * nl), aer * 0.55);
-      vec3 col = mix(water, sky(r), fres);
+      // reflet du ciel tenant compte de la couverture : sous un ciel couvert la mer ne renvoie plus le bleu du ciel mais la base grise des
+      // nuages (d'autant plus que le reflet regarde haut ; près de l'horizon elle renvoie encore la bande claire). Calcul pur, sans lecture.
+      vec3 skyR = sky(r); float cl = uCloud * smoothstep(0.0, 0.2, r.y);
+      skyR = mix(skyR, vec3(dot(mix(uHorizon, uZenith, 0.4), vec3(0.299, 0.587, 0.114))) * (0.6 + 0.3 * (1.0 - r.y)), cl * 0.85);
+      vec3 col = mix(water, skyR, fres);
       float clr = uSunVis;
       // soleil : distribution de Beckmann sur la rugosité restante (au lieu d'un exposant fixe)
       vec3 hv = normalize(v + uSun); float nh = max(dot(n, hv), 0.02), nh2 = nh * nh, Dsun = exp((nh2 - 1.0) / (nh2 * sig2)) / (3.14159 * sig2 * nh2 * nh2);
@@ -2286,7 +2295,8 @@ function windowsGeo() { // hublots du rouf (bande sombre sur les côtés et deva
 /* ===== Livrée du joueur : traits dessinés à la main sur la bande de coque (pas d'import d'image) ===== */
 const LIV_KEY = 'gl3d_livery', LIV_W = 2048, LIV_H = 256, LIV_CLASSES = ['imoca', 'o50', 'c40', 'mini'];
 let LIV = {}; try { LIV = JSON.parse(localStorage.getItem(LIV_KEY) || '{}') || {}; } catch (e) { LIV = {}; }
-let PORT_BUILD = false; const PORT_DIRTY = new Set(); // port : visuels à refaire (livrée changée)
+let PORT_BUILD = false, PORT_HI = false; const PORT_DIRTY = new Set(); // PORT_HI : bateau du port en modèle détaillé (aperçu de l'éditeur de livrée : pont et carène peints)
+ // port : visuels à refaire (livrée changée)
 const LTEX = {}, playerHull = () => BOAT_DEFS.find(d => d.player).hull;
 const hexOf = n => '#' + n.toString(16).padStart(6, '0');
 function liveryStroke(g, s) { // s = { c, w (fraction de la hauteur), p: [[x, y] en fractions] } ; s.f = remplissage de toute la surface
@@ -2595,7 +2605,7 @@ function applyImocaModel2(V, M) {
   V.stlMeshes = list; V.stl = M; V.fp = null; mergeStatic(V);
 }
 function applyImocaModel(V) {
-  const M = (V.isPlayer && GFX.level !== 'low' ? IMOCA_MODEL.hi : IMOCA_MODEL.lo) || IMOCA_MODEL.hi || IMOCA_MODEL.lo; if (!M || V.stl === M) return;
+  const M = ((V.isPlayer || V.hiq || PORT_HI) && GFX.level !== 'low' ? IMOCA_MODEL.hi : IMOCA_MODEL.lo) || IMOCA_MODEL.hi || IMOCA_MODEL.lo; if (!M || V.stl === M) return;
   if (M.v === 2) return applyImocaModel2(V, M);
   unmergeStatic(V); if (V.stlMeshes) V.stlMeshes.forEach(m => m.parent && m.parent.remove(m));
   V.param.forEach(o => o.visible = false); const G = M.geo, list = [], m3 = (geo, mat, parent = V.root) => { if (!geo) return null; const m = new THREE.Mesh(geo, mat); parent.add(m); list.push(m); return m; };
@@ -3167,7 +3177,7 @@ function loadSmallModels(kind) { if (!SMALL_MODEL[kind]) return;
   return SMALL_REQ[kind] = get('lo').then(() => get('hi'));
 }
 function applySmallModel(V) {
-  const S = SMALL_MODEL[V.kind]; if (!S) return; const M = (V.isPlayer && GFX.level !== 'low' ? S.hi : S.lo) || S.hi || S.lo; if (!M || V.stl === M) return;
+  const S = SMALL_MODEL[V.kind]; if (!S) return; const M = ((V.isPlayer || V.hiq || PORT_HI) && GFX.level !== 'low' ? S.hi : S.lo) || S.hi || S.lo; if (!M || V.stl === M) return;
   unmergeStatic(V); if (V.stlMeshes) V.stlMeshes.forEach(m => m.parent && m.parent.remove(m));
   V.param.forEach(o => o.visible = false); const C = imocaMats(M), list = [], LIVE = (V.isPlayer || V.port || PORT_BUILD) && (LIV[V.kind] || []).length > 0, DL = (V.isPlayer || V.port || PORT_BUILD) && (LIV[V.kind + '_deck'] || []).length > 0, BL = (V.isPlayer || V.port || PORT_BUILD) && botOn(V.kind), matOf = k => k === 'hull' ? (LIVE ? liveryHullMat(V.kind) : V.mats.hullMat) : k === 'acc' ? (LIVE ? liveryHullMat(V.kind) : (V.isPlayer || V.port || PORT_BUILD) ? accMatFor(V.kind, V.mats.accMat) : V.mats.accMat) : (DL && k === 'Deck_Grip') ? liveryDeckMat(V.kind) : (BL && k === 'Bottom_Teal') ? liveryBotMat(V.kind) : C[k] || C.vcol; if (V.kind === 'c40') C40I.mats(M, C);
   V.keel.position.set(...M.meta.keelPivot);
@@ -3452,6 +3462,9 @@ const O50I = (() => {
     dk.box(1.22, 0.62, 0.04, m.carbon, 0, 0, -0.02); dk.box(1.26, 0.025, 0.16, m.carbon, 0, 0.32, 0.06); [1, -1].forEach(k => dk.box(0.025, 0.66, 0.1, m.carbon, k * 0.62, 0, 0.03)); // pupitre, casquette, joues
     [['BSP', -0.435], ['TWS', -0.145], ['TWA', 0.145], ['HDG', 0.435]].forEach(([k, x]) => mk(0.27, 0.165, 256, 160, x, 0.175, 'big:' + k));
     mk(0.4, 0.25, 512, 320, 0, -0.13, 'nav'); mk(0.33, 0.21, 512, 330, 0.405, -0.15, 'float');
+    // afficheurs de pied de mât (vitesse, angle au vent) : vivants pour le joueur
+    [[3.17, 'big:BSP'], [2.92, 'big:TWA']].forEach(([y, kd]) => { const c = document.createElement('canvas'); c.width = 256; c.height = 160; const t = new THREE.CanvasTexture(c); t.anisotropy = 8;
+      const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.19), new THREE.MeshBasicMaterial({ map: t, toneMapped: false })); scr.position.set(0, mY(y), 0.512 / MZS); scr.scale.z = 1 / MZS; noM(scr); if (V.mast) V.mast.add(scr); disp.push({ c, g: c.getContext('2d'), t, kind: kd }); });
     // sous le pupitre : caisson jusqu'au plancher, poignée de maintien devant la casquette, télécommande de pilote à droite
     box(1.22, 0.44, 0.55, m.carbon, 0, YF + 0.22, ZD + 0.02); tube([[-0.5, 1.62, ZD - 0.22], [0, 1.66, ZD - 0.26], [0.5, 1.62, ZD - 0.22]], 0.016, m.ti2, 12);
     { const pk = box(0.13, 0.05, 0.09, m.dark, 0.5, 1.07, ZD + 0.34, -0.3, -0.25, 0); noM(pk); for (let i = 0; i < 6; i++) noM(box(0.022, 0.008, 0.018, i === 2 ? m.red : m.grey, 0.465 + (i % 3) * 0.035, 1.1, ZD + 0.32 + (i > 2 ? 0.03 : 0), -0.3, -0.25, 0)); }
@@ -3507,7 +3520,17 @@ const O50I = (() => {
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uMask; varying vec2 vUvm;').replace('#include <map_fragment>', 'if (texture2D(uMask, vUvm).a > 0.5) discard;\n#include <map_fragment>'); };
     dropM.customProgramCacheKey = () => 'o50drops'; }
   function winchPos() { return [[XW, 1.56, 3.2], [-XW, 1.56, 3.2], [XW, 1.56, 4.4], [-XW, 1.56, 4.4]]; }
-  function attach(V) { const G = new THREE.Group(); G.name = 'o50cab'; shell(G); if (V.isPlayer && !V.ghost) V.cab = fit(G, V); V.root.add(G); V.cabEye = EYE; }
+  // colonne de moulin à café (une seule, comme sur les Ocean Fifty) derrière le baquet, sous l'arche ouverte de la bulle ; manivelles qui tournent en manœuvre
+  function grinder(G, V) { const m = mtl(), { box, cyl } = kit(G), z = 6.25;
+    cyl(0.2, 0.22, 0.03, m.ti2, 0, YF + 0.02, z); cyl(0.08, 0.11, 0.62, m.carbon, 0, YF + 0.33, z, 0, 0, 0, 16); box(0.3, 0.15, 0.2, m.carbon, 0, YF + 0.7, z); box(0.32, 0.02, 0.22, m.ti2, 0, YF + 0.785, z);
+    const h = new THREE.Group(); h.position.set(0, YF + 0.7, z); h.userData.noMergeTree = true; G.add(h); const hk = kit(h);
+    [1, -1].forEach(k => { hk.cyl(0.02, 0.02, 0.06, m.ti, k * 0.18, 0, 0, 0, 0, Math.PI / 2, 10); hk.box(0.03, 0.26, 0.04, m.ti, k * 0.22, k * 0.11, 0); hk.cyl(0.022, 0.022, 0.12, m.dark, k * 0.28, k * 0.22, 0, 0, 0, Math.PI / 2, 10); });
+    V.grind = h; }
+  // afficheurs de pied de mât tournés vers le cockpit (lisibles à travers le pare-brise) : boîtier carbone, deux écrans
+  // posés sur le mât (ils tournent avec lui) ; le mât est étiré ×2,3 en z : cotes locales divisées d'autant
+  const MZS = 2.3, mY = y => y - (1.3 + 11.1);
+  function mastPods(V) { const M = V.mast; if (!M) return; const m = mtl(), { box } = kit(M); box(0.42, 0.5, 0.07 / MZS, m.carbon, 0, mY(3.05), 0.46 / MZS); [3.17, 2.92].forEach(y => box(0.36, 0.2, 0.012 / MZS, m.dark, 0, mY(y), 0.5 / MZS)); }
+  function attach(V) { const G = new THREE.Group(); G.name = 'o50cab'; shell(G); grinder(G, V); mastPods(V); if (V.isPlayer && !V.ghost) V.cab = fit(G, V); V.root.add(G); V.cabEye = EYE; }
   return { patchKit, domeMat, attach, uIn, EYE, winchPos, dropDome };
 })();
 function o50Kit() {
@@ -3545,7 +3568,7 @@ function o50Kit() {
     MAST: new THREE.CylinderGeometry(0.1, 0.16, 22.2, 10), BOOM: new THREE.CylinderGeometry(0.06, 0.09, 6.8, 8), SPRIT: new THREE.CylinderGeometry(0.05, 0.08, 2.3, 8), STRIKER: new THREE.CylinderGeometry(0.04, 0.05, 1.0, 6),
     BOARD: bladeGeo([[0, 0.5, 0], [0, -1.2, 0.03], [0, -2.6, 0.08], [0, -3.15, 0.1]], 0.62, 0.42, 0.075, 16, 10),
     FOIL: bladeGeo([[0.42, 2.25, 0], [0.18, 1.95, 0], [0.04, 1.45, 0], [0, 0.6, 0.01], [0, -0.6, 0.02], [-0.02, -1.55, 0.05], [-0.18, -2.0, 0.07], [-0.6, -2.18, 0.09], [-1.25, -2.22, 0.1], [-1.7, -2.15, 0.11]], 0.5, 0.32, 0.07, 48, 10),
-    TILLER: new THREE.BoxGeometry(0.05, 0.05, 1.4), WINCH: new THREE.CylinderGeometry(0.11, 0.15, 0.18, 12) });
+    TILLER: new THREE.BoxGeometry(0.05, 0.05, 1.4), WINCH: new THREE.LatheGeometry([[0, -0.09], [0.15, -0.09], [0.15, -0.07], [0.1, -0.05], [0.085, 0.03], [0.1, 0.05], [0.12, 0.07], [0.12, 0.09], [0.07, 0.1], [0, 0.1]].map(([x, y]) => new THREE.Vector2(x, y)), 16) });
 }
 function makeTri(hull, accent, name, isPlayer) {
   const K = o50Kit(), root = new THREE.Group(); root.rotation.order = 'YXZ'; if (!K.__o50i) { O50I.patchKit(K); O50I.domeMat(O50_DOME); K.__o50i = 1; }
@@ -3567,7 +3590,11 @@ function makeTri(hull, accent, name, isPlayer) {
   // pas de filières sur la coque centrale (absentes sur les photos)
   // cockpit : winches, barre
   O50I.winchPos().forEach(p => add(K.WINCH, MAT.winch, p[0], p[1], p[2])); // sur le pont, de part et d'autre du cockpit creusé
-  const til = new THREE.Mesh(K.TILLER, MAT.dark); til.position.set(0, 1.5, 7.1); root.add(til);
+  const til = new THREE.Group(); til.position.set(0, 1.42, 7.45); root.add(til); // pivot sur la mèche de safran (la barre balaie le cockpit)
+  { const tb = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.035, 1.15, 10), MAT.dark); tb.rotation.x = Math.PI / 2 - 0.12; tb.position.set(0, 0.07, -0.57); til.add(tb);
+    const st = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.7, 8), MAT.dark); st.rotation.set(0.5, 0, 1.15); st.position.set(0.28, 0.2, -1.05); til.add(st);
+    const hd = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.16, 12), MAT.dark); hd.position.y = 0.02; til.add(hd); }
+  { const lk = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 2 * O50_X, 8), MAT.dark); lk.rotation.z = Math.PI / 2; lk.position.set(0, 1.36, 7.42); root.add(lk); } // barre d'accouplement des trois safrans
   { const r = new THREE.Group(); r.position.set(0, 0.15, 7.45); r.scale.set(0.85, 0.85, 0.85); r.add(new THREE.Mesh(RUDDER_GEO, MAT.bottom)); r.add(new THREE.Mesh(ELEV_GEO, MAT.bottom)); root.add(r); param.push(r); }
   const keel = new THREE.Group(); keel.position.set(0, -0.35, 0.7); root.add(keel); { const d = new THREE.Mesh(K.BOARD, accMat); keel.add(d); param.push(d); }
   const mast = new THREE.Mesh(K.MAST, MAT.dark); mast.position.set(0, 1.3 + 11.1, O50_MZ); mast.scale.set(1, 1, 2.3); root.add(mast);
@@ -5962,6 +5989,9 @@ const CLS_INFO = {
 const clsName = id => T(...CLS_INFO[id].n);
 const clsPick = ids => `<div class="clsPick">${ids.map(id => `<button data-cls="${id}" class="${CLS.id === id ? 'on' : ''}"><b>${clsName(id)}</b><i>${T(...CLS_INFO[id].spec)}</i>${T(...CLS_INFO[id].d)}</button>`).join('')}</div>`;
 function recTxt(id) { let t = null; try { t = parseFloat(localStorage.getItem('gl3d_best_' + id + (CLS.id === 'imoca' ? '' : '_' + CLS.id))); } catch (e) {} return t ? ` <span style="color:#d9f2ff">👻 ${T('Record', 'Record')} ${CLS.name} : ${fmtDur(t)}</span>` : ''; }
+// course rapide : un des côtiers les plus courts, tiré une fois par visite du menu (un clic pour naviguer, idéal pour un premier essai)
+const QUICK = { id: null };
+function quickPick() { if (!QUICK.id || !COURSES[QUICK.id]) { const L = COASTAL.slice().sort((a, b) => estMin(a) - estMin(b)).slice(0, 5); QUICK.id = L[Math.floor(Math.random() * L.length)].id; } return COURSES[QUICK.id]; }
 const estMin = c => Math.round(coastalEst(c) * 3600 / coastalAccel(c) / 60), estTxt = c => { const m = estMin(c); return `≈ ${Math.max(5, m - 3)}-${m + 5} min`; };
 /* ----- Vignettes de parcours (terres, marques, tracé) ----- */
 const THUMBS = {}; let RACE_ISL_ALL = null;
@@ -6003,7 +6033,9 @@ function setLang(l) { LANG = l === 'en' ? 'en' : 'fr'; SETTINGS.lang = LANG; sav
    Tous alignés sur la longueur (étrave à gauche) : un trait qui passe d'une pièce à l'autre continue sur le bateau.
    Les deux côtés partagent la même image (symétrie) ; chaque pièce garde son propre calque (classe, classe_deck, classe_bot). */
 let LIV_SEL = 'imoca', LIV_COL = '#ffffff', LIV_BW = 0.008, LIV_TOOL = 'pen', LIV_GUIDE = true; const LIV_HIST = {}, LIV_FUT = {};
-const LIV_PAL = ['#ffffff', '#111418', '#d62839', '#f4a261', '#ffd60a', '#2a9d8f', '#1d3557', '#4ea8de', '#8ac926', '#8e44ad'];
+const LIV_PAL = ['#ffffff', '#c0c7cf', '#111418', '#d62839', '#ff4fa8', '#ff7f11', '#f4a261', '#ffd60a', '#8ac926', '#0b5d3b', '#2a9d8f', '#00b4d8', '#4ea8de', '#1d3557', '#8e44ad'];
+let LIV_REC = []; try { LIV_REC = JSON.parse(localStorage.getItem('gl3d_livrec') || '[]').slice(0, 6); } catch (e) {} // couleurs libres récentes
+const livRecAdd = c => { if (LIV_PAL.includes(c)) return; LIV_REC = [c].concat(LIV_REC.filter(x => x !== c)).slice(0, 6); try { localStorage.setItem('gl3d_livrec', JSON.stringify(LIV_REC)); } catch (e) {} };
 const LIV_BRUSHES = [['XS', 0.0035], ['S', 0.008], ['M', 0.018], ['L', 0.035]]; // fraction de la largeur du patron
 const edRefresh = () => { liveryRefresh(LIV_SEL); liveryDeckRefresh(LIV_SEL); liveryBotRefresh(LIV_SEL); };
 function livSave() {
@@ -6065,11 +6097,11 @@ function livartView() {
   const pick = (attr, k, l, v) => `<label style="font-size:13px;margin:0 12px 4px 0;display:inline-flex;align-items:center;gap:6px">${l}<input type="color" ${attr}="${k}" value="${v}" style="width:30px;height:24px;border:none;background:none;padding:0"></label>`;
   const lab = 'font-size:12px;color:#a9c3d6;font-weight:bold';
   return `<h3>🎨 ${T_('Livrée', 'Livery')}</h3>
-    <p style="margin:4px 0 8px">${T_('Le patron complet du bateau, déplié à plat : côtés, pont et dessous alignés sur la longueur. Dessine directement dessus ; un trait qui passe d’une pièce à l’autre continue sur le bateau. Les deux côtés sont identiques (symétrie). Tout est enregistré au fil du dessin.', 'The full pattern of the boat, unfolded flat: sides, deck and bottom lined up along the length. Draw straight on it; a stroke crossing from one piece to another carries on on the boat. Both sides are identical (symmetry). Everything is saved as you draw.')}</p>
+    <div class="livDrag">↔ ${T_('Glisse pour tourner le bateau', 'Drag to turn the boat')}</div><div class="livHint">${T_('Dessine sur le patron : ton bateau se met à jour en direct à côté.', 'Draw on the pattern: your boat updates live alongside.')} <details><summary>${T_('Comment ça marche ?', 'How does it work?')}</summary><div style="margin-top:4px">${T_('Le patron complet du bateau, déplié à plat : côtés, pont et dessous alignés sur la longueur. Dessine directement dessus ; un trait qui passe d’une pièce à l’autre continue sur le bateau. Les deux côtés sont identiques (symétrie). Tout est enregistré au fil du dessin.', 'The full pattern of the boat, unfolded flat: sides, deck and bottom lined up along the length. Draw straight on it; a stroke crossing from one piece to another carries on on the boat. Both sides are identical (symmetry). Everything is saved as you draw.')}</div></details></div>
     <div class="chips" style="margin:6px 0">${LIV_CLASSES.map(id => `<button class="chip ${LIV_SEL === id ? 'on' : ''}" data-lcls="${id}">${CLASSES[id].name}</button>`).join('')}</div>
     <div style="position:sticky;top:-18px;z-index:2;background:rgba(7,20,33,.96);padding:6px 0;border-bottom:1px solid #1d3a52">
       <div class="chips" style="align-items:center;margin:0;gap:5px">${LIV_PAL.map(c => `<button data-lcol="${c}" title="${c}" style="width:26px;height:26px;padding:0;border-radius:50%;background:${c};border:3px solid ${c === LIV_COL ? '#7fe0ff' : '#33506a'}"></button>`).join('')}
-        <input type="color" id="livCustom" value="${LIV_COL}" title="${T_('Couleur libre', 'Custom colour')}" style="width:32px;height:26px;border:none;background:none;padding:0">
+        <input type="color" id="livCustom" value="${LIV_COL}" title="${T_('Couleur libre', 'Custom colour')}" style="width:32px;height:26px;border:none;background:none;padding:0">${LIV_REC.map(c => `<button data-lcol="${c}" title="${c}" style="width:22px;height:22px;padding:0;border-radius:6px;background:${c};border:3px solid ${c === LIV_COL ? '#7fe0ff' : '#33506a'}"></button>`).join('')}
         <span style="margin-left:6px">${LIV_BRUSHES.map(([l, w]) => `<button class="chip ${LIV_TOOL === 'pen' && LIV_BW === w ? 'on' : ''}" data-lw="${w}">${l}</button>`).join(' ')}</span>
         <button class="chip ${LIV_TOOL === 'fill' ? 'on' : ''}" id="livFill" title="${T_('Clique sur une pièce du patron pour la peindre entièrement', 'Click a piece of the pattern to paint it entirely')}">🪣 ${T_('Remplir une pièce', 'Fill a piece')}</button>
         <button class="chip ${LIV_GUIDE ? 'on' : ''}" id="livGuide">${T_('Contours', 'Outlines')}</button>
@@ -6092,8 +6124,8 @@ function initLivery() {
   $('card').querySelectorAll('[data-lcls]').forEach(b => b.onclick = () => { LIV_SEL = b.dataset.lcls; showMenu('livery'); });
   $('card').querySelectorAll('[data-lcol]').forEach(b => b.onclick = () => { LIV_COL = b.dataset.lcol; if (LIV_TOOL !== 'fill') LIV_TOOL = 'pen'; showMenu('livery'); });
   $('card').querySelectorAll('[data-lw]').forEach(b => b.onclick = () => { LIV_BW = +b.dataset.lw; LIV_TOOL = 'pen'; showMenu('livery'); });
-  $('livCustom').oninput = e => { LIV_COL = e.target.value; };
-  $('card').querySelectorAll('[data-scol]').forEach(i => i.onchange = e => { (SAILC[LIV_SEL] ||= {})[i.dataset.scol] = e.target.value; sailSave(); if (i.dataset.scol === 'bot') { liveryBotRefresh(LIV_SEL); draw(); } });
+  $('livCustom').oninput = e => { LIV_COL = e.target.value; }; $('livCustom').onchange = e => { livRecAdd(e.target.value); };
+  $('card').querySelectorAll('[data-scol]').forEach(i => i.onchange = e => { (SAILC[LIV_SEL] ||= {})[i.dataset.scol] = e.target.value; sailSave(); if (i.dataset.scol === 'bot') { liveryBotRefresh(LIV_SEL); draw(); } livPortSync(); });
   $('card').querySelectorAll('[data-spat]').forEach(i => i.onchange = e => { (SAILC[LIV_SEL] ||= {}).pat = e.target.value; sailSave(); });
   $('card').querySelectorAll('[data-spatc]').forEach(i => i.onchange = e => { (SAILC[LIV_SEL] ||= {}).patc = e.target.value; sailSave(); });
   $('card').querySelectorAll('[data-sreset]').forEach(b => b.onclick = () => { delete SAILC[LIV_SEL]; sailSave(); edRefresh(); showMenu('livery'); });
@@ -6101,8 +6133,8 @@ function initLivery() {
   // historique par bateau : chaque action garde l'état des calques touchés juste avant (annuler = remettre cet état)
   const snap = keys => { const o = {}; keys.forEach(k => o[k] = (LIV[k] || []).slice()); return o; };
   const record = keys => { (LIV_HIST[LIV_SEL] ||= []).push(snap(keys)); LIV_FUT[LIV_SEL] = []; };
-  const swap = (from, to) => { const e = (from[LIV_SEL] || []).pop(); if (!e) return; (to[LIV_SEL] ||= []).push(snap(Object.keys(e))); Object.assign(LIV, e); edRefresh(); draw(); livSave(); note(); };
-  const commit = () => { livSave(); edRefresh(); draw(); note(); };
+  const swap = (from, to) => { const e = (from[LIV_SEL] || []).pop(); if (!e) return; (to[LIV_SEL] ||= []).push(snap(Object.keys(e))); Object.assign(LIV, e); edRefresh(); draw(); livSave(); note(); livPortSync(); };
+  const commit = () => { livSave(); edRefresh(); draw(); note(); livPortSync(); };
   const pt = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * Lo.W, (e.clientY - r.top) / r.height * Lo.H]; };
   const r4 = v => Math.round(v * 1e4) / 1e4, bwPx = () => LIV_BW * Lo.W;
   const inKey = (key, x, y) => keyRects(Lo, key).some(r => { const m = bwPx() / 2; return x >= r.x[0] * Lo.W - m && x <= r.x[1] * Lo.W + m && y >= r.y0 - m && y <= r.y0 + r.h + m; });
@@ -6110,9 +6142,9 @@ function initLivery() {
   const addPt = (x, y) => {
     liveryKeys().forEach(key => {
       let s = cur.s[key]; const q = patToKey(Lo, key, x, y).map(r4);
-      if (!s) { if (!inKey(key, x, y)) return; s = cur.s[key] = { c: cur.c, w: r4(bwPx() / keyH(Lo, key)), p: cur.pts.map(([a, b]) => patToKey(Lo, key, a, b).map(r4)).concat([q]) }; (LIV[key] ||= []).push(s); liveryStroke(texOf(key).c.getContext('2d'), s); return; }
+      if (!s) { if (!inKey(key, x, y)) return; s = cur.s[key] = { c: cur.c, w: r4(bwPx() / keyH(Lo, key)), p: cur.pts.map(([a, b]) => patToKey(Lo, key, a, b).map(r4)).concat([q]) }; (LIV[key] ||= []).push(s); liveryStroke(texOf(key).c.getContext('2d'), s); texOf(key).t.needsUpdate = true; livPortSync(); return; }
       const l = s.p[s.p.length - 1]; if (Math.abs(q[0] - l[0]) + Math.abs(q[1] - l[1]) < 0.0004) return;
-      s.p.push(q); liveryStroke(texOf(key).c.getContext('2d'), { c: s.c, w: s.w, p: [l, q] });
+      s.p.push(q); liveryStroke(texOf(key).c.getContext('2d'), { c: s.c, w: s.w, p: [l, q] }); texOf(key).t.needsUpdate = true;
     });
     cur.pts.push([x, y]); draw();
   };
@@ -6245,19 +6277,20 @@ function showMenu(view) {
   const day = parisDay(), pick = dailyPick(day), dayTxt = new Date(day + 'T12:00:00').toLocaleDateString(LOC(), { weekday: 'long', day: 'numeric', month: 'long' });
   const coastCard = c => `<div class="c"><img src="${courseThumb(c)}" alt=""><b>${cN(c)}</b><span>${cZ(c)} · ${c.nm} nm · ${estTxt(c)}</span>${recTxt(c.id)}<button data-coast="${c.id}">${T('Prendre le départ', 'Start')}</button></div>`;
   let html = HEAD;
-  $('card').classList.remove('help'); $('overlay').classList.remove('mh'); $('overlay').classList.toggle('mm', view === 'home'); MENU_CINE = view === 'home' || !GAME.loaded;
-  $('overlay').classList.toggle('mu', !GAME.loaded && view !== 'home'); document.body.classList.toggle('mblur', !GAME.loaded && view !== 'home');
+  $('card').classList.remove('help'); $('overlay').classList.remove('mh'); $('overlay').classList.toggle('mm', view === 'home'); $('overlay').classList.toggle('liv', view === 'livery'); MENU_CINE = view === 'home' || view === 'livery' || !GAME.loaded;
+  $('overlay').classList.toggle('mu', !GAME.loaded && view !== 'home' && view !== 'livery'); document.body.classList.toggle('mblur', !GAME.loaded && view !== 'home' && view !== 'livery');
   if (view === 'home') { const PR = loadProfile(), LV = levelOf(PR.pts), dc = pick.courses.map(id => cN(COURSES[id])).join(' · '), dl = pick.classes.map(clsName).join(' · ');
     html = `<div class="mmwrap"><div class="logo">OFF<span>ING</span></div><p class="mmtag">Same wind. Your race.</p>
     <div class="mmprof">${NET.me ? `🌐 <b>${esc(NET.me.name)}</b> · ` : ''}⭐ ${nf(PR.pts)} pts · ${lvlName(LV.name)}<div class="bar"><i style="width:${Math.round(LV.prog * 100)}%"></i></div></div>
     ${!tutoDone() && !running ? `<div class="tutoInv"><span>🎓 <b>${T('Première fois ?', 'First time?')}</b> ${T('Tutoriel guidé de 4 minutes : barrer, régler, virer, router.', '4-minute guided tutorial: steer, trim, tack, route.')}</span><button id="tutoGo">${T('Lancer', 'Start')}</button><button id="tutoNo" class="sec">${T('Non merci', 'No thanks')}</button></div>` : ''}
     <nav class="mmnav">
       ${running ? `<button id="resume"><b>▶ ${T('Reprendre la course', 'Resume race')}</b><small>${MODE === 'race' ? cN(COURSE) : T('Navigation libre', 'Free sailing')} · ${CLS.name}</small></button>` : sv ? `<button id="goLoad"><b>💾 ${T('Continuer', 'Continue')}</b><small>${svCourse} · ${sv.mode === 'race' ? fmtRace(sv.gameT) : fmtClock(sv.gameT)}</small></button>` : ''}
+      ${!running ? (() => { const c = quickPick(); return `<button id="goQuick" class="qplay"><b>⚡ ${T('Course rapide', 'Quick race')}</b><small>${cN(c)} · ${CLS.name} · ${estTxt(c)}</small></button>`; })() : ''}
       ${eventOn() ? `<button id="goXmas" class="xmasBtn"><b>🎄 ${T('Course de Noël', 'Christmas Race')}</b><small>${cN(COURSES[EVENT.course]).replace(/^[^:]*:\s*/, '')} · ${T('toutes classes, jusqu\'au ', 'all classes, until ')}${new Date(EVENT.to + 'T12:00:00').toLocaleDateString(LANG === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'long' })}</small></button>` : ''}
       <button id="goMulti" data-default><b>🌐 ${T('Multi : défi du jour & course de la semaine', 'Multiplayer: daily challenge & race of the week')}</b><small>${dc} — ${dl} · 🌊 ${cN(COURSES[weeklyPick(weekKey())])}</small></button>
       <button id="goSolo"><b>🧭 Solo</b><small>${T(`Transat, Mini Transat, Fastnet, ${COASTAL.length} côtiers, entraînement`, `Transat, Mini Transat, Fastnet, ${COASTAL.length} coastal courses, training`)}</small></button>
       <button id="goBoards"><b>🏆 ${T('Classements', 'Leaderboards')}</b><small>${NET.ok ? T('Classements du jour et de la semaine en ligne', 'Daily and weekly online leaderboards') : T('Tes essais et fantômes du jour', 'Your attempts and ghosts today')}</small></button>
-      <button id="goLiv"><b>🎨 ${T('Livrée', 'Livery')}</b><small>${T('Dessine la coque de ton bateau, à main levée', 'Draw your boat’s hull, freehand')}</small></button>
+      <button id="goLiv"><b>🎨 ${T('Livrée', 'Livery')}</b><small>${T('Dessine ta coque à main levée, aperçu 3D en direct', 'Draw your hull freehand, live 3D preview')}</small></button>
       <button id="goSet"><b>⚙ ${T('Réglages', 'Settings')}</b><small>${T('Langue, graphismes, son, profil en ligne', 'Language, graphics, sound, online profile')}</small></button>
       <button id="goHelp"><b>📖 ${T('Aide & commandes', 'Help & controls')}</b><small>${T('Manœuvres, voiles, foils, routeur', 'Manoeuvres, sails, foils, router')}</small></button>
     </nav>
@@ -6307,6 +6340,8 @@ function showMenu(view) {
   $('card').querySelectorAll('[data-daily]').forEach(bt => bt.onclick = () => { const cl = bt.dataset.dcls; if (cl && CLS.id !== cl) setClass(cl); startDaily(bt.dataset.daily, bt.dataset.week === '1'); });
   $('card').querySelectorAll('[data-board]').forEach(bt => bt.onclick = () => showBoard(bt.dataset.board, bt.dataset.dcls, bt.dataset.week === '1'));
   bindNetBlock(); bindRecovery(); bindAcct();
+  const coastGo = c => { solo(); initAudio(); launch(ldInfo(c), () => setupMode('race', c.id), T(`Départ : ${cN(c)} ! ${c.marks.length - 1} marque${c.marks.length > 2 ? 's' : ''} à virer, ≈ ${c.nm} nm.`, `Start: ${cN(c)}! ${c.marks.length - 1} mark${c.marks.length > 2 ? 's' : ''} to round, ≈ ${c.nm} nm.`)); };
+  if ($('goQuick')) $('goQuick').onclick = () => { const c = quickPick(); QUICK.id = null; coastGo(c); };
   $('card').querySelectorAll('[data-coast]').forEach(bt => bt.onclick = () => { const c = COURSES[bt.dataset.coast]; solo(); initAudio(); launch(ldInfo(c), () => setupMode('race', c.id), T(`Départ : ${cN(c)} ! ${c.marks.length - 1} marque${c.marks.length > 2 ? 's' : ''} à virer, ≈ ${c.nm} nm.`, `Start: ${cN(c)}! ${c.marks.length - 1} mark${c.marks.length > 2 ? 's' : ''} to round, ≈ ${c.nm} nm.`)); });
   on('goMiniT', () => { solo(); initAudio(); launch(ldInfo(COURSES.minitransat), () => setupMode('race', 'minitransat'), T('Départ de la Mini Transat ! Étape 1 : Les Sables → La Palma (≈ 1 350 nm).', 'Mini Transat start! Leg 1: Les Sables → La Palma (≈ 1,350 nm).')); });
   on('goRace', () => { solo(); initAudio(); launch(ldInfo(COURSES.transat), () => setupMode('race', 'transat'), T('Départ de la transat ! Le routage vers l\'arrivée se calcule (ligne rose sur la carte).', 'Transat start! Routing to the finish is being computed (pink line on the map).')); });
@@ -6334,7 +6369,7 @@ function unloadGame() {
   try { renderer.renderLists.dispose(); } catch (e) {}
 }
 // menu principal : interface de course masquée, seule la scène 3D reste en fond
-if (typeof MutationObserver !== 'undefined') new MutationObserver(() => { const o = $('overlay'); document.body.classList.toggle('inmenu', (o.classList.contains('mm') || o.classList.contains('mh') || o.classList.contains('mu')) && !o.classList.contains('hide')); }).observe($('overlay'), { attributes: true, attributeFilter: ['class'] });
+if (typeof MutationObserver !== 'undefined') new MutationObserver(() => { const o = $('overlay'); document.body.classList.toggle('inmenu', (o.classList.contains('mm') || o.classList.contains('mh') || o.classList.contains('mu') || o.classList.contains('liv')) && !o.classList.contains('hide')); }).observe($('overlay'), { attributes: true, attributeFilter: ['class'] });
 const nextFrame = () => new Promise(r => requestAnimationFrame(() => r())), ldSleep = ms => new Promise(r => setTimeout(r, ms));
 const LD_TIPS = [
   ['Lis les isochrones : la route la plus courte est rarement la plus rapide.', 'Read the isochrones: the shortest route is rarely the fastest.'],
@@ -7169,6 +7204,7 @@ function updateBoatVisual(b, rdt) {
   const SD = cd.sails, dm = SD.main, mainAng = dm.min + (dm.max - dm.min) * tr;
   v.boomPivot.rotation.y = -side * mainAng * D2R; v.mast.rotation.y = -side * Math.min(mainAng, 22) * cd.mastRot * D2R;
   if (cd.imoca) v.hd.rotation.y = realT * (b.man ? 6 : 0); else v.hd.rotation.y = Math.sin(realT * 1.7 + px) * 0.12 * (0.4 + (b.surfF - 1) * 4) + (b.man ? Math.sin(realT * 3) * 0.3 : 0);
+  if (v.grind && b.man) v.grind.rotation.x = -realT * 7; // moulin à café : on mouline pendant les manœuvres
   if (near) {
     const seed = b.isPlayer ? 0 : px * 0.01;
     // état de réglage lu par les voiles : guindant qui faseye si choqué, voile fermée si trop bordée, chute qui vibre dans la brise
@@ -7614,7 +7650,8 @@ let MENU_VER = 0, MENU_SNAP = '', MENU_HITS = {}, MENU_IMG = { w: 1, h: 1 };
 const MENU_BG = document.createElement('img'); MENU_BG.id = 'menuBg'; MENU_BG.alt = '';
 MENU_BG.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;object-fit:cover;display:none;z-index:0;pointer-events:none;user-select:none';
 document.body.prepend(MENU_BG);
-const menuStatic = () => MENU_CINE && !$('overlay').classList.contains('hide');
+const livLive = () => $('overlay').classList.contains('liv') && !$('overlay').classList.contains('hide');
+const menuStatic = () => MENU_CINE && !$('overlay').classList.contains('hide') && !livLive();
 const menuSnapKey = () => innerWidth + 'x' + innerHeight + '|' + MENU_VER;
 function menuSnap() { const cv = renderer.domElement; MENU_IMG = { w: cv.width, h: cv.height }; MENU_BG.src = cv.toDataURL('image/jpeg', 0.86); MENU_SNAP = menuSnapKey(); MENU_HITS = {};
   for (const id in PORT.vis) { const q = new THREE.Vector3(PORT.vis[id].root.position.x, 1.5, PORT_Z).project(camera); MENU_HITS[id] = [(q.x + 1) / 2, (1 - q.y) / 2]; } }
@@ -7643,8 +7680,29 @@ function portStow(v) {
 }
 function portVis(id, x) { // un bateau du port, avec sa livrée
   PORT_BUILD = true; let v; try { v = makeBoatOf(id, Object.assign({}, BOAT_DEFS.find(d => d.player), { player: false })); } finally { PORT_BUILD = false; }
-  v.port = true; PORT.vis[id] = v; v.root.position.set(x, 0, PORT_Z); v.root.rotation.y = PORT_ROT; PORT.g.add(v.root); portStow(v); return v;
+  v.port = true; v.hiq = PORT_HI; v.livSig = livSig(id); PORT.vis[id] = v; v.root.position.set(x, 0, PORT_Z); v.root.rotation.y = PORT_ROT; PORT.g.add(v.root); portStow(v); return v;
 }
+const livSig = id => [(LIV[id] || []).length > 0, (LIV[id + '_deck'] || []).length > 0, botOn(id), accOverride(id), (SAILC[id] || {}).bot || ''].join('|');
+function livPortSync() { const v = PORT.vis[LIV_SEL]; if (v && (v.livSig !== livSig(LIV_SEL) || !v.hiq)) { PORT_HI = true; try { portRebuild(LIV_SEL); } finally { PORT_HI = false; } LIVCAM.box = null; } }
+// éditeur de livrée : caméra qui tourne lentement autour du bateau choisi (glisser pour le faire pivoter), les autres bateaux masqués
+const LIVCAM = { base: 0.35, t: 0, drag: null, vo: false, box: null, on: false };
+function livCam(rdt) {
+  if (PORT.vis[LIV_SEL] && !PORT.vis[LIV_SEL].hiq) livPortSync(); const v = PORT.vis[LIV_SEL]; if (!v) return false; LIVCAM.on = true; LIVCAM.t += rdt;
+  for (const id in PORT.vis) PORT.vis[id].root.visible = id === LIV_SEL; PORT.hi.intensity = 0; PORT.lbl.style.display = 'none';
+  if (!LIVCAM.box) { const b = new THREE.Box3().setFromObject(v.root); LIVCAM.box = { L: Math.max(b.max.x - b.min.x, b.max.z - b.min.z), cy: Math.min(3, (b.max.y + Math.max(b.min.y, -1)) * 0.12 + 0.6) }; }
+  // recul calculé pour que la coque tienne dans la partie libre de l'écran (largeur à droite de l'éditeur, ou au-dessus sur téléphone)
+  const L = LIVCAM.box.L, W = innerWidth, H = innerHeight, mob = W < 900 || document.body.classList.contains('mobile'), fw = mob ? W : Math.max(320, W - Math.min(W * 0.56, 660) - 40);
+  const th = Math.tan(21 * D2R), d = mob ? L * 0.46 / (th * W / H) + 2 : Math.max(L * 0.62 / (th * fw / H), L * 0.62 / (th * 0.9)) + 2;
+  const az = LIVCAM.base + (LIVCAM.drag ? 0 : Math.sin(LIVCAM.t * 0.16) * 0.55), el = 0.4, bx = v.root.position.x;
+  if (camera.fov !== 42) { camera.fov = 42; camera.updateProjectionMatrix(); }
+  camera.position.set(bx + Math.sin(az) * Math.cos(el) * d, LIVCAM.box.cy + Math.sin(el) * d, PORT_Z + Math.cos(az) * Math.cos(el) * d); camera.lookAt(bx, LIVCAM.box.cy, PORT_Z);
+  // l'image glisse vers la partie libre de l'écran (à droite de l'éditeur, ou au-dessus sur téléphone)
+  camera.setViewOffset(W, H, mob ? 0 : -Math.min(W * 0.22, 330), mob ? H * 0.29 : 0, W, H); LIVCAM.vo = true; return true;
+}
+function livCamOff() { if (!LIVCAM.on) return; LIVCAM.on = false; if (LIVCAM.vo) { camera.clearViewOffset(); LIVCAM.vo = false; } if (PORT.vis) for (const id in PORT.vis) PORT.vis[id].root.visible = true; }
+$('overlay').addEventListener('pointerdown', e => { if (!livLive() || (e.target.closest && e.target.closest('#card'))) return; LIVCAM.drag = { x: e.clientX, b: LIVCAM.base + Math.sin(LIVCAM.t * 0.16) * 0.55 }; LIVCAM.base = LIVCAM.drag.b; });
+addEventListener('pointermove', e => { if (!LIVCAM.drag) return; LIVCAM.base = clamp(LIVCAM.drag.b - (e.clientX - LIVCAM.drag.x) * 0.006, -1.45, 1.45); });
+addEventListener('pointerup', () => { if (!LIVCAM.drag) return; LIVCAM.drag = null; LIVCAM.t = 0; });
 function portRebuild(id) {
   const old = PORT.vis[id]; if (!old || !PORT.g) return;
   PORT.g.remove(old.root); portVis(id, PORT_BERTHS.find(b => b.id === id).x);
@@ -7696,7 +7754,7 @@ function portSelect(id) {
   if (changed) { setClass(id); setPort(true); if (!running) showMenu('home'); } // setClass recrée le visuel du joueur : on le recache
 }
 function updatePortCam(rdt) {
-  PORT.t += rdt;
+  PORT.t += rdt; if (livLive() && livCam(rdt)) return; livCamOff();
   if (camera.fov !== 48) { camera.fov = 48; camera.updateProjectionMatrix(); }
   // vue 3/4 haute : caméra au-dessus du quai, décalée côté large, regard sur la flotte
   const sw = Math.sin(PORT.t * 0.045) * 3;
@@ -7712,6 +7770,7 @@ $('overlay').addEventListener('pointermove', e => { if (!menuStatic() || (e.targ
 $('overlay').addEventListener('click', e => { if (!menuStatic() || (e.target.closest && e.target.closest(PORT_UI))) return; const id = menuPick(e.clientX, e.clientY); if (id) { portSelect(id); PORT.lbl.style.left = (e.clientX + 14) + 'px'; PORT.lbl.style.top = (e.clientY - 10) + 'px'; } });
 function updateCamera(rdt = 0.016) {
   if (portSync()) return updatePortCam(rdt);
+  livCamOff();
   if (cam.mode === 'cabin' && !hasCab()) setCamMode('onboard'); // autre classe, ou modèle pas encore chargé
   const ob = obMode() && !(MENU_CINE && !$('overlay').classList.contains('hide')) && player && player.vis;
   if (ob !== obWas) { obWas = ob; camera.near = ob ? 0.15 : 0.5; camera.updateProjectionMatrix(); if (!ob && player && player.vis) { player.vis.root.children.forEach(c => { if (c.isSprite) c.visible = true; }); if (player.vis.hd) player.vis.hd.visible = true; C40I.uIn.value = IMI.uIn.value = O50I.uIn.value = 0; } if (!ob) camera.fov = camFov; }
@@ -7760,7 +7819,7 @@ function frame(now) {
   const dd = now - FCAP.last; FCAP.last = now; if (dd > 2 && dd < 50) FCAP.ref += (dd - FCAP.ref) * 0.05;
   const tgt = SETTINGS.fps === 'max' ? 0 : SETTINGS.fps === '30' ? 30 : 60, nSkip = tgt ? Math.max(1, Math.round(1000 / tgt / FCAP.ref)) : 1;
   if (++FCAP.k < nSkip && !document.hidden) { requestAnimationFrame(frame); return; } FCAP.k = 0;
-  const unl = !GAME.loaded && !LAUNCHING, stat = menuStatic() || unl, need = menuStatic() && MENU_SNAP !== menuSnapKey();
+  const unl = !GAME.loaded && !LAUNCHING, stat = (menuStatic() || unl) && !livLive(), need = menuStatic() && MENU_SNAP !== menuSnapKey();
   renderer.domElement.style.visibility = stat ? 'hidden' : ''; MENU_BG.style.display = stat ? 'block' : 'none';
   if (stat && !need) { last = now; requestAnimationFrame(frame); return; }
   perfAdapt((now - last) * (tgt === 30 ? 0.5 : 1)); const rdt = Math.min(0.1, (now - last) / 1000); last = now; realT += rdt;
