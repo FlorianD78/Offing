@@ -4162,11 +4162,6 @@ function initAudio() {
     AUD.noise = buf;
     const loop = (type, f, q) => { const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true; src.playbackRate.value = 0.8 + Math.random() * 0.4; const fl = ctx.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const gn = ctx.createGain(); gn.gain.value = 0; const pn = ctx.createStereoPanner ? ctx.createStereoPanner() : null; src.connect(fl); fl.connect(gn); gn.connect(pn || amb); if (pn) pn.connect(amb); src.start(0, Math.random() * 2); return { pn, fl, gn }; };
     AUD.wind = loop('bandpass', 500, 0.7); AUD.whistle = loop('bandpass', 1900, 10); AUD.water = loop('lowpass', 400, 0.6); AUD.wash = loop('bandpass', 850, 0.7); AUD.flap = loop('lowpass', 220, 1.2); AUD.rain = loop('highpass', 2600, 0.4); AUD.swell = loop('lowpass', 85, 0.7); AUD.hiss = loop('highpass', 5200, 0.5);
-    // chant des foils en vol : fondamentale + octave légèrement désaccordée (battement), vibrato lent
-    const o = ctx.createOscillator(), o2 = ctx.createOscillator(), lfo = ctx.createOscillator(), lg = ctx.createGain(); o.type = 'triangle'; o2.type = 'sine'; o.frequency.value = 300; o2.frequency.value = 603;
-    lfo.frequency.value = 5.5; lg.gain.value = 4; lfo.connect(lg); lg.connect(o.frequency); lg.connect(o2.frequency);
-    const of = ctx.createBiquadFilter(); of.type = 'lowpass'; of.frequency.value = 1800; const og = ctx.createGain(); og.gain.value = 0; const g2 = ctx.createGain(); g2.gain.value = 0.35;
-    o.connect(of); o2.connect(g2); g2.connect(of); of.connect(og); og.connect(amb); o.start(); o2.start(); lfo.start(); AUD.hum = { o, o2, gn: og };
     volApply(0);
     try { AUD.cab = cabAudio(ctx, master); AUD.cab.level(0); AUD.cabWas = 0; } catch (e) { AUD.cab = null; }
   } catch (e) { AUD.ctx = null; }
@@ -4257,7 +4252,6 @@ function updateAudio(rdt) {
   const flapping = (isTurnMan(P.man) && P.man.t / P.man.dur < 0.3) || (P.man && P.man.type === 'sail') || Math.abs(P.twa || 0) < 30 || (P.trim - topt(Math.abs(P.twa || 0))) > 0.22;
   AUD.flap.gn.gain.setTargetAtTime(flapping ? clamp(aws / 25, 0.2, 1) * 0.4 * live * (0.4 + 0.6 * Math.abs(Math.sin(realT * 22))) : 0, t, 0.02);
   if (AUD.rain) AUD.rain.gn.gain.setTargetAtTime(ENV.rain * 0.22 * (running && !paused ? 1 : 0.4), t, 0.6);
-  const fq = 240 + P.spd * 11; AUD.hum.gn.gain.setTargetAtTime(air * smooth(12, 22, P.spd) * 0.1 * near * live, t, 0.4); AUD.hum.o.frequency.setTargetAtTime(fq, t, 0.5); AUD.hum.o2.frequency.setTargetAtTime(fq * 2.01, t, 0.5);
   const night = ENV.night || 0, side = (P.twa || 0) >= 0 ? 1 : -1, act = running && !paused;
   if (AUD.wind.pn) AUD.wind.pn.pan.setTargetAtTime(side * 0.45 * smooth(25, 120, Math.abs(P.twa || 0)), t, 0.6); if (AUD.water.pn) AUD.water.pn.pan.setTargetAtTime(-side * 0.25, t, 0.6);
   AUD.wind.gn.gain.setTargetAtTime(clamp(aws / 45, 0, 1) * 0.5 * live * (1 - 0.2 * night), t, 0.4);
