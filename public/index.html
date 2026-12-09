@@ -1588,7 +1588,7 @@ function updateEnvMap(force) {
   if (!ENVMAP.pm) ENVMAP.pm = new THREE.PMREMGenerator(renderer);
   SKYU.uEnv.value = 1; const fl = SKYU.uFlash.value; SKYU.uFlash.value = 0;
   const rt = ENVMAP.pm.fromScene(ENVMAP.sc, 0, 1, 100000); SKYU.uEnv.value = 0; SKYU.uFlash.value = fl;
-  if (ENVMAP.rt) ENVMAP.rt.dispose(); ENVMAP.rt = rt; scene.environment = rt.texture; ENVMAP.on = true; ENVMAP.st = st; ENVMAP.t = realT; oceanU.uEnvLod.value = Math.log2(rt.width || (rt.texture.image && rt.texture.image.width) || 256);
+  if (ENVMAP.rt) ENVMAP.rt.dispose(); ENVMAP.rt = rt; scene.environment = rt.texture; ENVMAP.on = true; ENVMAP.st = st; ENVMAP.t = realT;
 }
 
 /* ----- Océan : houle longue + mer du vent (Gerstner), moutons, écume ; maillage polaire centré sur le bateau ----- */
