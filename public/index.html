@@ -510,7 +510,7 @@ body.mobile .card.rx{height:auto;max-height:calc(100dvh - 32px);overflow:auto;di
   <canvas id="polar"></canvas>
   <div class="sails" id="sails"></div>
   <div class="assist">
-    <button id="aSail" title="Choix automatique de la voile (A) — coûte 1,5 % de vitesse">Voile auto</button>
+    <button id="aSail" title="Choix automatique de la voile (A) — change dès +10 % de gain, ou si l'écart de 3-10 % dure 15 min ; coûte 1,5 % de vitesse">Voile auto</button>
     <button id="aTrim" title="Réglage automatique de l'écoute (R) — 95 % d'efficacité au plus">Écoute auto</button>
     <button id="aFoil" title="Gestion automatique des foils (G) — coûte 1,5 %">Foils auto</button>
   </div>
@@ -665,7 +665,7 @@ function gaussAx(lat, lon, cLat, cLon, sa, sc, brg) {
 const llAt = (lat, lon, brg, dist) => { const b = brg * D2R, la = lat + Math.cos(b) * dist / 60; return [la, lon + Math.sin(b) * dist / (60 * Math.cos(((lat + la) / 2) * D2R))]; };
 let WX_OFF = 0, START_H = 13;
 /* ----- Défi du jour : même météo, mêmes prévisions et même hasard pour tous les joueurs du jour ; simulation à pas fixe, ordres enregistrés ----- */
-const DSTEP = 1, ENGINE_VER = 16; // ENGINE_VER : à incrémenter à chaque changement de physique/météo (le serveur refuse les journaux d'une autre version)
+const DSTEP = 1, ENGINE_VER = 17; // ENGINE_VER : à incrémenter à chaque changement de physique/météo (le serveur refuse les journaux d'une autre version)
 const DAILY = { on: false, day: '', week: null, step: 1, seed: 0, K: 0, acc: 0, log: null, lastCtl: null };
 let IN_STEP = false;
 function parisDay(d = new Date()) { try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d); } catch (e) { return d.toISOString().slice(0, 10); } }
@@ -1111,6 +1111,38 @@ function baseSpeed(a, tws) {
   const [i, fi] = ixOf(PT_TWA, clamp(a, 0, 180)), [j, fj] = ixOf(PT_TWS, clamp(tws, 0, 60)), R = CLS.V0;
   return (R[i][j] * (1 - fj) + R[i][j + 1] * fj) * (1 - fi) + (R[i + 1][j] * (1 - fj) + R[i + 1][j + 1] * fj) * fi;
 }
+/* Rafale 30 (classe fictive, 9,14 m, ≈ 1,6 t, quille pendulaire, foils type IMOCA) : entre le Mini proto et le Class40,
+   +10 % dans le petit temps (bateau léger, nerveux) ; vol dès ≈ 10 nd de vent, gain de foil un cran plus tôt que le Proto. */
+const V0_R30 = [
+  /*  0 */ [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+  /* 30 */ [0, 0.96, 1.69, 1.92, 2.0, 2.05, 2.06, 2.11, 2.16, 2.18, 2.19, 2.01, 1.31],
+  /* 40 */ [0, 2.74, 4.84, 5.49, 5.72, 5.85, 5.88, 6.03, 6.16, 6.22, 6.25, 5.74, 3.75],
+  /* 45 */ [0, 3.08, 5.44, 6.18, 6.44, 6.58, 6.62, 6.78, 6.93, 7.0, 7.03, 6.46, 4.21],
+  /* 52 */ [0, 3.37, 5.95, 6.77, 7.05, 7.22, 7.27, 7.45, 7.62, 7.69, 7.73, 7.11, 4.64],
+  /* 60 */ [0, 3.57, 6.31, 7.21, 7.53, 7.74, 7.8, 8.0, 8.2, 8.3, 8.33, 7.67, 5.0],
+  /* 75 */ [0, 3.79, 6.69, 7.78, 8.28, 8.67, 8.94, 9.37, 9.9, 10.21, 10.29, 9.48, 6.18],
+  /* 90 */ [0, 3.72, 6.56, 7.84, 8.55, 9.14, 9.59, 10.2, 11.03, 11.58, 11.81, 10.87, 7.08],
+  /*110 */ [0, 3.41, 6.01, 7.46, 8.42, 9.29, 10.03, 10.95, 12.38, 13.59, 14.31, 13.17, 8.59],
+  /*120 */ [0, 3.3, 5.82, 7.29, 8.3, 9.28, 10.18, 11.28, 13.07, 14.62, 15.55, 14.31, 9.33],
+  /*135 */ [0, 3.01, 5.31, 6.81, 7.94, 9.08, 10.17, 11.5, 13.84, 16.16, 17.86, 16.43, 10.72],
+  /*150 */ [0, 2.51, 4.43, 5.8, 6.88, 8.01, 9.13, 10.52, 13.08, 15.88, 18.19, 16.74, 10.91],
+  /*165 */ [0, 2.11, 3.72, 4.89, 5.86, 6.9, 7.99, 9.34, 11.96, 14.76, 16.92, 15.56, 10.15],
+  /*180 */ [0, 1.91, 3.36, 4.43, 5.34, 6.35, 7.43, 8.78, 11.45, 14.29, 16.37, 15.06, 9.83]];
+const FG_R30 = [
+  /*  0 */ [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+  /* 30 */ [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+  /* 40 */ [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+  /* 45 */ [0, 0, 0, 0, 0.004, 0.023, 0.032, 0.038, 0.031, 0.028, 0.023, 0.025, 0.025],
+  /* 52 */ [0, 0, 0, 0, 0.079, 0.174, 0.216, 0.254, 0.225, 0.213, 0.186, 0.186, 0.185],
+  /* 60 */ [0, 0, 0, 0.017, 0.208, 0.428, 0.526, 0.618, 0.547, 0.514, 0.455, 0.455, 0.454],
+  /* 75 */ [0, 0, 0, 0.025, 0.361, 0.718, 0.851, 1.002, 0.827, 0.746, 0.654, 0.653, 0.653],
+  /* 90 */ [0, 0, 0, 0.037, 0.436, 0.845, 0.994, 1.159, 0.936, 0.828, 0.718, 0.718, 0.718],
+  /*110 */ [0, 0, 0, 0.053, 0.522, 0.978, 1.151, 1.304, 1.005, 0.849, 0.71, 0.71, 0.711],
+  /*120 */ [0, 0, 0, 0.063, 0.532, 0.967, 1.138, 1.257, 0.928, 0.76, 0.627, 0.627, 0.626],
+  /*135 */ [0, 0, 0, 0.052, 0.447, 0.8, 0.941, 1.015, 0.718, 0.558, 0.438, 0.439, 0.439],
+  /*150 */ [0, 0, 0, 0.027, 0.293, 0.519, 0.611, 0.644, 0.433, 0.316, 0.233, 0.234, 0.234],
+  /*165 */ [0, 0, 0, 0, 0.09, 0.169, 0.198, 0.202, 0.119, 0.075, 0.044, 0.045, 0.045],
+  /*180 */ [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]];
 /* Ocean Fifty (ex-Multi50) : trimaran 15,24 × 15,24 m, ≈ 4 t, tirant d'air 23,77 m, 177 m² au près / 265 m² au portant, foils de flotteurs.
    Pas de polaire publiée : estimation calée sur des mesures publiques — Route du Rhum 2022 (O50 ≈ IMOCA + 7 %), convoyage 160 milles
    à 18 nd de moyenne par 20 nd au reaching (pointes 34 nd), vitesse de pointe ≈ 40 nd. Multicoque : très rapide dans le petit temps
@@ -1187,6 +1219,9 @@ const CLASSES = {
     cap: v => v <= 36 ? v : 36 + (v - 36) * 0.45, heelMax: 12, cam: 78, k: 0.85, reef: true, overT: 24, broach: true, broachT: 23, tri: true },
   proto: { id: 'proto', name: 'Mini proto', long: 'Mini 6.50 proto à foils', V0: V0_PROTO, FG: FG_PROTO, cat: CAT_SMALL, foils: true, foil: { max: 0.34, v0: 8.5, v1: 13, c: 105 },
     man: { tack: 100, gybe: 160, sail: 300, foil: 60, reef: 150 }, tau: 25, seaT: 18, seaK: 0.024, cap: v => v <= 26 ? v : 26 + (v - 26) * 0.5, heelMax: 16, cam: 34, k: 0.36, reef: true, overT: 17, broach: true },
+  // Rafale 30 (classe fictive) : léger et nerveux — accélère en 20 s, vole dès ≈ 10 nd de vent, gîte jusqu'à 30°, matossage exigeant ; pas d'avarie
+  r30: { id: 'r30', name: 'Rafale 30', long: 'Rafale 30 à foils', V0: V0_R30, FG: FG_R30, cat: CAT_SMALL, foils: true, foil: { max: 0.4, v0: 7.5, v1: 12, c: 105 },
+    man: { tack: 110, gybe: 170, sail: 330, foil: 70, reef: 160 }, tau: 20, seaT: 19, seaK: 0.022, cap: v => v <= 28 ? v : 28 + (v - 28) * 0.5, heelMax: 30, cam: 44, k: 0.5, reef: true, overT: 19, broach: true },
 };
 let CLS = CLASSES.imoca, SAILS = DEF3.concat(STORM).map(k => CLS.cat[k]);
 const sailRaw = (s, a, tws) => (s.floor + (1 - s.floor) * Math.exp(-(((a - s.c) / s.w) ** 2))) * s.wf(tws);
@@ -1789,7 +1824,7 @@ function seaSurf(x, z, short = 0) {
    dessinée (cockpit, cabine vue par le rouf), alors que l'eau qui passe par-dessus le pont reste visible. */
 const V_MASK_ON = true;
 const MASK_MAT = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: true });
-const MASK_Y = { imoca: 0.8, c40: 0.42, mini: 0.42, proto: 0.42, o50: 1.05 }; // unités du modèle (Class40 = Mini ×1,875)
+const MASK_Y = { imoca: 0.8, c40: 0.42, mini: 0.42, proto: 0.42, o50: 1.05, r30: 0.45 }; // unités du modèle (Class40 = Mini ×1,875)
 function waterMask(V, capY) {
   const root = V.root, excl = new Set();
   [V.foilS, V.foilP, V.keel, V.mast, V.mastOuter, V.rig, V.boomPivot, V.bowWave, V.hd, V.vane, V.mainMesh, V.sheets, V.wake, V.tri].concat(V.heads || []).forEach(o => o && o.traverse && o.traverse(c => excl.add(c)));
@@ -3337,6 +3372,248 @@ function makeMini(hull, accent, name, isPlayer, proto, c40) {
   SMALL_VIS.push(V); loadSmallModels(V.kind); applySmallModel(V); if (!V.stl) mergeStatic(V); return V;
 }
 
+/* ----- Rafale 30 : classe fictive (dessin maison), 9,14 × 2,72 m, ≈ 1,6 t. Étrave droite fine, coque étroite à bouchain rond
+   (elle gîte fort, jusqu'à 30°), quille pendulaire, foils de l'IMOCA (géométrie du modèle IMOCA à l'échelle 1/2), safrans en T.
+   Rouf blanc prolongé en casquette à grands vitrages façon Class40 (vue cabine panoramique), pont anthracite, nacelles de radeaux au tableau ; baquets, moulin à café, écrans.
+   Géométrie dessinée en repère « +z = avant » puis tournée de 180° (étrave vers −z, comme les autres classes). ----- */
+const SAIL_DEFS_R30 = {
+  main: { T: [0, 2.27, -0.8], H: [0, 14.25, -0.92], C: [0, 2.3, 3.38], HA: [0, 14.05, 0.62], camber: 0.085, twist: 9, min: 1, max: 30, kind: 'main' },
+  foc:  { T: [0, 1.24, -4.46], H: [0, 12.0, -1.02], C: [0, 1.45, -0.05], camber: 0.10, twist: 9, min: 8, max: 36, kind: 'jib' },
+  gen:  { T: [0, 1.22, -6.55], H: [0, 14.15, -1.05], C: [0, 1.95, 1.55], camber: 0.15, twist: 10, min: 10, max: 52, kind: 'jib' },
+  spi:  { T: [0, 1.22, -6.65], H: [0, 14.3, -1.05], C: [0, 2.8, 4.25], camber: 0.24, twist: 12, min: 20, max: 82, kind: 'spi' },
+};
+const CD_R30 = { sails: SAIL_DEFS_R30, boomPivot: [0, 2.22, -0.8], boomEnd: [0, 2.22, 3.4], trav: [0.75, 0.83, 4.2], leads: [[0.78, 1.0, 0.25], [1.2, 0.95, 1.6], [1.3, 0.88, 4.3]],
+  foils: true, cant: true, mastRot: 0.7, k: 0.5, bw: 0.7, heel: 1.3, surf: 0.7, furlers: true, r30: true, liftK: 4.4 }; // en vol : coque ≈ 1 m au-dessus de l'eau (2,3 donnait 0,5 m : la coque gîtée touchait)
+const R30 = (() => {
+  const L = 9.14, BMAX = 1.36, NT = 110, lp = (a, b, t) => a + (b - a) * t, cl = (x, a, b) => Math.max(a, Math.min(b, x)), sm = (a, b, x) => { const t = cl((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  const V3 = (x, y, z) => new THREE.Vector3(x, y, z), zOf = t => L / 2 - t * L, zG = t => -zOf(t);
+  const halfB = t => t < 0.62 ? 0.02 + (BMAX - 0.02) * Math.pow(1 - Math.pow(1 - t / 0.62, 2.1), 0.8) : BMAX - (BMAX - 1.2) * ((t - 0.62) / 0.38) ** 2;
+  const sheer = t => 1.12 - 0.36 * t + 0.05 * Math.sin(t * Math.PI);
+  const KB = [[0, -0.02], [0.1, -0.2], [0.3, -0.3], [0.5, -0.33], [0.8, -0.22], [1, -0.07]];
+  const bot = t => { for (let i = 1; i < KB.length; i++) if (t <= KB[i][0]) { const u = (t - KB[i - 1][0]) / (KB[i][0] - KB[i - 1][0]); return lp(KB[i - 1][1], KB[i][1], u * u * (3 - 2 * u)); } return -0.07; };
+  const CK1 = 0.638, CKW = 0.73, RT0 = 0.43, RTB = 0.64, RT1 = 0.87, floorY = t => sheer(t) - 0.62; // cockpit enfoncé dans la coque
+  // vitrages agrandis : pare-brise enveloppant, longues vitres de rouf, flancs et toit de casquette vitrés (vue cabine)
+  const WIN = [[RT0 + 0.02, RT0 + 0.15, -1.42, 1.42], [RT0 + 0.165, 0.628, 0.72, 1.42], [RT0 + 0.165, 0.628, -1.42, -0.72], [0.652, 0.855, 0.62, 1.5], [0.652, 0.855, -1.5, -0.62], [0.665, 0.8, -0.42, 0.42]];
+  const inWin = (t, th) => WIN.some(w => t > w[0] && t < w[1] && th > w[2] && th < w[3]);
+  function section(t) { const B = halfB(t), ys = sheer(t), yb = bot(t), yt = yb + (ys - yb) * lp(0.55, 0.72, sm(0, 0.3, t)), n = lp(1.5, 2.6, sm(0.05, 0.45, t)), P = [];
+    for (let i = 0; i <= 14; i++) { const f = i / 14 * Math.PI / 2; P.push([B * Math.pow(Math.sin(f), 2 / n), yb + (yt - yb) * (1 - Math.pow(Math.cos(f), 2 / n))]); }
+    for (let i = 1; i <= 6; i++) { const u = i / 6; P.push([B * (1 + 0.012 * Math.sin(u * Math.PI)), lp(yt, ys, u)]); } return P; }
+  const full = P => P.slice().reverse().map(p => [-p[0], p[1]]).concat(P.slice(1));
+  const hv = y => cl((y + 0.6) / 1.8, 0, 1) * 0.499;
+  const bg = (pos, idx, uv) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); if (uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g; };
+  function hullGeo() { const pos = [], uv = [], idx = []; let n = 0;
+    for (let s = 0; s <= NT; s++) { const t = s / NT, P = section(t), F = full(P); n = F.length; F.forEach((p, k) => { pos.push(p[0], p[1], zOf(t)); uv.push(t, (k < P.length - 1 ? 0.5 : 0) + hv(p[1])); }); }
+    for (let s = 0; s < NT; s++) for (let k = 0; k < n - 1; k++) { const a = s * n + k, b = a + 1, c = a + n, d = c + 1; idx.push(a, c, b, b, c, d); } return bg(pos, idx, uv); }
+  function transom() { const P = section(1), F = full(P), z = zOf(1), pos = [0, sheer(1) + 0.05, z], uv = [0.999, hv(sheer(1))], idx = []; F.forEach(p => { pos.push(p[0], p[1], z); uv.push(0.999, hv(p[1])); });
+    for (let k = 1; k < F.length; k++) idx.push(0, k, k + 1); return bg(pos, idx, uv); }
+  function deckGeo() { const us = [-1, -0.88, -CKW - 0.02, -CKW, -0.4, 0, 0.4, CKW, CKW + 0.02, 0.88, 1], ts = []; for (let s = 0; s <= NT; s++) ts.push(s / NT); ts.push(0.632, CK1); ts.sort((a, b) => a - b);
+    const pos = [], uv = [], idx = [], col = [], n = us.length;
+    for (const t of ts) { const B = halfB(t), ys = sheer(t); for (const u of us) { let y = ys + 0.07 * (1 - u * u); const fl = t >= CK1 && Math.abs(u) <= CKW; if (fl) y = floorY(t) + 0.03 * (t - CK1); pos.push(u * B * 0.995, y, zOf(t)); uv.push(u * B * 0.8, zOf(t) * 0.8); col.push(...(fl ? [0.62, 0.64, 0.67] : [0.2, 0.21, 0.23])); } }
+    for (let s = 0; s < ts.length - 1; s++) for (let k = 0; k < n - 1; k++) { const a = s * n + k, b = a + 1, c = a + n, d = c + 1; idx.push(a, b, c, b, d, c); } const g = bg(pos, idx, uv); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); return g; }
+  const rw = t => halfB(t) * lp(0.6, CKW, sm(0.56, 0.645, t)) * lp(0.62, 1, sm(RT0, RT0 + 0.12, t));
+  const rh = t => 0.6 * Math.pow(sm(RT0, RT0 + 0.12, t), 0.85) + 0.06 * sm(0.62, 0.78, t);
+  const roofPt = (t, th, gr = 0) => { const x = rw(t) * (1 + gr) * Math.sin(th), base = sheer(t) + 0.07 * (1 - (x / halfB(t)) ** 2) - 0.01; return V3(x, base + (rh(t) + gr * 0.5) * Math.pow(Math.max(Math.cos(th), 0), 0.32), zOf(t)); };
+  function roofGeo(t0, t1, a0, a1, gr = 0, nt = 70, na = 44, skip = null) { const pos = [], uv = [], idx = [];
+    for (let i = 0; i <= nt; i++) for (let j = 0; j <= na; j++) { const p = roofPt(lp(t0, t1, i / nt), lp(a0, a1, j / na), gr); pos.push(p.x, p.y, p.z); uv.push(i / nt, j / na); }
+    for (let i = 0; i < nt; i++) for (let j = 0; j < na; j++) { if (skip && skip(lp(t0, t1, (i + 0.5) / nt), lp(a0, a1, (j + 0.5) / na))) continue; const a = i * (na + 1) + j, b = a + 1, c = a + na + 1, d = c + 1; idx.push(a, b, c, b, d, c); }
+    return bg(pos, idx, uv); }
+  function naca(n = 20, th = 0.12) { const P = [], yt = x => 5 * th * (0.2969 * Math.sqrt(x) - 0.126 * x - 0.3516 * x * x + 0.2843 * x ** 3 - 0.1036 * x ** 4);
+    for (let i = 0; i <= n; i++) { const x = 0.5 - 0.5 * Math.cos(Math.PI * i / n); P.push([x, yt(x)]); } return P.slice().reverse().concat(P.slice(1, -1).map(p => [p[0], -p[1]])); }
+  function sweep(curve, chord, prof = naca(), seg = 16) { const pos = [], idx = [], np = prof.length;
+    for (let i = 0; i <= seg; i++) { const s = i / seg, P = curve.getPointAt(s), T = curve.getTangentAt(s), C = V3(0, 0, 1); C.sub(T.clone().multiplyScalar(C.dot(T))).normalize(); const N = V3(0, 0, 0).crossVectors(T, C), c = chord(s);
+      for (const [x, y] of prof) { const q = P.clone().addScaledVector(C, (0.35 - x) * c).addScaledVector(N, y * c); pos.push(q.x, q.y, q.z); } }
+    for (let i = 0; i < seg; i++) for (let k = 0; k < np; k++) { const a = i * np + k, b = i * np + (k + 1) % np; idx.push(a, a + np, b, b, a + np, b + np); }
+    for (const e of [0, seg]) { const base = pos.length / 3, P = curve.getPointAt(e / seg); pos.push(P.x, P.y, P.z); for (let k = 0; k < np; k++) e ? idx.push(base, e * np + (k + 1) % np, e * np + k) : idx.push(base, k, (k + 1) % np); }
+    return bg(pos, idx); }
+  const flip = g => { g.rotateY(Math.PI); return g; }; // dessin → repère du jeu
+  let KIT = null;
+  function kit() { if (KIT) return KIT;
+    const K = KIT = {}; K.hull = hullGeo(); K.transom = transom(); K.deck = deckGeo();
+    K.roof = roofGeo(RT0, RTB + 0.004, -Math.PI / 2, Math.PI / 2, 0, 90, 80, inWin); K.hood = roofGeo(RTB, RT1, -Math.PI / 2, Math.PI / 2, 0, 50, 80, inWin);
+    K.glassList = WIN.map(w => roofGeo(w[0], w[1], w[2], w[3], 0.004, 20, 14));
+    K.line = [1, -1].map(s => roofGeo(RT0 + 0.05, RT1, s > 0 ? 1.5 : -1.555, s > 0 ? 1.555 : -1.5, 0.006, 50, 2));
+    const rim = []; for (let j = 0; j <= 40; j++) rim.push(roofPt(RT1, -Math.PI / 2 + Math.PI * j / 40, 0.004)); K.rim = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rim), 50, 0.06, 10);
+    // cloison de descente percée d'une grande baie (on voit à travers le rouf jusqu'au pare-brise)
+    const fl = floorY(RTB) - 0.02, sh = new THREE.Shape(); sh.moveTo(-rw(RTB) * 0.99, fl); for (let j = 0; j <= 30; j++) { const p = roofPt(RTB, -Math.PI / 2 + Math.PI * j / 30); sh.lineTo(p.x * 0.99, p.y - 0.01); } sh.lineTo(rw(RTB) * 0.99, fl); sh.closePath();
+    const wy0 = fl + 0.8, hp = []; for (let j = 0; j <= 24; j++) { const p = roofPt(RTB, -1.2 + 2.4 * j / 24); hp.push([p.x * 0.92, Math.max(wy0, p.y - 0.06)]); }
+    const hole = new THREE.Path(); hole.moveTo(hp[0][0], wy0); hp.forEach(p => hole.lineTo(p[0], p[1])); hole.lineTo(hp[hp.length - 1][0], wy0); hole.closePath(); sh.holes.push(hole);
+    K.bulk = new THREE.ExtrudeGeometry(sh, { depth: 0.04, bevelEnabled: false }); K.bulk.translate(0, 0, zOf(RTB) - 0.04);
+    const hs = new THREE.Shape(); hs.moveTo(hp[0][0], wy0); hp.forEach(p => hs.lineTo(p[0], p[1])); hs.lineTo(hp[hp.length - 1][0], wy0); hs.closePath(); K.bulkGlass = new THREE.ShapeGeometry(hs); K.bulkGlass.translate(0, 0, zOf(RTB) - 0.02);
+    K.fl = fl; K.bz = zOf(RTB);
+    // appendices
+    K.keel = flip(sweep(new THREE.LineCurve3(V3(0, 0.05, 0), V3(0, -2.15, -0.12)), s => lp(0.52, 0.36, s), naca(20, 0.1), 6));
+    const bp = []; for (let i = 0; i <= 20; i++) { const u = i / 20; bp.push(new THREE.Vector2(0.17 * Math.pow(Math.sin(Math.PI * Math.pow(u, 0.8)), 0.7) + 1e-4, u * 1.9)); }
+    K.bulb = new THREE.LatheGeometry(bp, 20); K.bulb.rotateX(Math.PI / 2); K.bulb.translate(0, -2.18, -0.7);
+    K.rudder = sweep(new THREE.LineCurve3(V3(0, sheer(1) - 0.1, 0), V3(0, bot(1) + 0.3 - 1.55, -0.04)), s => lp(0.32, 0.25, s), naca(16, 0.11), 4);
+    K.elev = sweep(new THREE.LineCurve3(V3(-0.42, bot(1) + 0.3 - 1.5, -0.06), V3(0.42, bot(1) + 0.3 - 1.5, -0.06)), s => 0.2 - 0.06 * Math.abs(s - 0.5) * 2, naca(14, 0.1), 6);
+    K.mast = flip(sweep(new THREE.LineCurve3(V3(0, 0, 0), V3(0, 13.4, -0.12)), s => lp(0.3, 0.16, s * s), naca(16, 0.42), 12));
+    K.winchB = new THREE.LatheGeometry([[0, 0], [0.11, 0], [0.11, 0.03], [0.1, 0.05], [0.092, 0.16], [0.08, 0.2], [0.05, 0.22], [0, 0.22]].map(p => new THREE.Vector2(p[0], p[1])), 18);
+    K.winchS = K.winchB.clone().scale(0.75, 0.9, 0.75);
+    return K; }
+  // livrée de coque : couleurs du bateau (coque, accent), bandes « rafale », numéro ; une moitié de texture par bord (numéro lisible des deux côtés)
+  function hullTex(hull, accent, num, res) { const c = document.createElement('canvas'); c.width = res; c.height = res / 2; const g = c.getContext('2d'), w = c.width, h2 = c.height, hex = n => '#' + n.toString(16).padStart(6, '0');
+    for (let side = 0; side < 2; side++) { const y0 = side * h2 / 2, h = h2 / 2;
+      g.fillStyle = hex(hull); g.fillRect(0, y0, w, h); g.fillStyle = '#262b31'; g.fillRect(0, y0, w, h * 0.335); g.fillStyle = hex(accent); g.fillRect(0, y0 + h * 0.335, w, h * 0.022);
+      const col = [hex(accent), 'rgba(255,255,255,0.55)', hex(accent)];
+      for (let i = 0; i < 3; i++) { g.globalAlpha = i === 1 ? 1 : 0.95 - i * 0.2; g.fillStyle = col[i]; g.beginPath(); const x0 = w * (0.1 + i * 0.06), x1 = w * (0.6 + i * 0.05); g.moveTo(x0, y0 + h * 0.86); g.lineTo(x0 + w * 0.07, y0 + h * 0.86); g.lineTo(x1 + w * 0.05, y0 + h * 0.42); g.lineTo(x1, y0 + h * 0.42); g.closePath(); g.fill(); } g.globalAlpha = 1;
+      g.save(); g.translate(w * 0.8, y0 + h * 0.62); g.scale(side ? -1 : 1, -1); g.fillStyle = 'rgba(16,21,27,0.92)'; g.font = `bold italic ${Math.round(h * 0.2)}px system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(num, 0, 0); g.restore(); }
+    const t = new THREE.CanvasTexture(c); t.flipY = false; t.anisotropy = 4; return t; }
+  const M = { deck: new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }), // pont gris anthracite, cockpit gris clair (comme le Class40)
+    deckD: new THREE.MeshStandardMaterial({ color: 0x35383d, roughness: 0.9 }), roof: new THREE.MeshStandardMaterial({ color: 0xf2f3f1, roughness: 0.28, metalness: 0.05, side: THREE.DoubleSide }),
+    hood: new THREE.MeshStandardMaterial({ color: 0x23272c, roughness: 0.35, metalness: 0.3, side: THREE.DoubleSide }), glass: new THREE.MeshStandardMaterial({ color: 0x1d3540, roughness: 0.06, metalness: 0.35, transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide }),
+    carbon: new THREE.MeshStandardMaterial({ color: 0x17191d, roughness: 0.35, metalness: 0.3 }), white: new THREE.MeshStandardMaterial({ color: 0xeef0f0, roughness: 0.4, side: THREE.DoubleSide }),
+    seat: new THREE.MeshStandardMaterial({ color: 0x15181c, roughness: 0.7 }), app: new THREE.MeshStandardMaterial({ color: 0x1b1f24, roughness: 0.3, metalness: 0.3, side: THREE.DoubleSide }), dark: new THREE.MeshBasicMaterial({ color: 0x05070a }),
+    alu: new THREE.MeshStandardMaterial({ color: 0xb9bec4, roughness: 0.3, metalness: 0.85 }), orange: new THREE.MeshStandardMaterial({ color: 0xff5a1f, roughness: 0.5 }),
+    rRed: new THREE.MeshStandardMaterial({ color: 0xd23a2a, roughness: 0.8 }), rBlue: new THREE.MeshStandardMaterial({ color: 0x2c5fd6, roughness: 0.8 }), rYel: new THREE.MeshStandardMaterial({ color: 0xf2c230, roughness: 0.75 }),
+    rWhite: new THREE.MeshStandardMaterial({ color: 0xe6e6e2, roughness: 0.8 }), rBlack: new THREE.MeshStandardMaterial({ color: 0x24272b, roughness: 0.8 }), bag: new THREE.MeshStandardMaterial({ color: 0x30353b, roughness: 0.95 }),
+    raft: new THREE.MeshStandardMaterial({ color: 0xf1f1ee, roughness: 0.5 }), pad: new THREE.MeshStandardMaterial({ color: 0x5d646c, roughness: 0.95 }) };
+  // écrans de la cloison : vitesse, angle au vent, gîte, vent réel (mis à jour en vue cabine)
+  function screens(G, isPlayer) { const list = [];
+    // 0 vitesse · 1 angle au vent · 2 gîte · 3 vent réel · 4 cap / pilote · 5 VMG · 6 carte (cartographie, copie de la carte de navigation)
+    const draw = (cv, i, s) => { const g = cv.getContext('2d'), w = cv.width, h = cv.height; g.fillStyle = '#05080b'; g.fillRect(0, 0, w, h);
+      if (i === 6) { let mc = null; try { mc = mapCv && mapCv.width && mapCv.offsetParent ? mapCv : null; } catch (e) { /* carte pas encore créée */ }
+        if (mc && s) { const k = Math.min(mc.width / w, mc.height / h) * 0.9, sw = w * k, sh = h * k; g.drawImage(mc, (mc.width - sw) / 2, (mc.height - sh) / 2, sw, sh, 0, 0, w, h); }
+        else { g.fillStyle = '#0b2a3c'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(120,180,210,0.25)'; g.lineWidth = 1; for (let x = 0; x < w; x += 40) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); } for (let y = 0; y < h; y += 40) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+          if (s) { const cx = w / 2, cy = h / 2 + 12, a = s.hdg * Math.PI / 180, wd = (s.twd || 0) * Math.PI / 180; // cartographie simplifiée : route, cap, vent (nord en haut)
+            g.strokeStyle = 'rgba(255,210,63,0.8)'; g.setLineDash([8, 6]); g.lineWidth = 2; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.sin(a) * 400, cy - Math.cos(a) * 400); g.stroke(); g.setLineDash([]);
+            g.strokeStyle = 'rgba(255,255,255,0.35)'; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx - Math.sin(a) * 120, cy + Math.cos(a) * 120); g.stroke();
+            g.save(); g.translate(cx, cy); g.rotate(a); g.fillStyle = '#ff5a1f'; g.beginPath(); g.moveTo(0, -16); g.lineTo(9, 12); g.lineTo(-9, 12); g.closePath(); g.fill(); g.restore();
+            g.save(); g.translate(w - 44, h - 44); g.strokeStyle = '#4de1ff'; g.lineWidth = 3; g.rotate(wd + Math.PI); g.beginPath(); g.moveTo(0, -24); g.lineTo(0, 24); g.moveTo(-8, 14); g.lineTo(0, 24); g.lineTo(8, 14); g.stroke(); g.restore();
+            g.fillStyle = '#9fb3c4'; g.font = 'bold 18px Arial'; g.textAlign = 'center'; g.fillText('N', 22, 52); } }
+        g.fillStyle = 'rgba(5,8,11,0.75)'; g.fillRect(0, 0, w, 30); g.fillStyle = '#9fb3c4'; g.font = 'bold 20px Arial'; g.textAlign = 'left'; g.fillText(T('CARTE', 'CHART'), 10, 22);
+        if (s) { g.textAlign = 'right'; g.fillStyle = '#ffd23f'; g.fillText(s.bsp.toFixed(1) + ' kn · ' + Math.round((s.hdg % 360 + 360) % 360) + '°', w - 10, 22); } return; }
+      const lab = [T('VITESSE', 'SPEED'), T('ANGLE VENT', 'WIND ANGLE'), T('GÎTE', 'HEEL'), T('VENT RÉEL', 'TRUE WIND'), T('CAP · PILOTE', 'HDG · PILOT'), 'VMG'][i];
+      const val = s ? [s.bsp.toFixed(1), Math.round(Math.abs(s.twa)) + '°', Math.round(Math.abs(s.heel)) + '°', s.tws.toFixed(0), Math.round((s.hdg % 360 + 360) % 360) + '°', Math.abs(s.bsp * Math.cos(s.twa * Math.PI / 180)).toFixed(1)][i] : '—';
+      g.fillStyle = '#9fb3c4'; g.font = 'bold 22px Arial'; g.textAlign = 'left'; g.fillText(lab, 12, 28); g.fillStyle = ['#ffd23f', '#4de1ff', '#7dff8a', '#ffffff', '#ff9d3d', '#c9a6ff'][i]; g.font = 'bold 96px "Arial Narrow", Arial'; g.textAlign = 'center'; g.fillText(val, w / 2, h - 26);
+      if (i === 4 && s) { g.fillStyle = '#9fb3c4'; g.font = 'bold 20px Arial'; g.textAlign = 'right'; g.fillText(s.mode === 'twa' ? T('ANGLE', 'TWA') : 'CAP', w - 12, 28); }
+      if (i === 1 && s) { g.fillStyle = s.twa < 0 ? '#e53935' : '#43a047'; g.fillRect(0, h - 8, w, 8); } };
+    const fl = KIT.fl, bz = KIT.bz;
+    { const pnl = new THREE.Mesh(new THREE.BoxGeometry(1.86, 0.4, 0.03), M.carbon); pnl.position.set(0, fl + 0.63, bz - 0.055); G.add(pnl); }
+    [[0, 6, 0.5, 0.33, 0.63, 512, 340], [0.42, 0, 0.3, 0.2, 0.63], [0.74, 1, 0.3, 0.2, 0.63], [-0.42, 2, 0.3, 0.2, 0.63], [-0.74, 3, 0.3, 0.2, 0.63], [0.5, 4, 0.28, 0.19, 0.3], [-0.5, 5, 0.28, 0.19, 0.3]].forEach(([x, i, pw, ph, y, cw = 300, ch = 200]) => {
+      if (i === 4 || i === 5) { const b = new THREE.Mesh(new THREE.BoxGeometry(pw + 0.03, ph + 0.03, 0.03), M.carbon); b.position.set(x, fl + y, bz - 0.055); G.add(b); }
+      const cv = document.createElement('canvas'); cv.width = cw; cv.height = ch; draw(cv, i, null); const tx = new THREE.CanvasTexture(cv);
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), new THREE.MeshBasicMaterial({ map: tx })); m.rotation.y = Math.PI; m.position.set(x, fl + y, bz - 0.073); m.userData.noMergeTree = true; G.add(m); list[i] = { cv, i, tx, m }; });
+    return { list, draw }; }
+  function make(hull, accent, name, isPlayer) {
+    const K = kit(), root = new THREE.Group(); root.rotation.order = 'YXZ';
+    const res = isPlayer ? 1024 : 512, num = String(isPlayer ? 3030 : 3000 + (hull % 97));
+    const accMat = new THREE.MeshStandardMaterial({ color: accent, roughness: 0.35, side: THREE.DoubleSide }), hullMat = new THREE.MeshStandardMaterial({ map: hullTex(hull, accent, num, res), roughness: 0.28, metalness: 0.12, side: THREE.DoubleSide });
+    // partie fixe, dessinée « +z avant », tournée de 180°
+    const S = new THREE.Group(); S.rotation.y = Math.PI; root.add(S);
+    const add = (geo, mat, P, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); (P || S).add(m); return m; };
+    add(K.hull, hullMat); add(K.transom, hullMat); add(K.deck, M.deck); add(K.roof, M.roof); add(K.hood, M.roof); K.glassList.forEach(g => add(g, M.glass)); K.line.forEach(g => add(g, accMat)); add(K.rim, M.roof);
+    add(K.bulk, M.white); add(K.bulkGlass, M.glass);
+    { const fl = K.fl, bz = K.bz, face = (w, h, x, y, mat, dz) => { const p = add(new THREE.PlaneGeometry(w, h), mat, null, x, y, bz - 0.04 - dz); p.rotation.y = Math.PI; };
+      face(0.46, 0.46, 0, fl + 0.25, M.carbon, 0.004); face(0.38, 0.4, 0, fl + 0.25, M.dark, 0.008); } // descente
+    const scr = screens(S, isPlayer); let scrT = 0;
+    const liveScr = () => { const now = performance.now(); if (now - scrT < 250) return; scrT = now; const P0 = player; if (!P0 || P0.vis !== V) return;
+      const st = { bsp: P0.dspd || P0.spd || 0, twa: norm180((P0.twd || 0) - P0.dispHdg), heel: P0.heel || 0, tws: P0.tws || 0, hdg: P0.dispHdg || 0, mode: P0.mode, twd: P0.twd || 0 }; scr.list.forEach(e => { scr.draw(e.cv, e.i, st); e.tx.needsUpdate = true; }); };
+    for (const sx of [1, -1]) { add(K.winchS, M.alu, null, sx * halfB(0.7) * 0.86, sheer(0.7) + 0.05, zOf(0.7)); add(K.winchB, M.alu, null, sx * halfB(0.78) * 0.85, sheer(0.78) + 0.05, zOf(0.78)).scale.setScalar(1.18); add(K.winchB, M.alu, null, sx * halfB(0.88) * 0.85, sheer(0.88) + 0.05, zOf(0.88));
+      for (const [t, r] of [[0.7, 0.1], [0.78, 0.15], [0.88, 0.13]]) add(new THREE.CylinderGeometry(r, r * 1.08, 0.05, 18), M.carbon, null, sx * halfB(t) * (t === 0.7 ? 0.86 : 0.85), sheer(t) + 0.025, zOf(t)); } // embases
+    const seats = [1, -1].map(sx => { const g = new THREE.Group(); g.position.set(sx * 0.5, floorY(0.71) + 0.02, zOf(0.71)); g.rotation.y = -sx * 0.15; g.userData.noMergeTree = true;
+      add(new THREE.BoxGeometry(0.46, 0.08, 0.45), M.seat, g, 0, 0.32, 0); const bk = add(new THREE.BoxGeometry(0.46, 0.55, 0.07), M.seat, g, 0, 0.58, -0.22); bk.rotation.x = 0.18;
+      add(new THREE.BoxGeometry(0.4, 0.04, 0.38), accMat, g, 0, 0.38, 0); add(new THREE.CylinderGeometry(0.04, 0.06, 0.3, 8), M.alu, g, 0, 0.14, 0); S.add(g); return g; });
+    const gp = new THREE.Group(); gp.position.set(0, floorY(0.815), zOf(0.815)); // derrière les baquets (hors du champ de la vue cabine) S.add(gp); add(new THREE.CylinderGeometry(0.09, 0.13, 0.72, 12), M.carbon, gp, 0, 0.36, 0);
+    const grind = new THREE.Group(); grind.position.y = 0.78; grind.userData.noMergeTree = true; gp.add(grind); add(new THREE.CylinderGeometry(0.11, 0.11, 0.12, 12), M.alu, grind).rotation.z = Math.PI / 2;
+    [1, -1].forEach(sx => { add(new THREE.BoxGeometry(0.03, 0.26, 0.04), M.alu, grind, sx * 0.1, sx * 0.1, 0); add(new THREE.CylinderGeometry(0.022, 0.022, 0.14, 8), M.seat, grind, sx * 0.17, sx * 0.21, 0).rotation.z = Math.PI / 2; });
+    for (const sx of [1, -1]) { const zc = (zOf(0.83) + zOf(0.985)) / 2, x = sx * (halfB(0.9) * CKW - 0.16); add(new THREE.BoxGeometry(0.3, 0.32, zOf(0.83) - zOf(0.985)), M.white, null, x, floorY(0.9) + 0.16, zc); add(new THREE.BoxGeometry(0.26, 0.03, zOf(0.84) - zOf(0.975)), M.pad, null, x, floorY(0.9) + 0.335, zc); }
+    add(new THREE.BoxGeometry(halfB(0.96) * CKW * 2, 0.07, 0.12), M.carbon, null, 0, sheer(0.96) - 0.03, zOf(0.96));
+    for (const sx of [1, -1]) { const g = new THREE.Group(); g.position.set(sx * halfB(1) * 0.62, 0, zOf(1) - 0.05); S.add(g); add(K.rudder, M.white, g); add(K.elev, M.app, g); add(new THREE.BoxGeometry(0.08, 0.18, 0.2), M.carbon, g, 0, sheer(1) - 0.02, 0.04); }
+    add(new THREE.BoxGeometry(0.55, 0.03, 0.55), M.glass, null, 0, sheer(0.2) + 0.075, zOf(0.2)); // capot avant
+    { const rub = []; for (let s = 0; s <= 50; s++) { const t = s / 50; rub.push(V3(halfB(t) * 1.002, sheer(t) + 0.005, zOf(t))); } [1, -1].forEach(sx => add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rub.map(p => V3(p.x * sx, p.y, p.z))), 60, 0.022, 5), M.carbon)); }
+    const spr = add(new THREE.CylinderGeometry(0.05, 0.07, 2.4, 10), M.carbon, null, 0, sheer(0) - 0.02, zOf(0) + 0.9); spr.rotation.x = Math.PI / 2 - 0.04;
+    // filières, balcon, gréement dormant (lignes)
+    const seg = [], P = (x, y, z) => seg.push(x, y, z), st = [];
+    for (let s = 1; s <= 9; s++) { const t = 0.05 + s * 0.09; for (const sx of [1, -1]) { const x = sx * halfB(t) * 0.97, y = sheer(t), z = zOf(t); P(x, y, z); P(x * 0.985, y + 0.6, z); st.push([sx, x, y, z]); } }
+    for (const sx of [1, -1]) { const q = st.filter(a => a[0] === sx); for (const hh of [0.33, 0.6]) { let pr = [0, sheer(0) + 0.6, zOf(0) + 0.02]; q.forEach(a => { P(...pr); pr = [a[1] * 0.985, a[2] + hh, a[3]]; P(...pr); }); } }
+    const pul = new THREE.CatmullRomCurve3([V3(-halfB(0.07) * 0.92, sheer(0.07), zOf(0.07)), V3(-0.2, sheer(0.02) + 0.6, zOf(0.03)), V3(0, sheer(0) + 0.64, zOf(0.005)), V3(0.2, sheer(0.02) + 0.6, zOf(0.03)), V3(halfB(0.07) * 0.92, sheer(0.07), zOf(0.07))]);
+    add(new THREE.TubeGeometry(pul, 24, 0.016, 5), M.alu);
+    const my = sheer(0.395) + 0.05, mz = zOf(0.395), top = [0, my + 13.4, mz - 0.12], hound = [0, my + 11.3, mz - 0.08];
+    for (const sx of [1, -1]) { const ch = [sx * halfB(0.46) * 0.96, sheer(0.46), zOf(0.46)], spd = [sx * 0.95, my + 8.2, mz - 0.25]; P(...ch); P(...spd); P(...spd); P(...hound); P(sx * halfB(0.82) * 0.95, sheer(0.82), zOf(0.82)); P(0, top[1] - 0.6, top[2]); }
+    P(0, sheer(0) + 0.05, zOf(0)); P(...hound); P(0, sheer(0) + 0.02, zOf(0) + 2.05); P(0, top[1] - 0.15, top[2]);
+    const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(seg, 3)); S.add(new THREE.LineSegments(lg, MAT.rig));
+    { const sp = add(new THREE.BoxGeometry(1.9, 0.04, 0.12), M.carbon, null, 0, my + 8.2, mz - 0.15); sp.userData.r30spreader = true; }
+    // ── accastillage : bloqueurs, drisses, sacs à bouts, manivelles, glènes, rail d'écoute, cale-pieds, répétiteurs de barre,
+    //    hydrogénérateurs, nacelles de radeaux, lignes de vie, mains courantes, caméras (cockpit inspiré du Class40 : rouf blanc prolongé, pont anthracite, tableau dégagé) ──
+    const rod = (a, b, r, mat, P2 = S, rs = 8) => { const A = V3(...a), B = V3(...b), d = B.clone().sub(A), m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), rs), mat); /* longueur en nombres : le worker de routage n'a pas de THREE */ m.position.copy(A).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(V3(0, 1, 0), d.normalize()); P2.add(m); return m; };
+    const rope = (pts, mat, r = 0.009, P2 = S) => { const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(q => V3(...q))), Math.max(8, pts.length * 6), r, 5), mat); P2.add(m); return m; };
+    const RC = [M.rRed, M.rBlue, M.rYel, M.rWhite, M.rBlack, M.rRed];
+    for (const sx of [1, -1]) { const x0 = sx * halfB(0.665) * 0.79;
+      for (let i = 0; i < 6; i++) { const x = x0 + sx * (i % 3) * 0.075, z = zOf(0.662) - Math.floor(i / 3) * 0.17, y = sheer(0.665) + 0.07;
+        add(new THREE.BoxGeometry(0.05, 0.065, 0.14), M.carbon, null, x, y, z); add(new THREE.BoxGeometry(0.052, 0.025, 0.06), i % 2 ? M.orange : M.rBlack, null, x, y + 0.04, z - 0.03);
+        rope([[x, y, z + 0.08], [x, sheer(0.6) + 0.085, zOf(0.6)], [sx * rw(0.47) * 1.08, sheer(0.47) + 0.08, zOf(0.47)], [sx * (0.18 + 0.03 * (i % 3)), sheer(0.41) + 0.09, zOf(0.41)], [sx * 0.12, sheer(0.4) + 0.15 + 0.05 * (i % 3), zOf(0.4)]], RC[i], 0.008);
+        rope([[x, y, z - 0.08], [x - sx * 0.06, y - 0.02, z - 0.25], [sx * halfB(0.72) * CKW * 0.95, sheer(0.72) - 0.07, zOf(0.72)]], RC[i], 0.008); }
+      const bx = sx * (halfB(0.73) * CKW - 0.07); add(new THREE.BoxGeometry(0.12, 0.34, 0.5), M.bag, null, bx, sheer(0.73) - 0.24, zOf(0.73));
+      for (let k = 0; k < 3; k++) { const tor = add(new THREE.TorusGeometry(0.08, 0.018, 5, 14), RC[k + (sx > 0 ? 0 : 2)], null, bx - sx * 0.03, sheer(0.73) - 0.08, zOf(0.73) + 0.14 - k * 0.14); tor.rotation.y = Math.PI / 2; } }
+    for (let i = 0; i < 8; i++) { const a = -1.2 + 2.4 * i / 7, b = add(new THREE.CylinderGeometry(0.035, 0.035, 0.03, 10), M.alu, null, Math.sin(a) * 0.22, sheer(0.4) + 0.09, zOf(0.4) - Math.cos(a) * 0.15); b.rotation.z = Math.PI / 2; } // renvois de pied de mât
+    for (const sx of [1, -1]) { const x = sx * halfB(0.78) * 0.85, y = sheer(0.78) + 0.35, z = zOf(0.78);
+      rod([x, y, z], [x, y + 0.04, z], 0.012, M.alu); rod([x, y + 0.04, z], [x, y + 0.04, z - 0.25], 0.012, M.alu); rod([x, y + 0.04, z - 0.25], [x, y + 0.15, z - 0.25], 0.017, M.seat); // manivelle
+      const c = add(new THREE.TorusGeometry(0.11, 0.02, 5, 16), sx > 0 ? M.rBlue : M.rRed, null, sx * halfB(0.83) * 0.87, sheer(0.83) + 0.03, zOf(0.83)); c.rotation.x = Math.PI / 2;
+      const c2 = add(new THREE.TorusGeometry(0.085, 0.018, 5, 16), M.rWhite, null, sx * halfB(0.83) * 0.89, sheer(0.83) + 0.06, zOf(0.83) - 0.03); c2.rotation.x = Math.PI / 2; }
+    for (const t of [0.85, 0.9, 0.95]) for (const sx of [1, -1]) { const w = add(new THREE.BoxGeometry(0.42, 0.07, 0.06), M.carbon, null, sx * 0.3, floorY(t) + 0.05, zOf(t)); w.rotation.z = sx * 0.35; }
+    for (const sx of [1, -1]) add(new THREE.BoxGeometry(0.5, 0.012, 1.15), M.pad, null, sx * 0.3, floorY(0.9) + 0.012, zOf(0.9));
+    const carY = sheer(0.96) + 0.03; add(new THREE.BoxGeometry(0.2, 0.06, 0.14), M.orange, null, 0, carY, zOf(0.96)); add(new THREE.SphereGeometry(0.05, 10, 8), M.alu, null, 0, carY + 0.07, zOf(0.96));
+    for (const sx of [1, -1]) add(new THREE.CylinderGeometry(0.04, 0.04, 0.05, 10), M.alu, null, sx * halfB(0.96) * CKW * 0.95, carY + 0.02, zOf(0.96));
+    for (const sx of [1, -1]) { const x = sx * (halfB(0.88) * CKW + 0.1), y = sheer(0.88), z = zOf(0.88); rod([x, y, z], [x, y + 0.22, z], 0.018, M.carbon); add(new THREE.BoxGeometry(0.24, 0.17, 0.04), M.carbon, null, x, y + 0.3, z + 0.005);
+      const d = add(new THREE.PlaneGeometry(0.21, 0.14), new THREE.MeshBasicMaterial({ map: scr.list[sx > 0 ? 0 : 1].tx }), null, x, y + 0.3, z - 0.017); d.rotation.y = Math.PI; d.userData.noMergeTree = true; }
+    for (const sx of [1, -1]) { const x = sx * 0.55, y0 = sheer(1) + 0.02, z0 = zOf(1) - 0.04; add(new THREE.BoxGeometry(0.1, 0.12, 0.12), M.carbon, null, x, y0, z0 - 0.02); rod([x, y0, z0 - 0.05], [x, -0.42, z0 - 0.32], 0.028, M.white);
+      const pod = add(new THREE.CapsuleGeometry(0.055, 0.22, 4, 10), M.white, null, x, -0.46, z0 - 0.36); pod.rotation.x = Math.PI / 2;
+      for (let k = 0; k < 3; k++) { const bl = add(new THREE.BoxGeometry(0.02, 0.16, 0.012), M.carbon, null, x, -0.46, z0 - 0.52); bl.rotation.z = k * 2.094; bl.translateY(0.07); } }
+    // répétiteurs suspendus sous la casquette, tournés vers la barre (vitesse, angle au vent, vent réel)
+    [[-0.42, 0], [0, 1], [0.42, 3]].forEach(([x, i]) => { const q = roofPt(RT1 - 0.008, Math.asin(Math.min(0.95, x / rw(RT1)))), y = q.y - 0.2, z = q.z;
+      rod([x, q.y - 0.02, z], [x, y + 0.1, z], 0.012, M.carbon); const b = add(new THREE.BoxGeometry(0.3, 0.21, 0.05), M.carbon, null, x, y, z); b.rotation.x = -0.25;
+      const d = add(new THREE.PlaneGeometry(0.27, 0.18), new THREE.MeshBasicMaterial({ map: scr.list[i].tx }), null, x, y - 0.007, z - 0.027); d.rotation.set(0.25, Math.PI, 0); d.userData.noMergeTree = true; if (isPlayer && i === 0) d.onBeforeRender = () => liveScr(); });
+    // à la Class40 : deux nacelles blanches moulées aux angles du tableau (radeaux de survie), panneau solaire et dômes d'antennes sur le rouf
+    for (const sx of [1, -1]) { const t = 0.935, x = sx * (halfB(t) - 0.21), pod = add(new THREE.SphereGeometry(0.5, 22, 14), M.roof, null, x, sheer(t) + 0.02, zOf(t));
+      pod.scale.set(0.4, 0.46, 0.95); pod.userData.noMergeTree = true;
+      add(new THREE.BoxGeometry(0.012, 0.012, 0.62), M.seat, null, x, sheer(t) + 0.26, zOf(t)); }
+    { const a = roofPt(0.585, -0.32), b = roofPt(0.585, 0.32), sp = add(new THREE.BoxGeometry(b.x - a.x, 0.015, 0.62), new THREE.MeshStandardMaterial({ color: 0x14244a, roughness: 0.25, metalness: 0.5 }), null, 0, a.y + 0.012, a.z); sp.rotation.x = 0.06; }
+    for (const [t, th, r] of [[0.84, 0.85, 0.09], [0.84, -0.85, 0.07]]) { const q = roofPt(t, th, 0.004); add(new THREE.SphereGeometry(r, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), M.roof, null, q.x, q.y, q.z); }
+    for (const sx of [1, -1]) rope([[sx * halfB(0.06) * 0.7, sheer(0.06) + 0.08, zOf(0.06)], [sx * halfB(0.3) * 0.68, sheer(0.3) + 0.08, zOf(0.3)], [sx * halfB(0.5) * 0.85, sheer(0.5) + 0.065, zOf(0.5)], [sx * halfB(0.64) * 0.88, sheer(0.64) + 0.065, zOf(0.64)]], M.rYel, 0.007);
+    for (const sx of [1, -1]) { rope([0.67, 0.72, 0.77, 0.81].map(t => { const q = roofPt(t, sx * 1.15, -0.08); return [q.x, q.y - 0.04, q.z]; }), M.carbon, 0.014);
+      const pc = roofPt(0.815, sx * 0.6, 0.004); add(new THREE.SphereGeometry(0.055, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), M.seat, null, pc.x, pc.y, pc.z);
+      const zz = K.bz - 0.11; rod([sx * 0.3, K.fl + 0.12, zz], [sx * 0.3, K.fl + 0.5, zz], 0.014, M.alu); rod([sx * 0.3, K.fl + 0.12, zz], [sx * 0.3, K.fl + 0.12, K.bz - 0.04], 0.012, M.alu); rod([sx * 0.3, K.fl + 0.5, zz], [sx * 0.3, K.fl + 0.5, K.bz - 0.04], 0.012, M.alu); }
+    // parties mobiles, repère du jeu (étrave −z)
+    const keel = new THREE.Group(); keel.position.set(0, bot(0.5) + 0.02, zG(0.5)); root.add(keel); const kf = new THREE.Mesh(K.keel, M.app), kb = new THREE.Mesh(K.bulb, M.app); keel.add(kf); keel.add(kb);
+    const mast = new THREE.Mesh(K.mast, M.carbon); mast.position.set(0, my, -mz); root.add(mast);
+    // pas d'instruments au mât : tout est dans le cockpit (le premier écran de la carte déclenche la mise à jour en direct)
+    if (isPlayer) scr.list[6].m.onBeforeRender = () => liveScr();
+    const til = new THREE.Group(); til.position.set(0, sheer(0.96) + 0.12, zG(0.94)); root.add(til);
+    [1, -1].forEach(sx => { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.028, 1.3, 8), M.carbon); m.rotation.x = Math.PI / 2 + 0.15; m.position.set(sx * halfB(1) * 0.62, 0.05, 0); til.add(m); });
+    { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, halfB(1) * 1.24, 8), M.carbon); m.rotation.z = Math.PI / 2; m.position.set(0, -0.04, 0.5); til.add(m); }
+    [1, -1].forEach(sx => { const x = sx * halfB(1) * 0.62; rod([x, 0.147, -0.64], [x + sx * 0.28, 0.72, -0.3], 0.014, M.carbon, til); const k = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), M.seat); k.position.set(x + sx * 0.28, 0.72, -0.3); til.add(k); }); // sticks
+    const boomPivot = new THREE.Group(); boomPivot.position.set(...CD_R30.boomPivot); root.add(boomPivot);
+    const boom = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.06, 4.2, 10), M.carbon); boom.rotation.x = Math.PI / 2; boom.position.z = 2.1; boomPivot.add(boom);
+    const smat = (kind, base) => { const tx = sailTexture(kind, base, accent, num, isPlayer ? 512 : 256, null, null); return new THREE.MeshStandardMaterial({ map: tx, emissiveMap: tx, emissive: 0xffffff, emissiveIntensity: 0, roughness: kind === 'main' ? 0.55 : 0.65, metalness: 0.02, side: THREE.DoubleSide }); };
+    const mkSail = mat => { const m = sailGPU(new THREE.Mesh(makeSailGeo(), mat)); m.frustumCulled = false; root.add(m); return m; };
+    const mainMesh = mkSail(smat('main', 0xe9ecef)), heads = [mkSail(smat('jib', 0xeef0f2)), mkSail(smat('jib', 0xdfe3e8)), mkSail(smat('spi', 0))]; heads.forEach(h => h.visible = false);
+    const sheetGeo = new THREE.BufferGeometry(); sheetGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(12), 3)); const sheets = new THREE.LineSegments(sheetGeo, MAT.sheet); sheets.frustumCulled = false; root.add(sheets);
+    const bowWave = makeBowWave(); root.add(bowWave);
+    { const msP = new Float32Array(12), msG = new THREE.BufferGeometry(); msG.setAttribute('position', new THREE.BufferAttribute(msP, 3)); const msL = new THREE.LineSegments(msG, MAT.sheet); msL.frustumCulled = false; root.add(msL); // écoute de GV : bôme → chariot
+      const cy = sheer(0.96) + 0.13, cz = -zOf(0.96); msL.onBeforeRender = () => { const a = boomPivot.rotation.y, bx = Math.sin(a) * 3.95, bz = boomPivot.position.z + Math.cos(a) * 3.95, by = boomPivot.position.y - 0.06;
+        msP.set([bx - 0.03, by, bz, -0.03, cy, cz, bx + 0.03, by, bz, 0.03, cy, cz]); msG.attributes.position.needsUpdate = true; }; }
+    // foils : géométrie du foil de l'IMOCA (modèle importé) à l'échelle 1/2, emplanture ramenée à l'origine du groupe ; foil procédural en attendant le modèle
+    const [foilS, foilP] = [1, -1].map(k => { const g = new THREE.Group(); g.scale.x = k; root.add(g); return g; });
+    const setFoil = () => { const M2 = IMOCA_MODEL.hi || IMOCA_MODEL.lo, p = M2 && M2.parts && M2.parts.find(q => q.grp === 'foil');
+      // jamais de foil procédural : tant que le modèle IMOCA n'est pas chargé, les foils restent masqués (V.foilRetry réessaie à chaque image)
+      [foilS, foilP].forEach(g => { g.clear(); g.visible = !!p; if (!p) return; const m = new THREE.Mesh(p.geo, accMat); /* même matière que les foils de l'IMOCA (accent) */ m.scale.setScalar(0.5); m.position.set(-2.469 * 0.5, -0.126 * 0.5, -0.263 * 0.5); g.add(m); }); return !!p; };
+    let foilOk = setFoil() && !!IMOCA_MODEL.hi; // modèle allégé d'abord, foil détaillé dès que le modèle complet arrive
+    const label = makeLabel(name, hexCss(isPlayer ? accent : hull), isPlayer ? 160 : 256); label.position.set(0, 16.5, 0); root.add(label);
+    const navMats = [], nav = (c, x, y, z, sz) => { const m = new THREE.SpriteMaterial({ map: GLOW_TEX, color: c, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0 }); navMats.push(m); const sp = new THREE.Sprite(m); sp.position.set(x, y, z); sp.scale.set(sz, sz, 1); root.add(sp); };
+    nav(0xff3030, -0.08, my + 13.3, -mz + 0.1, 1.3); nav(0x30ff70, 0.08, my + 13.3, -mz + 0.1, 1.3); nav(0xffffff, 0, my + 13.35, -mz + 0.25, 1.2);
+    nav(0xff3030, -0.45, sheer(0.05) + 0.1, zG(0.05), 0.6); nav(0x30ff70, 0.45, sheer(0.05) + 0.1, zG(0.05), 0.6); nav(0xfff4dd, 0, sheer(1) + 0.1, zG(1), 0.6);
+    const vane = new THREE.Group(); vane.position.set(0, my + 13.45, -mz + 0.1); vane.scale.setScalar(0.55); root.add(vane); vane.add(new THREE.Mesh(VANE_GEO, MAT.dark)); const vFin = new THREE.Mesh(VANE_FIN, accMat); vFin.position.set(0, 0.18, 0.72); vane.add(vFin);
+    if (isPlayer) root.traverse(o => { if (o.isMesh && o.material && o.material.isMeshStandardMaterial && !o.material.transparent) { o.castShadow = true; o.receiveShadow = true; } });
+    scene.add(root);
+    const V = { foilRetry: foilOk ? null : () => { if (V.freed || !IMOCA_MODEL.hi && foilS.children.length) return; if (setFoil() && IMOCA_MODEL.hi) V.foilRetry = null; }, root, boomPivot, mainMesh, heads, sheets, bowWave, keel, mast, hd: til, foilS, foilP, foilPos: [halfB(0.34) * 0.97, 0.3, zG(0.34), 0.75, 0.55], wake: makeWake(), navMats, vane, awa: 0, cd: CD_R30, kind: 'r30', param: [], mats: { hullMat, accMat }, isPlayer, grind };
+    // vue cabine : assis dans le baquet au vent sous la casquette ; écrans en direct ; on masque son propre baquet
+    V.cabEye = { x: 0.42, y: floorY(0.765) + 1.12, z: zG(0.765) };
+    if (isPlayer) { V.cab = { wetHit() {}, eye: () => new THREE.Vector3(V.cabEye.x, V.cabEye.y, V.cabEye.z), update(dt, night, active) { seats.forEach(s => s.visible = !active); liveScr(); },
+      look() {}, anim(dt, g, e) { grind.rotation.x -= dt * (g * 7 - e * 4); } }; }
+    return V; }
+  return { make, kit, halfB, sheer, mats: Object.values(M) };
+})();
+function makeRafale(hull, accent, name, isPlayer) { const V = R30.make(hull, accent, name, isPlayer); mergeStatic(V); return V; }
 /* ----- Ocean Fifty : trimaran 15,24 × 15,24 m — coque centrale étroite, flotteurs de 14 m à étraves hautes, deux bras arqués,
    trampolines, mât-aile rotatif de 22,4 m (tirant d'air 23,8 m), dérive centrale, safrans en T, foils en C dans les flotteurs.
    Proportions relevées sur les plans de classe et les photos (Arkema, Primonial/Viabilis, Edenred, Solidaires en Peloton). ----- */
@@ -4155,7 +4432,7 @@ function cabAlerts(rdt) { const P = player, c = CAL, now = realT; if (!P) return
   const hd = P.dispHdg ?? P.hdg ?? 0; if (c.hd == null) c.hd = hd; const dh = norm180(hd - c.hd); c.hd = hd; c.dh = (c.dh || 0) + dh;
   if (Math.abs(c.dh) > 0.35 && now > (c.ram || 0) && AUD.cab && AUD.on && cabOn()) { const len = clamp(0.18 + Math.abs(c.dh) * 0.09, 0.18, 1.4); AUD.cab.pilot(len, Math.sign(c.dh)); c.ram = now + len + 0.12; c.dh = 0; }
   amb('ais', 70, 200, 'ais'); amb('msg', 90, 260, 'msg'); amb('grib', 150, 400, 'grib'); amb('power', 300, 700, 'power'); }
-function cabImpact(p) { const V = player && player.vis; if (!V || !V.cab || !cabOn()) return; V.cab.wetHit(p * 0.6); if (AUD.cab && AUD.on) AUD.cab.slam(Math.min(1.3, p)); }
+function cabImpact(p) { const V = player && player.vis; if (!V || !V.cab || !cabOn()) return; if (V.cab.wetHit) V.cab.wetHit(p * 0.6); if (AUD.cab && AUD.on) AUD.cab.slam(Math.min(1.3, p)); }
 
 const AUD = { ctx: null, on: true, master: null, clickT: 0, v: 0 };
 try { AUD.on = localStorage.getItem('gl3d_snd') !== '0'; } catch (e) {}
@@ -4479,7 +4756,7 @@ const boats = BOAT_DEFS.map(d => ({
   name: d.name, isPlayer: !!d.player, skill: d.skill || 1, hyst: d.hyst || 0, every: d.every || 12, strat: d.strat, color: hexCss(d.player ? d.acc : d.hull),
   def: d, visSet: {},
 }));
-const makeBoatOf = (cls, d0) => { const d = d0.player ? Object.assign({}, d0, { name: T('Vous', 'You') }) : d0, v = makeBoatOf0(cls, d); if (d0.player) v.root.children.forEach(o => { if (o.isSprite && o.userData.lbl) o.userData.you = true; }); return v; }, makeBoatOf0 = (cls, d) => cls === 'imoca' ? makeBoat(d.hull, d.acc, d.name, !!d.player) : cls === 'o50' ? mergeStatic(makeTri(d.hull, d.acc, d.name, !!d.player)) : makeMini(d.hull, d.acc, d.name, !!d.player, cls === 'proto', cls === 'c40');
+const makeBoatOf = (cls, d0) => { const d = d0.player ? Object.assign({}, d0, { name: T('Vous', 'You') }) : d0, v = makeBoatOf0(cls, d); if (d0.player) v.root.children.forEach(o => { if (o.isSprite && o.userData.lbl) o.userData.you = true; }); return v; }, makeBoatOf0 = (cls, d) => cls === 'imoca' ? makeBoat(d.hull, d.acc, d.name, !!d.player) : cls === 'o50' ? mergeStatic(makeTri(d.hull, d.acc, d.name, !!d.player)) : cls === 'r30' ? makeRafale(d.hull, d.acc, d.name, !!d.player) : makeMini(d.hull, d.acc, d.name, !!d.player, cls === 'proto', cls === 'c40');
 boats.forEach(b => { b.vis = b.visSet.imoca = makeBoatOf('imoca', b.def); });
 const player = boats[0];
 const TRAIN_ACCELS = [1, 5, 10, 30];
@@ -4610,7 +4887,7 @@ function buildMarkVis() {
   if (MODE === 'race') markVis = curMarks().map(m => makeMarkVis(mN(m), m.finish ? 0x3dff9a : 0xffb000));
 }
 // durée estimée (h de course) d'un parcours côtier selon la classe
-const coastalEst = c => c.nm * 1.3 / (CLS.id === 'imoca' ? 16 : CLS.id === 'o50' ? 17.5 : CLS.id === 'c40' ? 11.5 : CLS.id === 'proto' ? 9.5 : 8.5);
+const coastalEst = c => c.nm * 1.3 / (CLS.id === 'imoca' ? 16 : CLS.id === 'o50' ? 17.5 : CLS.id === 'c40' ? 11.5 : CLS.id === 'proto' ? 9.5 : CLS.id === 'r30' ? 10.5 : 8.5);
 const COAST_ACCELS = [10, 20, 30, 60, 120, 240];
 const coastalAccel = c => { const tgt = coastalEst(c) * 3600 / (11 * 60); return COAST_ACCELS.reduce((a, b) => Math.abs(Math.log(b / tgt)) < Math.abs(Math.log(a / tgt)) ? b : a); };
 function setupMode(mode, courseId, restoring) {
@@ -4767,7 +5044,7 @@ function recKit() {
   const upF = S.reduce((x, s) => x + (s.a < 70 ? s.wt : 0), 0) / tot, dnF = S.reduce((x, s) => x + (s.a > 120 ? s.wt : 0), 0) / tot, twsM = S.reduce((x, s) => x + s.tws * s.wt, 0) / tot;
   return { kit: best, best: bv, sc, use, upF, dnF, twsM, hours: tot / 3600, score };
 }
-const SHARED_MATS = new Set(Object.values(MAT));
+const SHARED_MATS = new Set(Object.values(MAT).concat(R30.mats));
 function freeVis(v) {
   if (!v || v.freed) return; v.freed = true; unmergeStatic(v); scene.remove(v.root); scene.remove(v.wake);
   [IMOCA_VIS, SMALL_VIS].forEach(L => { const i = L.indexOf(v); if (i >= 0) L.splice(i, 1); });
@@ -4837,7 +5114,7 @@ function replayDaily(log) {
    - Plantage : vitesse ÷ 2, le bateau se vautre 1 à 2 min avant de pouvoir redécoller ; les plantages répétés
      rendent le décollage plus exigeant. Tirages déterministes pour le défi du jour.
    - Mode auto (prudent) : un peu en arrière et au vent de l'idéal → le moins de plantages, pas la meilleure vitesse. */
-const BAL = { imoca: { tol: 1, vs: 31, rate: 100, wk: 1 }, o50: { tol: 1.2, vs: 34, rate: 80, wk: 0.85 }, proto: { tol: 1.3, vs: 23, rate: 70, wk: 0.78 } }; // rate : durée d'un décollage complet (s de course)
+const BAL = { imoca: { tol: 1, vs: 31, rate: 100, wk: 1 }, o50: { tol: 1.2, vs: 34, rate: 80, wk: 0.85 }, proto: { tol: 1.3, vs: 23, rate: 70, wk: 0.78 }, r30: { tol: 1.05, vs: 27, rate: 55, wk: 0.66 } }; // rate : durée d'un décollage complet (s de course)
 /* Vent minimal pour voler (IMOCA) : ≈ 12 nd au travers, 13,5-14 au portant, 16-18 au près ; ×0,78 pour le Proto.
    Décollage (≈ 1 min 40) : 0-10 s le bateau accélère, 10-30 s les foils portent fort, 30-60 s la coque se soulève, 1-2 min vol stable. */
 const FLY_TWS = [[40, 18], [55, 17], [70, 14.5], [85, 12], [115, 12], [135, 13.5], [180, 14]];
@@ -4918,7 +5195,16 @@ function stepBoat(b, dt) {
     b.prevTwa = twa;
     const idle = !b.man && !b.queue.length;
     if (b.autoSail && CLS.reef && idle && !b.queue.length) { let br = bestReef(a, w.tws); if (CLS.load) br = Math.max(br, safeReef(b, a, w.tws)); if (br !== (b.reef || 0) && (reefRel(b.reef || 0, a, w.tws) < (pl ? 0.985 : 0.975) || br > (b.reef || 0) && CLS.load)) requestMan(b, { type: 'reef', toReef: br }); }
-    if (b.autoSail) { if (idle && !b.queue.length) { const K = kitOf(b), bs = CLS.load ? safeSail(b, a, w.tws) : bestSail(a, w.tws, K); if (bs !== b.sail && (sailEff(bs, a, w.tws, K) > sailEff(b.sail, a, w.tws, K) * (pl ? 1.03 : 1.04) || (CLS.load && loadMin(b, b.sail, a, w.tws) > 0.97))) requestMan(b, { type: 'sail', toSail: bs }); } if (pl) cost *= ASSIST; }
+    // voile auto (moteur v17) : plus de va-et-vient entre deux voiles voisines. On change tout de suite si le gain dépasse 10 %
+    // (au plus une fois toutes les 5 min), si la voile en place sort de son domaine (rendement < 80 %) ou si elle est surchargée ;
+    // un petit gain (3 à 10 %) doit tenir 15 min d'affilée avec la même voile candidate, et pas moins de 10 min après le dernier changement
+    if (b.sail !== b.asLast) { b.asLast = b.sail; b.asT = 0; b.asHold = 0; } b.asT = (b.asT ?? 1e9) + dt;
+    if (b.autoSail) { if (idle && !b.queue.length) { const K = kitOf(b), bs = CLS.load ? safeSail(b, a, w.tws) : bestSail(a, w.tws, K);
+      if (bs === b.sail) b.asHold = 0;
+      else { const eC = sailEff(b.sail, a, w.tws, K), g = sailEff(bs, a, w.tws, K) / Math.max(eC, 1e-6) - 1, over = CLS.load && loadMin(b, b.sail, a, w.tws) > 0.97;
+        if (g >= 0.03 && bs === b.asCand) b.asHold = (b.asHold || 0) + dt; else { b.asCand = bs; b.asHold = g >= 0.03 ? dt : 0; }
+        if (over || eC < 0.8 || (g >= 0.10 && b.asT >= 300) || (b.asHold >= 900 && b.asT >= 600)) { b.asHold = 0; requestMan(b, { type: 'sail', toSail: bs }); } } }
+      if (pl) cost *= ASSIST; }
     // trinquette : le pilote auto l'envoie quand elle paie ; elle monte / descend en ≈ 1/3 d'un changement de voile, et tombe pendant un changement de voile
     if (b.autoSail && idle) { const g = stayGain(a, w.tws); if (b.stayOn ? g < 0.004 : g > 0.012) b.stayOn = !b.stayOn; }
     { const tgt = b.stayOn && !(b.man && b.man.type === 'sail') && stayAvail(b) ? 1 : 0, rate = dt / (0.33 * CLS.man.sail); b.stay = tgt > (b.stay || 0) ? Math.min(1, (b.stay || 0) + rate) : Math.max(0, (b.stay || 0) - rate * 1.5); }
@@ -5984,6 +6270,7 @@ const CLS_INFO = {
   c40: { n: ['Class40', 'Class40'], spec: ['12,2 m · scow, sans foils', '12.2 m · scow, no foils'], d: ['8 nd au près, planning à 16-20 nd au portant. Ris, manœuvres moyennes.', '8 kn upwind, planing at 16-20 kn downwind. Reefs, medium manoeuvres.'] },
   mini: { n: ['Mini 6.50 série', 'Mini 6.50 series'], spec: ['6,5 m · sans foils', '6.5 m · no foils'], d: ['6 nd au près, surfs à 12-18 nd. Manœuvres rapides, ris, gare au départ au lof.', '6 kn upwind, surfs at 12-18 kn. Quick manoeuvres, reefs, beware of broaches.'] },
   o50: { n: ['Ocean Fifty', 'Ocean Fifty'], spec: ['15,2 m · trimaran, foils de flotteurs', '15.2 m · trimaran, float foils'], d: ['12-15 nd au près, 25-34 nd au reaching. Le plus rapide dans le petit temps ; gare au chavirage sous gennaker dans la brise.', '12-15 kn upwind, 25-34 kn reaching. Fastest in light air; beware of capsizing under gennaker in a breeze.'] },
+  r30: { n: ['Rafale 30', 'Rafale 30'], spec: ['9,1 m · foils IMOCA, quille pendulaire', '9.1 m · IMOCA foils, canting keel'], d: ['Nerveux : vole dès 10 nd de vent, gîte jusqu\'à 30°. Matossage exigeant, pas d\'avarie.', 'Twitchy: flies from 10 kn of wind, heels up to 30°. Demanding weight trim, no damage.'] },
   proto: { n: ['Mini 6.50 proto', 'Mini 6.50 proto'], spec: ['6,5 m · foils, quille pendulaire', '6.5 m · foils, canting keel'], d: ['+8 % partout, jusqu\'à 18-20 nd au reaching. Ris et foils.', '+8 % everywhere, up to 18-20 kn reaching. Reefs and foils.'] },
 };
 const clsName = id => T(...CLS_INFO[id].n);
@@ -6016,7 +6303,7 @@ function courseThumb(c, W = 300, H = 170, extra) {
   if (extra) return cv; return (THUMBS[key] = cv.toDataURL());
 }
 /* ----- Défi du jour : 2 parcours (régions différentes) × 2 classes, tirés au sort par la date ----- */
-const DAILY_CLASSES = ['imoca', 'o50', 'c40', 'proto']; // Mini série retirée du jeu (gardée pour relire les anciennes sauvegardes)
+const DAILY_CLASSES = ['imoca', 'o50', 'c40', 'proto', 'r30']; // Mini série retirée du jeu (gardée pour relire les anciennes sauvegardes)
 function dailyPick(day) {
   const h = hash32('pool|' + day), ids = COASTAL.map(c => c.id), a = ids[h % ids.length]; let b = a;
   for (let k = 1; k < 64 && (b === a || COURSES[b].region === COURSES[a].region); k++) b = ids[hash32('pool2|' + day + '|' + k) % ids.length];
@@ -6231,7 +6518,7 @@ function rxSolo() {
 function rxMulti() {
   const day = parisDay(), pick = dailyPick(day), dayTxt = new Date(day + 'T12:00:00').toLocaleDateString(LOC(), { weekday: 'long', day: 'numeric', month: 'long' });
   const wk = weekKey(), wid = weeklyPick(wk), wc = COURSES[wid], left = Math.max(0, Math.ceil((weekEnd(wk).getTime() + 12 * 3600e3 - Date.now()) / 86400e3));
-  const est = cl => { const v = { imoca: 16, o50: 18, c40: 11, proto: 8.5 }[cl] || 12; return wc.nm / v; };
+  const est = cl => { const v = { imoca: 16, o50: 18, c40: 11, proto: 8.5, r30: 10 }[cl] || 12; return wc.nm / v; };
   const clsRow = (id, cl, key, week) => { const d = dailyLoad(key); return `<div class="dcls"><div><b>${clsName(cl)}</b><small>${d.runs.length ? `🏁 ${fmtDur(d.runs[0].T)} · ${plural(d.n, 'essai', 'attempt')}${d.pts ? ' · ✓ pts' : ''}` : week ? T(`≈ ${Math.round(est(cl))} h de course`, `≈ ${Math.round(est(cl))} h race`) : T('Pas encore d\'essai', 'No attempt yet')}</small></div><button data-daily="${id}" data-dcls="${cl}"${week ? ' data-week="1"' : ''}>${d.runs.length ? T('Nouvel essai', 'Try again') : T('Prendre le départ', 'Start')}</button>${NET.ok ? `<button data-board="${id}" data-dcls="${cl}"${week ? ' data-week="1"' : ''} class="sec" title="${T('Classement', 'Leaderboard')}">🏆</button>` : '<span></span>'}</div>`; };
   const items = [{ key: 'week', icon: '🌊', t: T('Course de la semaine', 'Race of the week'), sub: cN(wc), img: courseThumb(wc, 264, 148), meta: `${wc.nm} nm · ${T('toutes classes', 'all classes')} · ${T(`encore ${left} j`, `${left} d left`)}`, badge: '<i class="rxBadge y">🗓 ' + T('Hebdo', 'Weekly') + '</i>',
     det: () => ({ icon: '🌊', t: T('Course de la semaine', 'Race of the week') + ' — ' + cN(wc), sub: `${cZ(wc)} · ${wc.nm} nm`, big: courseThumb(wc, 640, 360), stats: [[T('Distance', 'Distance'), `${wc.nm} nm`], [T('Fin', 'Ends'), T(`dans ${left} j`, `in ${left} d`)], [T('Classes', 'Classes'), 4], [T('Météo', 'Weather'), T('figée', 'fixed')]],
@@ -6240,7 +6527,7 @@ function rxMulti() {
       det: () => ({ icon: '⚓', t: cN(c), sub: `${T('Défi du jour', 'Daily challenge')} · ${dayTxt}`, big: courseThumb(c, 640, 360), stats: [[T('Distance', 'Distance'), `${c.nm} nm`], [T('Temps de jeu', 'Play time'), estTxt(c)], [T('Marques', 'Marks'), c.marks.length - 1], [T('Fin', 'Ends'), T('minuit', 'midnight')]],
         body: `<p class="rxNote">${T('Même météo, mêmes prévisions et même hasard pour tous jusqu\'à minuit. Ton premier essai rapporte les points de place ; ensuite seul un nouveau record du jour rapporte un bonus.', 'Same weather, forecasts and luck for everyone until midnight. Your first attempt earns placing points; after that only a new daily record earns a bonus.')}</p>${pick.classes.map(cl => clsRow(id, cl, `gl3d_daily_${day}_${id}_${cl}`, false)).join('')}` }) }; }));
   if (eventOn()) { // événement en tête de liste, sélectionné par défaut
-    const ec = COURSES[EVENT.course], eLeft = Math.max(0, Math.round((Date.parse(EVENT.to + 'T23:59:00+01:00') - Date.now()) / 86400e3)), eEst = cl => ec.nm / ({ imoca: 16, o50: 18, c40: 11, proto: 8.5 }[cl] || 12);
+    const ec = COURSES[EVENT.course], eLeft = Math.max(0, Math.round((Date.parse(EVENT.to + 'T23:59:00+01:00') - Date.now()) / 86400e3)), eEst = cl => ec.nm / ({ imoca: 16, o50: 18, c40: 11, proto: 8.5, r30: 10 }[cl] || 12);
     const eRow = cl => clsRow(EVENT.course, cl, `gl3d_week_${EVENT.key}_${EVENT.course}_${cl}`, true).replace(/≈ \d+ h/, `≈ ${Math.round(eEst(cl))} h`);
     const endTxt = new Date(EVENT.to + 'T12:00:00').toLocaleDateString(LOC(), { day: 'numeric', month: 'long' });
     items.unshift({ key: EVENT.course, icon: '🎄', t: T('Course de Noël', 'Christmas Race'), sub: cN(ec), img: courseThumb(ec, 264, 148), meta: `${ec.nm} nm · ${T('toutes classes', 'all classes')} · ${T(`jusqu'au ${endTxt}`, `until ${endTxt}`)}`, badge: '<i class="rxBadge xm">🎄 ' + T('Événement', 'Event') + '</i>',
@@ -6393,8 +6680,8 @@ async function launch(info, prep, msg) {
     await nextFrame(); await nextFrame();
     const r = await prep(); if (m === undefined) m = r;
     step(T('Modèles 3D…', '3D models…'), 0.2); await nextFrame();
-    if (CLS.id === 'imoca') await Promise.race([MODELS_P, ldSleep(6000)]);
-    if (CLS.id !== 'imoca' && CLS.id !== 'o50') { const k = CLS.id === 'c40' ? 'c40' : 'mini'; await Promise.race([loadSmallModels(k) || Promise.resolve(), ldSleep(6000)]); }
+    if (CLS.id === 'imoca' || CLS.id === 'r30') await Promise.race([MODELS_P, ldSleep(6000)]);
+    if (CLS.id !== 'imoca' && CLS.id !== 'o50' && CLS.id !== 'r30') { const k = CLS.id === 'c40' ? 'c40' : 'mini'; await Promise.race([loadSmallModels(k) || Promise.resolve(), ldSleep(6000)]); }
     IMOCA_VIS.forEach(applyImocaModel); SMALL_VIS.forEach(applySmallModel); if (player.vis) player.vis.fp = null;
     step(T('Météo et prévisions…', 'Weather and forecasts…'), 0.3); await nextFrame(); try { drawMap(); } catch (e) {}
     const t0 = performance.now();
@@ -6442,7 +6729,7 @@ const HELP_EN = () => `<h1>Help</h1>
     <h3>Stacking and flight (IMOCA, foiling Proto)</h3><p>The <b>STACK</b> pad moves weight on board: up = bow, down = stern, left = port, right = starboard (keys <kbd>Z</kbd> <kbd>S</kbd> <kbd>W</kbd> <kbd>E</kbd>, <kbd>U</kbd> = auto). The weight stays on the same side after a tack: remember to move it across. To <b>take off</b> you need the leeward foil down, enough wind (IMOCA ≈ 12 kn reaching, 14 downwind, 17 upwind) and the right weight. Take-off takes 1 to 2 min: the boat accelerates, the foils load up, the hull lifts, then the flight settles. too far forward and the boat won't lift, too far aft and it lifts then the stern stalls. <b>In flight</b>, too much to leeward stalls the foil and the boat crashes; too much to windward reduces heel and foil lift. The <b>Pitch</b> and <b>Heel</b> gauges show the angle your setting gives (needle) and the optimal angle (green zone): keep the needle in the green. As on board, you don't restack for every wave (the skipper absorbs the jolts): the green zone moves with swell trains (over a few hours), speed and angle — re-set it after a manoeuvre, a wind shift or when the sea builds. Above ≈ 31 kn (IMOCA) the foil can stall from overspeed. A crash cuts your speed by 60 % and you need 2.5 to 5 min before taking off again. <b>Auto</b> mode is safe: fewest crashes, but foil efficiency is capped at 75 %. Peak efficiency lies a little forward and to leeward of the green zone, at the cost of more crashes.</p>
     <h3>Weather systems (offshore)</h3><p><b>A</b> Azores high: light wind in its centre, trade winds on its southern flank. <b>D</b> westerly lows, each with a <b>cold front</b> (blue ▲ line: squalls, sharp wind shift as it passes) and a <b>warm front</b> (red ●). Between two lows, a <b>ridge</b> (blue dashes): soft wind, cross it fast or go around. Sometimes an isolated <b>cut-off low</b> (purple D) near the Azores, and <b>tropical waves</b> (orange dashes) crossing the trades with squalls and shifts. The <b>doldrums</b> stay near 5° N.</p>
     <h3>Forecasts</h3><p>Maps and the router use a <b>forecast</b> published every 6 to 9 min of real play (every 1 h 30 of race time in the daily challenge, every 6 h in the race of the week). It is reliable at short range and drifts further out. Each new run recomputes the route: time to review your strategy.</p>
-    <h3>Four classes</h3><p><b>IMOCA</b>: heavy and powerful, slow to accelerate, everything happens on the <b>foils</b> when reaching. <b>Class40</b>: no foils, planing scow, reefs, medium manoeuvres. <b>Mini 6.50</b>: light and quick, reefs, beware of broaches under spinnaker. <b>Mini proto</b>: faster, with foils.</p>
+    <h3>Five classes</h3><p><b>IMOCA</b>: heavy and powerful, slow to accelerate, everything happens on the <b>foils</b> when reaching. <b>Class40</b>: no foils, planing scow, reefs, medium manoeuvres. <b>Mini 6.50</b>: light and quick, reefs, beware of broaches under spinnaker. <b>Mini proto</b>: faster, with foils. <b>Rafale 30</b> (fictional class): 9 m, IMOCA foils, flies from 10 kn of wind and heels hard; constant weight trim.</p>
     <h3>Foils, sails, sheet</h3><p>Lower the <b>leeward</b> foil (wind on starboard → port foil). A windward foil brakes. The more you bear away, the more you ease.</p>
     <h3>Sail wardrobe (3 or 5 out of 7 + storm jib)</h3><p>Before the start you pick <b>3 headsails out of 7</b> on coastal races, <b>5</b> offshore, for the whole race: <b>J3</b> / staysail (big breeze), <b>J2</b> / heavy jib (upwind in a breeze), <b>J1</b> / solent (upwind, light air), <b>FR0</b> / Code 0 (tight reaching in a breeze), <b>Code 0</b> / Code 5 (close reaching), <b>gennaker</b> / medium spi (broad reach, holds a breeze), <b>A2</b> / big spi (running, light to medium). The mandatory <b>storm jib</b> is always aboard: the survival sail above 40 kn. Under FR0, Code 0 or gennaker you can also hoist the <b>staysail</b> (＋ button or <kbd>7</kbd> key, with J3 or J2 aboard): +2 to 4 % reaching in 14-30 kn. The <b>suggested set</b> is computed from the course weather (upwind / downwind share, average wind). A missing sail costs speed at its point of sail.</p>
     <h3>Load and broaches (Class40, Mini)</h3><p>Without foils, the <b>LOAD</b> gauge shows the force in the rig: mean (solid) and in the gusts (hatched), red line = 100 %. Above 100 % <b>strain</b> builds up (⚠) and ends in a <b>broach</b> under spinnaker (or the boat lies down under jib): big speed loss for several minutes. To lower the load: <b>ease</b> the sheet, <b>bear away</b>, <b>reef</b> or set a <b>smaller sail</b>. Auto trim keeps a safety margin.</p>
@@ -6461,7 +6748,7 @@ function showHelp(fromMenu) {
     <h3>Ris (Minis, Class40, Ocean Fifty)</h3><p>Au-delà de ~18 nd au près (~23 nd au portant) le Mini est surtoilé et perd de la vitesse : prends 1 ris, puis 2 au-dessus de ~24 / 30 nd. Chaque ris coûte de la puissance dans le petit temps, réduit la gîte et le risque de départ au lof. Manœuvre : 2 min 30.</p>
     <h3>Course de la semaine (multi)</h3><p>Un parcours du large de 450 à 1 300 nm par semaine (Fastnet, golfe de Gascogne, Madère, Açores, Canaries, Cap-Vert, Caraïbes), même météo pour tous du lundi au dimanche soir. Toutes les classes, un classement par classe ; les chronos sont vérifiés par rejeu sur le serveur et servent de fantômes aux autres joueurs.</p>
     <h3>Mini Transat</h3><p>Deux étapes. À l'escale de La Palma, la flotte termine son étape puis repart ensemble. Classement final au temps cumulé.</p>
-    <h3>Quatre classes, quatre façons de naviguer</h3><p><b>IMOCA</b> : bateau lourd et puissant, il réagit lentement (≈ 1 min 30 pour prendre sa vitesse) ; tout se joue sur les <b>foils</b> au reaching et sur des manœuvres longues (5-10 min).</p><p><b>Ocean Fifty</b> : trimaran de 15 m pour 4 t, le plus rapide dans le petit temps et au reaching (25-34 nd), moins bon au près serré (optimum ≈ 50°). Foils de flotteur, ris, manœuvres de 3-4 min. Sous <b>gennaker</b> au-delà de ~23 nd, le flotteur sous le vent peut enfourner (quasi-chavirage, vitesse −70 % pendant 10 min) : choque, prends un ris ou passe au Génois (code 0).</p><p><b>Class40</b> : scow de 12 m sans foils, planant au portant ; ris et départs au lof sous spi dans la brise.</p><p><b>Mini proto</b> : 6,50 m léger, il accélère en 30 s et manœuvre vite (virement 1 min 40). Ses foils portent dès ~9-13 nd de vitesse (jusqu'à +34 % au reaching), quille pendulaire. Au portant il <b>surfe</b> dans les vagues ; sous <b>spi</b> au-delà de ~17 nd, risque de <b>départ au lof</b> : abats, choque ou passe au Génois (code 5).</p>
+    <h3>Cinq classes, cinq façons de naviguer</h3><p><b>IMOCA</b> : bateau lourd et puissant, il réagit lentement (≈ 1 min 30 pour prendre sa vitesse) ; tout se joue sur les <b>foils</b> au reaching et sur des manœuvres longues (5-10 min).</p><p><b>Ocean Fifty</b> : trimaran de 15 m pour 4 t, le plus rapide dans le petit temps et au reaching (25-34 nd), moins bon au près serré (optimum ≈ 50°). Foils de flotteur, ris, manœuvres de 3-4 min. Sous <b>gennaker</b> au-delà de ~23 nd, le flotteur sous le vent peut enfourner (quasi-chavirage, vitesse −70 % pendant 10 min) : choque, prends un ris ou passe au Génois (code 0).</p><p><b>Class40</b> : scow de 12 m sans foils, planant au portant ; ris et départs au lof sous spi dans la brise.</p><p><b>Mini proto</b> : 6,50 m léger, il accélère en 30 s et manœuvre vite (virement 1 min 40). Ses foils portent dès ~9-13 nd de vitesse (jusqu'à +34 % au reaching), quille pendulaire. Au portant il <b>surfe</b> dans les vagues ; sous <b>spi</b> au-delà de ~17 nd, risque de <b>départ au lof</b> : abats, choque ou passe au Génois (code 5).</p><p><b>Rafale 30</b> (classe fictive) : 9 m léger et nerveux, foils de l'IMOCA et quille pendulaire. Il vole dès ~10 nd de vent et gîte jusqu'à 30° : le <b>matossage</b> (avant/arrière, au vent) se règle sans arrêt pour rester en vol, dans le petit temps comme dans la brise. Pas d'avarie : une erreur coûte de la vitesse, pas le bateau.</p>
     <h3>Foils, voiles, écoute</h3><p>Baisse le foil <b>sous le vent</b> (vent sur tribord → foil bâbord) : jusqu'à ~24 % de vitesse au reaching dès 12–16 nd. Un foil au vent freine. Plus tu abats, plus tu choques.</p>
     <h3>Garde-robe (3 ou 5 voiles sur 7 + tourmentin)</h3><p>Avant le départ tu choisis <b>3 voiles d'avant sur 7</b> en côtier, <b>5</b> au large, pour toute la course : <b>J3</b> / trinquette (grosse brise), <b>J2</b> / foc de brise (près dans la brise), <b>J1</b> / solent (près, petit temps), <b>FR0</b> / Code 0 (reaching serré dans la brise), <b>Code 0</b> / Code 5 (reaching serré), <b>gennaker</b> / spi médium (largue, tient la brise), <b>A2</b> / grand spi (portant, petit à moyen temps). Le <b>tourmentin</b>, obligatoire, est toujours à bord : la voile de survie au-delà de 40 nd. Sous FR0, Code 0 ou gennaker tu peux envoyer la <b>trinquette</b> en plus (bouton ＋ ou touche <kbd>7</kbd>, J3 ou J2 à bord) : +2 à 4 % au reaching dans 14-30 nd. Le <b>jeu conseillé</b> est calculé sur la météo du parcours (part de près et de portant, vent moyen). Une voile absente coûte de la vitesse à son allure.</p>
     <h3>Charge et départ au lof (Class40, Mini)</h3><p>Sans foils, la jauge <b>CHARGE</b> montre l'effort dans le gréement : moyenne (plein) et en rafale (hachuré), trait rouge = 100 %. Au-delà de 100 % la <b>tension</b> monte (⚠) et finit en <b>départ au lof</b> sous spi (ou bateau couché sous foc) : grosse perte de vitesse pendant plusieurs minutes. Pour baisser la charge : <b>choquer</b>, <b>abattre</b>, <b>prendre un ris</b> ou une <b>voile plus petite</b>. L'écoute auto garde une marge de sécurité.</p>
@@ -6562,7 +6849,7 @@ async function netInit(n = 0) {
 const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 function weeklyBlock() {
   const wk = weekKey(), id = weeklyPick(wk), c = COURSES[id], end = weekEnd(wk), left = Math.max(0, Math.ceil((end.getTime() + 12 * 3600e3 - Date.now()) / 86400e3));
-  const est = cl => { const v = { imoca: 16, o50: 18, c40: 11, proto: 8.5 }[cl] || 12; return c.nm / v; };
+  const est = cl => { const v = { imoca: 16, o50: 18, c40: 11, proto: 8.5, r30: 10 }[cl] || 12; return c.nm / v; };
   return `<div class="mode" style="margin:0 0 14px;border-color:rgba(0,200,255,.45)"><h3 style="margin:0 0 6px">🌊 ${T('Course de la semaine', 'Race of the week')} — ${cN(c)}</h3>
     <p style="margin:0 0 8px">${cZ(c)} · ${c.nm} nm · ${T(`même météo pour tous jusqu'à dimanche minuit (encore ${left} j)`, `same weather for everyone until Sunday midnight (${left} d left)`)}. ${T('Toutes les classes, un classement par classe. Ton premier essai de la semaine rapporte les points de place.', 'All classes, one leaderboard per class. Your first attempt of the week earns placing points.')}</p>
     <div class="wkcard"><img src="${courseThumb(c, 420, 210)}" alt=""><div class="wkcls">
@@ -7161,7 +7448,7 @@ function updateBoatVisual(b, rdt) {
   { const tauV = cd.imoca || cd.tri ? 3 : CLS.id === 'c40' ? 2 : 1.5, brk = b.penT > 0 || b.crashT > 0 || b.grounded ? 6 : 4;
     b.spdV += clamp((b.spd - b.spdV) * Math.min(1, rdt / tauV), -brk * rdt, 4 * rdt); }
   b.dspd = b.spdV * b.surfF;
-  b.heel += (heelT - b.heel) * Math.min(1, rdt * 1.5); b.lift += (boost * (cd && cd.imoca ? 3.7 : 2.3) * (cd ? cd.k : 1) - b.lift) * Math.min(1, rdt * 0.5); // IMOCA en vol : coque ≈ 1 m au-dessus de l'eau, seuls foil sous le vent, safrans et quille dans l'eau
+  b.heel += (heelT - b.heel) * Math.min(1, rdt * 1.5); b.lift += (boost * (cd ? cd.liftK || (cd.imoca ? 3.7 : 2.3) : 2.3) * (cd ? cd.k : 1) - b.lift) * Math.min(1, rdt * 0.5); // IMOCA en vol : coque ≈ 1 m au-dessus de l'eau, seuls foil sous le vent, safrans et quille dans l'eau
   b.cant += ((a < 25 || !cd.cant ? 0 : side * 0.6) - b.cant) * Math.min(1, rdt * 1.2);
   // en vol, le bateau suit toujours la hauteur des grandes vagues (il vole au-dessus de la surface, pas à altitude fixe) ;
   // seuls le tangage et le roulis dus aux vagues sont amortis, le pilonnement est un peu plus souple (le foil filtre les vagues courtes)
@@ -7232,6 +7519,7 @@ function updateBoatVisual(b, rdt) {
   }
   // vague d'étrave le long de la coque
   const bw = v.bowWave.material.uniforms; const air = b.airK || 0; bw.uH.value = clamp((b.dspd - 3 * cd.k) * 0.075, 0, 1.7) * cd.bw * (1 - Math.min(0.65, b.lift * 0.7)) * (1 - air); bw.uStr.value = clamp((b.dspd - 2 * cd.k) / (9 * cd.k + 2), 0, 1) * (1 - air) ** 2; v.bowWave.visible = air < 0.97; bw.uOdo.value = b.odo; bw.uTime.value = realT;
+  if (v.foilRetry) v.foilRetry(); // R30 : foils IMOCA posés dès que le modèle arrive
   if (v.foilPos) { const F = v.foilPos; v.foilS.position.set(F[0] - F[3] * (1 - b.foilS), F[1] + F[4] * (1 - b.foilS), F[2]); v.foilP.position.set(-(F[0] - F[3] * (1 - b.foilP)), F[1] + F[4] * (1 - b.foilP), F[2]); }
   else if (cd.foils) { const k = cd.k; v.foilS.position.set((2.3 - 2.1 * (1 - b.foilS)) * k, (0.3 + 2.0 * (1 - b.foilS)) * k, -1.7 * k); v.foilP.position.set((-2.3 + 2.1 * (1 - b.foilP)) * k, (0.3 + 2.0 * (1 - b.foilP)) * k, -1.7 * k); }
   if (b.isGhost) return;
@@ -7619,7 +7907,7 @@ function updateFlecks(rdt, svx, svz) {
 let camFov = 55, camKick = 0;
 // Vue à bord : œil du skipper en mètres, repère du bateau (étrave vers −z), côté au vent (x > 0 = côté qui se lève à la gîte)
 // IMOCA : debout au fond du cockpit, derrière le moulin ; Class40 : assis au poste de barre ; Mini : assis au rappel près de la barre franche
-const ONBOARD = { imoca: { x: 1.55, y: 2.2, z: 7.1 }, c40: { x: 1.55, y: 2.3, z: 4.4 }, mini: { x: 0.85, y: 1.7, z: 2.2 }, proto: { x: 0.85, y: 1.7, z: 2.2 } };
+const ONBOARD = { imoca: { x: 1.55, y: 2.2, z: 7.1 }, c40: { x: 1.55, y: 2.3, z: 4.4 }, mini: { x: 0.85, y: 1.7, z: 2.2 }, proto: { x: 0.85, y: 1.7, z: 2.2 }, r30: { x: 1.25, y: 2.15, z: 3.8 } };
 const _ob = new THREE.Vector3(); let obWas = false;
 function onboardCamera(rdt) {
   const V = player.vis, R = V.root, cab = cam.mode === 'cabin' && V.cab, E = cab ? V.cabEye : ONBOARD[CLS.id] || ONBOARD.mini, sc = R.scale.x;
@@ -7650,6 +7938,9 @@ let MENU_VER = 0, MENU_SNAP = '', MENU_HITS = {}, MENU_IMG = { w: 1, h: 1 };
 const MENU_BG = document.createElement('img'); MENU_BG.id = 'menuBg'; MENU_BG.alt = '';
 MENU_BG.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;object-fit:cover;display:none;z-index:0;pointer-events:none;user-select:none';
 document.body.prepend(MENU_BG);
+// menu d'accueil : illustration fixe (IMOCA en vol), plus de port 3D à charger ni de bateaux cliquables ; le port 3D ne sert plus qu'à l'aperçu des livrées
+const menuArt = () => { const src = innerWidth >= innerHeight * 0.9 ? 'img/menu-hero.jpg' : 'img/menu-hero-portrait.jpg'; if (!MENU_BG.src.endsWith(src)) MENU_BG.src = src; MENU_BG.style.objectPosition = innerWidth >= innerHeight * 0.9 ? '62% 50%' : '50% 20%'; };
+menuArt(); addEventListener('resize', menuArt);
 const livLive = () => $('overlay').classList.contains('liv') && !$('overlay').classList.contains('hide');
 const menuStatic = () => MENU_CINE && !$('overlay').classList.contains('hide') && !livLive();
 const menuSnapKey = () => innerWidth + 'x' + innerHeight + '|' + MENU_VER;
@@ -7766,8 +8057,6 @@ function updatePortCam(rdt) {
   }
 }
 const PORT_UI = 'button,a,input,select,textarea,label,.tutoInv,.mmnav,.c';
-$('overlay').addEventListener('pointermove', e => { if (!menuStatic() || (e.target.closest && e.target.closest(PORT_UI))) return; document.body.style.cursor = menuPick(e.clientX, e.clientY) ? 'pointer' : ''; });
-$('overlay').addEventListener('click', e => { if (!menuStatic() || (e.target.closest && e.target.closest(PORT_UI))) return; const id = menuPick(e.clientX, e.clientY); if (id) { portSelect(id); PORT.lbl.style.left = (e.clientX + 14) + 'px'; PORT.lbl.style.top = (e.clientY - 10) + 'px'; } });
 function updateCamera(rdt = 0.016) {
   if (portSync()) return updatePortCam(rdt);
   livCamOff();
@@ -7819,7 +8108,7 @@ function frame(now) {
   const dd = now - FCAP.last; FCAP.last = now; if (dd > 2 && dd < 50) FCAP.ref += (dd - FCAP.ref) * 0.05;
   const tgt = SETTINGS.fps === 'max' ? 0 : SETTINGS.fps === '30' ? 30 : 60, nSkip = tgt ? Math.max(1, Math.round(1000 / tgt / FCAP.ref)) : 1;
   if (++FCAP.k < nSkip && !document.hidden) { requestAnimationFrame(frame); return; } FCAP.k = 0;
-  const unl = !GAME.loaded && !LAUNCHING, stat = (menuStatic() || unl) && !livLive(), need = menuStatic() && MENU_SNAP !== menuSnapKey();
+  const unl = !GAME.loaded && !LAUNCHING, stat = (menuStatic() || unl) && !livLive(), need = false;
   renderer.domElement.style.visibility = stat ? 'hidden' : ''; MENU_BG.style.display = stat ? 'block' : 'none';
   if (stat && !need) { last = now; requestAnimationFrame(frame); return; }
   perfAdapt((now - last) * (tgt === 30 ? 0.5 : 1)); const rdt = Math.min(0.1, (now - last) / 1000); last = now; realT += rdt;
