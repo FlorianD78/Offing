@@ -64,6 +64,17 @@ Pour vérifier : `https://offing.vercel.app/api/health` (ou le domaine attribué
 
 `public/models/imoca-hi.json` (joueur) et `imoca-lo.json` (bots, qualité basse) contiennent l'IMOCA importé des STL : coque, pont, quille, foils, safrans. Le mât, la bôme et les voiles restent générés par le jeu. Pour régénérer après une modification des STL : `python3 tools/stl_to_model.py` (voir l'en-tête du script). Si le fichier ne se charge pas, le jeu garde le modèle paramétrique.
 
+## Rafale 30 (classe fictive)
+
+- 9,14 m, coque étroite à bouchain rond qui gîte jusqu'à 30°, quille pendulaire, foils de l'IMOCA (géométrie du modèle IMOCA à l'échelle 1/2), safrans en T. Pas d'avarie.
+- Physique : polaire entre le Mini proto et le Class40 (+10 % dans le petit temps), vol dès ≈ 10 nd de vent, matossage plus exigeant que le Proto (`BAL.r30`). Classe ajoutée sans toucher aux autres : `ENGINE_VER` inchangé, les rejeux existants restent valides.
+
+### Voile auto (moteur v17)
+
+Plus de va-et-vient entre deux voiles voisines : la voile auto change tout de suite si la meilleure voile apporte plus de 10 % (au plus une fois toutes les 5 min), si la voile actuelle sort de son domaine (< 80 % d'efficacité) ou si elle est en surcharge. Un petit gain (3 à 10 %) doit durer 15 min, et 10 min au moins après le dernier changement. Sur 24 h de vent qui oscille (81 cas simulés), l'IMOCA passe de 1060 à 102 changements et gagne 5 % de vitesse moyenne. `ENGINE_VER` passe à 17, les deux fixtures ont été régénérées.
+- Modèle procédural (`R30`) : cockpit inspiré du Class40 : rouf blanc prolongé en casquette à grands vitrages, pont anthracite et cockpit gris clair, nacelles blanches de radeaux aux angles du tableau, panneau solaire sur le rouf, cockpit enfoncé dans la coque (60 cm), aucun instrument au mât : tableau de cloison avec carte, vitesse, angle au vent, gîte, vent réel, cap/pilote et VMG, répétiteurs suspendus sous la casquette face à la barre, six winchs (drisse, primaire, secondaire), baie dans la cloison de descente ; vue cabine assise sous la casquette avec écrans en direct (vitesse, angle du vent, gîte, vent réel).
+- Disponible au défi du jour et à la course de la semaine (`DAILY_CLASSES`) ; le tirage des classes mises en avant chaque jour ne change pas.
+
 ## Menu et livrées
 
 - **Course rapide** (accueil) : lance d'un clic une des cinq courses côtières les plus courtes.
