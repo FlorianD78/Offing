@@ -52,6 +52,21 @@ const supabaseDb = {
     else q = q.order('time_s');
     return chk(await q.limit(limit));
   },
+  // ---- Vendée Globe : chronos des 5 étapes d'une édition (cumul), palmarès (podium au cumulé de chaque édition) ----
+  async vgRows(edition, stages) {
+    return chk(await sb().from('bests').select('player_id,course,time_s,players(name)').eq('day', edition).eq('cls', 'imoca').in('course', stages).limit(20000));
+  },
+  async vgPodiums(limit = 36) { return chk(await sb().from('vg_podiums').select('edition,rank,player_id,name,time_s').order('edition', { ascending: false }).order('rank').limit(limit * 3)); },
+  async vgArchived(edition) {
+    const { count, error } = await sb().from('vg_podiums').select('rank', { count: 'exact', head: true }).eq('edition', edition);
+    if (error) throw new Error(error.message); return count || 0;
+  },
+  async vgArchive(edition, podium) {
+    if (!podium.length) return 0;
+    chk(await sb().from('vg_podiums').upsert(podium.map(x => ({ edition, rank: x.rank, player_id: x.player_id, name: x.name, time_s: x.T })), { onConflict: 'edition,rank' }));
+    return podium.length;
+  },
+  async vgWins(player) { return (chk(await sb().from('vg_podiums').select('edition').eq('player_id', player).eq('rank', 1)) || []).map(r => r.edition); },
   async purge(keepDays) { return chk(await sb().rpc('purge_old', { p_keep_days: keepDays })); },
 };
 

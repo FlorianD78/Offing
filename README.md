@@ -31,7 +31,7 @@ Météo de Méditerranée (moteur v16) : épisodes tirés au sort selon la date 
 ### 1. Supabase
 
 1. Crée un projet sur supabase.com (région Europe, par exemple Paris `eu-west-3`).
-2. Ouvre **SQL Editor > New query**, colle `supabase/migrations/0001_init.sql`, puis **Run** ; fais de même avec `0002_accounts.sql` (comptes et livrées).
+2. Ouvre **SQL Editor > New query**, colle `supabase/migrations/0001_init.sql`, puis **Run** ; fais de même avec `0002_accounts.sql` (comptes et livrées) et `0003_vendee_globe.sql` (palmarès du Vendée Globe, ménage adapté aux éditions mensuelles).
 3. Dans **Project Settings > API Keys**, note l'**URL du projet** et une **Secret key** (`sb_secret_…`). Sur un projet ancien, la clé `service_role` fonctionne aussi.
 
 ### 2. GitHub
@@ -59,6 +59,14 @@ git push -u origin main
 4. Ensuite, chaque push sur `main` déploie en production et chaque pull request reçoit une URL de preview. La CI GitHub (`npm test`) tourne en parallèle.
 
 Pour vérifier : `https://offing.vercel.app/api/health` (ou le domaine attribué par Vercel) doit renvoyer `{"ok":true,"day":"…","engine":2,…}`.
+
+## Vendée Globe par étapes
+
+- 5 étapes de cap à cap (`vg1`…`vg5`, ligne `VG_STAGES` lue par le serveur), en IMOCA seulement, à courir dans l'ordre.
+- Une édition par mois : clé = 1ᵉʳ du mois (heure de Paris), même météo pour tous pendant le mois ; envois acceptés jusqu'à 12 h après la fin du mois.
+- Rejeu au pas de 10 s (journaux jusqu'à 1,5 Mo / 60 000 ordres, ≈ 20 s de rejeu pour les plus longues étapes, sous la limite de 60 s des fonctions).
+- Classement par étape (table `bests`), au cumulé (joueurs ayant couru les 5 étapes) et palmarès : le cron archive le podium de l'édition précédente dans `vg_podiums`. Le vainqueur débloque la livrée « Trophée blanc ».
+- Ouverture : le **mercredi 16 décembre 2026** (`VG_LAUNCH` côté jeu, `VG_OPEN` côté serveur, modifiable par variable d'environnement). Avant, les étapes sont verrouillées et le serveur refuse les envois (403). `?vgpreview` dans l'URL permet de courir avant l'ouverture, sans envoi en ligne (tournage, tests).
 
 ## Modèles 3D
 
@@ -114,7 +122,7 @@ Le chrono n'est valable que si le client et le serveur ont le même moteur. Apr�
   - 1 cron par jour, qui suffit ici.
 - **Supabase Free** :
   - 500 Mo de base et 5 Go de sortie par mois. Un appel aux fantômes pèse jusqu'à ~300 Ko ; le top 10 est mis en cache par le CDN.
-  - Le projet se met en pause après 7 jours sans activité. Le cron quotidien `/api/cron` le garde actif ; il efface aussi les journaux au-delà de 14 jours et les chronos au-delà de `KEEP_DAYS` (30 jours par défaut).
+  - Le projet se met en pause après 7 jours sans activité. Le cron quotidien `/api/cron` le garde actif ; il efface aussi les journaux au-delà de 14 jours et les chronos au-delà de `KEEP_DAYS` (30 jours par défaut) ; Vendée Globe : journaux 45 jours, chronos 70 jours.
 
 ## Ce que le rejeu garantit (et ce qu'il ne garantit pas)
 
@@ -132,4 +140,6 @@ Le chrono n'est valable que si le client et le serveur ont le même moteur. Apr�
 | POST | `/api/account` | comptes pseudo + mot de passe : `signup` (crée, ou protège le profil de l'appareil avec `id, token`), `login` (ouvre une session par appareil, renvoie la livrée), `logout`, `password` (ferme les autres sessions), `livery` (lit ou enregistre la livrée du compte, 300 Ko max). Mots de passe hachés avec scrypt ; 5 échecs = connexion bloquée 15 min. |
 | POST | `/api/submit` | `{id, token, log}` : rejeu, enregistrement, rang |
 | GET | `/api/leaderboard?course&cls&player[&week=1]` | top 50 du jour (ou de la semaine) et ta place |
-| GET | `/api/cron` | ménage quotidien (appelé par Vercel avec `CRON_SECRET`) |
+| GET | `/api/leaderboard?vg=cumul[&ed][&player]` | Vendée Globe : classement au cumulé des 5 étapes d'une édition |
+| GET | `/api/leaderboard?vg=palmares[&player]` | Vendée Globe : podium de chaque édition terminée |
+| GET | `/api/cron` | ménage quotidien et archivage du podium du Vendée Globe (appelé par Vercel avec `CRON_SECRET`) |

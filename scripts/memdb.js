@@ -2,7 +2,7 @@
 // Base en mémoire au même format que api/_lib/db.js (tests et serveur local sans Supabase)
 const { HttpError } = require('../api/_lib/util');
 function memDb() {
-const players = new Map(), bests = [];
+const players = new Map(), bests = [], podiums = [];
 let seq = 0;
 const taken = (name, self) => [...players.values()].some(p => p.id !== self && p.name.toLowerCase() === String(name).toLowerCase());
 const key = (b) => [b.player_id, b.day, b.course, b.cls].join('|');
@@ -33,6 +33,13 @@ return {
     if (dir === 'faster') s = s.filter(b => b.time_s < time).reverse(); else if (dir === 'slower') s = s.filter(b => b.time_s >= time);
     return s.slice(0, limit).map(withName);
   },
+  async vgRows(ed, stages) { return bests.filter(b => b.day === ed && b.cls === 'imoca' && stages.includes(b.course)).map(withName); },
+  async vgPodiums(limit = 36) { return podiums.slice().sort((a, b) => b.edition.localeCompare(a.edition) || a.rank - b.rank).slice(0, limit * 3); },
+  async vgArchived(ed) { return podiums.filter(p => p.edition === ed).length; },
+  async vgArchive(ed, pod) { pod.forEach(x => { const i = podiums.findIndex(p => p.edition === ed && p.rank === x.rank); const r = { edition: ed, rank: x.rank, player_id: x.player_id, name: x.name, time_s: x.T }; if (i >= 0) podiums[i] = r; else podiums.push(r); }); return pod.length; },
+  async vgWins(player) { return podiums.filter(p => p.player_id === player && p.rank === 1).map(p => p.edition); },
+  // tests : insère des chronos sans rejeu
+  _seed(r) { bests.push({ player_id: r.player, day: r.day, course: r.course, cls: r.cls, time_s: r.time, attempts: 1, trace: [], log: null, seq: ++seq }); },
   async purge() { return 0; },
 };
 }

@@ -3,15 +3,15 @@
 process.env.NODE_ENV = 'test';
 const assert = require('assert');
 const path = require('path');
-const fx = require('./fixtures/daily-ref.json'), fw = require('./fixtures/weekly-ref.json');
-process.env.TEST_DAY = fx.log.day; process.env.TEST_WEEK = fw.log.week;
+const fx = require('./fixtures/daily-ref.json'), fw = require('./fixtures/weekly-ref.json'), fv = require('./fixtures/vg-ref.json');
+process.env.TEST_DAY = fx.log.day; process.env.TEST_WEEK = fw.log.week; process.env.TEST_VG = fv.log.week;
 process.env.CRON_SECRET = 'test-secret';
 
 const { setDb } = require('../api/_lib/db');
 const { loadEngine } = require('../api/_lib/engine');
 loadEngine(path.join(__dirname, '..', 'public', 'index.html'));
 
-setDb(require('./memdb').memDb());
+const mem = require('./memdb').memDb(); setDb(mem);
 
 // ---- appel d'une fonction comme Vercel ----
 async function call(file, { method = 'GET', body, query = {}, headers = {} } = {}) {
@@ -112,5 +112,33 @@ async function call(file, { method = 'GET', body, query = {}, headers = {} } = {
   r = await call('leaderboard.js', { query: { course: 'noel', cls: 'imoca' } }); assert.equal(r.status, 400, 'l\'événement n\'est pas un défi du jour');
   r = await call('submit.js', { method: 'POST', body: { id: A.id, token: A.token, log: { v: 1, eng: 1, day: '2026-11-30', week: '2026-11-30', course: 'noel', cls: 'imoca', ev: [] } } }); assert.equal(r.status, 400, 'journal d\'événement avec une mauvaise clé');
   console.log('✅ événement : clé, classement, fantômes, refus hors clé OK');
+  // ---- Vendée Globe : ouverture, étape IMOCA, édition du mois, cumul des 5 étapes, palmarès archivé par le cron ----
+  process.env.VG_OPEN = '2099-01-01';
+  r = await call('submit.js', { method: 'POST', body: { id: A.id, token: A.token, log: fv.log } }); assert.equal(r.status, 403, 'Vendée Globe pas encore ouvert'); console.log('✅ Vendée Globe fermé avant l\'ouverture :', r.json.error);
+  process.env.VG_OPEN = '2000-01-01';
+  t = Date.now(); r = await call('submit.js', { method: 'POST', body: { id: A.id, token: A.token, log: fv.log } });
+  assert.equal(r.status, 200, JSON.stringify(r.json)); assert.equal(r.json.T, fv.expectT); assert.equal(r.json.rank, 1);
+  console.log(`✅ Vendée Globe : ${fv.log.course} ${(r.json.T / 86400).toFixed(2)} j vérifiés en ${Date.now() - t} ms`);
+  r = await call('submit.js', { method: 'POST', body: { id: A.id, token: A.token, log: { ...fv.log, cls: 'o50' } } }); assert.equal(r.status, 400, 'IMOCA seulement');
+  r = await call('submit.js', { method: 'POST', body: { id: A.id, token: A.token, log: { ...fv.log, week: '2026-01-01', day: '2026-01-01' } } }); assert.equal(r.status, 400, 'autre édition');
+  r = await call('leaderboard.js', { query: { course: fv.log.course, cls: 'imoca', week: '1', player: A.id } }); assert.equal(r.json.day, fv.log.week); assert.equal(r.json.me.rank, 1);
+  r = await call('leaderboard.js', { query: { course: fv.log.course, cls: 'c40', week: '1' } }); assert.equal(r.status, 400, 'pas de classement VG hors IMOCA');
+  r = await call('ghosts.js', { query: { course: fv.log.course, cls: 'imoca', week: '1', player: B.id } }); assert.equal(r.json.ghosts.length, 1);
+  // cumul : seuls les skippers ayant couru les 5 étapes sont classés
+  const ed = fv.log.week, stages = ['vg1', 'vg2', 'vg3', 'vg4', 'vg5'];
+  stages.filter(s => s !== fv.log.course).forEach(s => mem._seed({ player: A.id, day: ed, course: s, cls: 'imoca', time: 400000 }));
+  stages.forEach(s => mem._seed({ player: B.id, day: ed, course: s, cls: 'imoca', time: 300000 }));
+  stages.slice(0, 2).forEach(s => mem._seed({ player: C.id, day: ed, course: s, cls: 'imoca', time: 100000 }));
+  r = await call('leaderboard.js', { query: { vg: 'cumul', ed, player: A.id } });
+  assert.equal(r.json.total, 2); assert.equal(r.json.top[0].name, 'Bob'); assert.equal(r.json.top[0].T, 1500000); assert.equal(r.json.me.rank, 2); assert.equal(r.json.top[1].legs.length, 5);
+  // cron : archive le podium de l'édition précédente une seule fois
+  const prev = '2026-11-01';
+  stages.forEach(s => { mem._seed({ player: C.id, day: prev, course: s, cls: 'imoca', time: 200000 }); mem._seed({ player: A.id, day: prev, course: s, cls: 'imoca', time: 250000 }); });
+  r = await call('cron.js', { headers: { authorization: 'Bearer test-secret' } }); assert.equal(r.status, 200); assert.deepEqual(r.json.vg, { edition: prev, archived: 2 });
+  r = await call('cron.js', { headers: { authorization: 'Bearer test-secret' } }); assert.equal(r.json.vg, null, 'déjà archivé');
+  r = await call('leaderboard.js', { query: { vg: 'palmares', player: C.id } });
+  assert.equal(r.json.editions.length, 1); assert.equal(r.json.editions[0].ed, prev); assert.equal(r.json.editions[0].podium[0].name, 'Chloé'); assert.ok(r.json.editions[0].podium[0].me);
+  r = await call('me.js', { method: 'POST', body: { id: C.id, token: C.token } }); assert.deepEqual(r.json.vgWins, [prev]);
+  console.log('✅ Vendée Globe : ouverture, étape, édition, cumul, palmarès OK');
   console.log('✅ register / submit / ghosts / leaderboard / cron OK');
 })().catch(e => { console.error('❌', e); process.exit(1); });

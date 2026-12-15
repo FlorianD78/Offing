@@ -8,5 +8,6 @@ module.exports = handler(['POST'], async (req) => {
   if (!UUID_RE.test(String(b.id || '')) || !/^[0-9a-f]{64}$/i.test(String(b.token || ''))) throw new HttpError(400, 'code invalide');
   const p = await db().getPlayer(b.id);
   if (!p || !authOk(p, b.token)) throw new HttpError(401, 'code inconnu');
-  return { id: p.id, name: p.name, account: !!p.pass_hash };
+  let vgWins = []; try { vgWins = await db().vgWins(p.id); } catch (e) { /* table du palmarès absente : migration 0003 pas encore passée */ }
+  return { id: p.id, name: p.name, account: !!p.pass_hash, vgWins };
 });

@@ -27,6 +27,14 @@ if (Array.isArray(fx.log.kit)) {
   let badK = false; try { E.serverReplay({ ...fx.log, kit: ['j1', 'j1', 'a2'] }, fx.log.day); badK = true; } catch (e) { /* attendu */ }
   if (badK) { console.log('❌ une garde-robe invalide a été acceptée'); ok = false; }
 } else { console.log('❌ fixture sans garde-robe (log.kit)'); ok = false; }
+// Vendée Globe : étape au pas de 10 s sur plusieurs jours de course, IMOCA seulement
+const fv = require('./fixtures/vg-ref.json');
+if (fv.log.eng === E.version) {
+  const t3 = Date.now(), v = E.serverReplay(fv.log, fv.log.week), okV = v.T === fv.expectT; ok = ok && okV;
+  console.log(`${okV ? '✅' : '❌'} rejeu Vendée Globe ${fv.log.week} ${fv.log.course} : ${v.T} s (attendu ${fv.expectT}, ${(v.T / 86400).toFixed(2)} j de course) · trace ${v.trace.length} pts · rejeu ${Date.now() - t3} ms`);
+  let badV = false; try { E.serverReplay({ ...fv.log, cls: 'o50' }, fv.log.week); badV = true; } catch (e) { /* attendu : IMOCA seulement */ }
+  if (badV) { console.log('❌ un Vendée Globe hors IMOCA a été accepté'); ok = false; }
+} else console.log('ℹ️  fixture Vendée Globe à régénérer');
 let bad = false;
 try { E.serverReplay({ ...fx.log, eng: E.version + 1 }, fx.log.day); bad = true; } catch (e) { /* attendu */ }
 if (bad) { console.log('❌ un journal d\'une autre version a été accepté'); process.exit(1); }
