@@ -4,7 +4,7 @@ const { handler, HttpError, UUID_RE, parisDay, weekKey, thinTrace } = require('.
 const { db } = require('./_lib/db');
 const { validCourse, periodKey, isVg } = require('./_lib/meta');
 
-const out = (rows, every) => rows.map(x => ({ name: x.players?.name || '?', T: x.time_s, trace: thinTrace(x.trace, every) }));
+const out = (rows, every) => rows.map(x => ({ name: x.players?.name || '?', badge: x.players?.badge || null, T: x.time_s, trace: thinTrace(x.trace, every) }));
 
 module.exports = handler(['GET'], async (req, res) => {
   const { course, cls, player, mode, week } = req.query || {}, weekly = week === '1', day = periodKey(course, weekly);

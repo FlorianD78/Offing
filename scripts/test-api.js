@@ -140,5 +140,20 @@ async function call(file, { method = 'GET', body, query = {}, headers = {} } = {
   assert.equal(r.json.editions.length, 1); assert.equal(r.json.editions[0].ed, prev); assert.equal(r.json.editions[0].podium[0].name, 'Chloé'); assert.ok(r.json.editions[0].podium[0].me);
   r = await call('me.js', { method: 'POST', body: { id: C.id, token: C.token } }); assert.deepEqual(r.json.vgWins, [prev]);
   console.log('✅ Vendée Globe : ouverture, étape, édition, cumul, palmarès OK');
+  // ---- progression : synchro, badge (niveau + titre connu du jeu) affiché dans les classements et sur les fantômes ----
+  const prog = { pts: 3400, races: 12, wins: 2, podiums: 5, ach: { first: 1, caphorn: 2 }, cnt: { clean: 3, cls: { imoca: 4 }, evil: 'x' }, streak: { n: 3, best: 5, last: '2026-12-14' }, extra: ['flag:pirate', 'bad entry!'], cos: { finish: 'carbon', title: 'a:caphorn' }, junk: 1 };
+  r = await acc({ action: 'prog', id: A.id, token: A.token, prog, badge: { lv: 21, st: 0, ti: 'a:caphorn' }, at: Date.now() }); assert.equal(r.status, 200, JSON.stringify(r.json));
+  r = await acc({ action: 'prog', id: A.id, token: A.token }); assert.equal(r.json.prog.pts, 3400); assert.equal(r.json.prog.junk, undefined); assert.equal(r.json.prog.cnt.evil, undefined); assert.equal(r.json.prog.cnt.cls.imoca, 4); assert.deepEqual(r.json.prog.extra, ['flag:pirate']);
+  r = await call('leaderboard.js', { query: { course: fx.log.course, cls: fx.log.cls } }); const fl = r.json.top.find(x => x.name === 'Flo'); assert.deepEqual(fl.badge, { lv: 21, st: 0, ti: 'a:caphorn' });
+  r = await call('ghosts.js', { query: { course: fx.log.course, cls: fx.log.cls, player: B.id } }); assert.ok(r.json.ghosts.some(g => g.badge && g.badge.lv === 21));
+  r = await acc({ action: 'prog', id: A.id, token: A.token, prog, badge: { lv: 99, ti: 'a:nimportequoi' } }); r = await call('leaderboard.js', { query: { course: fx.log.course, cls: fx.log.cls } }); assert.equal(r.json.top.find(x => x.name === 'Flo').badge, null, 'badge hors bornes refusé');
+  r = await acc({ action: 'prog', id: A.id, token: A.token, prog, badge: { lv: 30, ti: 'a:vgwin' } }); r = await call('leaderboard.js', { query: { course: fx.log.course, cls: fx.log.cls } }); assert.equal(r.json.top.find(x => x.name === 'Flo').badge.ti, null, 'titre de vainqueur du VG non vérifié refusé');
+  r = await acc({ action: 'prog', id: A.id, token: A.token, prog: { pts: 'beaucoup' } }); assert.equal(r.status, 400);
+  r = await acc({ action: 'prog', id: A.id, token: 'faux', prog }); assert.equal(r.status, 401);
+  // livrée prédéfinie (aplats, dégradés, anneaux, accent de voile) conservée par la synchro du compte
+  const pre = { liv: { imoca: [{ c: '#ffffff', f: 1 }, { c: '#123a72', poly: [[0, 0], [0.5, 0.2], [0.3, 0.9]], grad: [0, 0, 1, 0, [[0, '#6a4cff'], [1, '#8fd8ff']]] }, { c: '#c99526', w: 0.03, ring: [0.1, 0.5, 0.1] }] }, sails: { imoca: { main: '#ffffff', sacc: '#c99526', pat: 'fade' } } };
+  r = await acc({ action: 'livery', id: B.id, token: B4.token, livery: pre, at: Date.now() }); assert.equal(r.status, 200);
+  r = await acc({ action: 'livery', id: B.id, token: B4.token }); assert.deepEqual(r.json.livery, pre);
+  console.log('✅ progression : synchro, badge, titres vérifiés, livrées prédéfinies OK');
   console.log('✅ register / submit / ghosts / leaderboard / cron OK');
 })().catch(e => { console.error('❌', e); process.exit(1); });

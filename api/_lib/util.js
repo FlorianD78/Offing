@@ -1,7 +1,7 @@
 'use strict';
 const crypto = require('crypto');
 
-const LIMITS = { submitsPerDay: 40, registersPerIpPerDay: 5, maxLogBytes: 400_000, maxEvents: 20_000, loginFails: 5, lockMinutes: 15, maxSessions: 10, maxLiveryBytes: 300_000, vgMaxLogBytes: 1_500_000, vgMaxEvents: 60_000 };
+const LIMITS = { submitsPerDay: 40, registersPerIpPerDay: 5, maxLogBytes: 400_000, maxEvents: 20_000, loginFails: 5, lockMinutes: 15, maxSessions: 10, maxLiveryBytes: 300_000, maxProgBytes: 40_000, vgMaxLogBytes: 1_500_000, vgMaxEvents: 60_000 };
 
 // Jour du défi = date à Paris (comme le client)
 function parisDay(d = new Date()) {

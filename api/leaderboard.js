@@ -9,9 +9,9 @@ const { meta, validCourse, periodKey } = require('./_lib/meta');
 // cumul : seuls les skippers qui ont couru les 5 étapes de l'édition sont classés (égalité : le premier arrivé garde la place)
 async function vgStandings(ed) {
   const stages = meta().vg, rows = await db().vgRows(ed, stages), by = new Map();
-  rows.forEach(r => { let p = by.get(r.player_id); if (!p) by.set(r.player_id, p = { player_id: r.player_id, name: r.players?.name || '?', legs: {} }); p.legs[r.course] = r.time_s; });
+  rows.forEach(r => { let p = by.get(r.player_id); if (!p) by.set(r.player_id, p = { player_id: r.player_id, name: r.players?.name || '?', legs: {} }); p.legs[r.course] = r.time_s; if (r.players && r.players.badge) p.badge = r.players.badge; });
   return [...by.values()].filter(p => stages.every(s => p.legs[s] > 0))
-    .map(p => ({ player_id: p.player_id, name: p.name, legs: stages.map(s => p.legs[s]), T: stages.reduce((a, s) => a + p.legs[s], 0) }))
+    .map(p => ({ player_id: p.player_id, name: p.name, badge: p.badge || null, legs: stages.map(s => p.legs[s]), T: stages.reduce((a, s) => a + p.legs[s], 0) }))
     .sort((a, b) => a.T - b.T).map((p, i) => ({ ...p, rank: i + 1 }));
 }
 
@@ -25,7 +25,7 @@ async function vgBoard(q, res) {
   }
   if (q.vg !== 'cumul') throw new HttpError(400, 'classement inconnu');
   const ed = /^\d{4}-\d{2}-01$/.test(q.ed || '') ? q.ed : vgEdition(), all = await vgStandings(ed), mine = me && all.find(p => p.player_id === me);
-  return { ed, total: all.length, top: all.slice(0, 50).map(p => ({ rank: p.rank, name: p.name, T: p.T, legs: p.legs, me: !!me && p.player_id === me })), me: mine ? { rank: mine.rank, T: mine.T } : null };
+  return { ed, total: all.length, top: all.slice(0, 50).map(p => ({ rank: p.rank, name: p.name, badge: p.badge || null, T: p.T, legs: p.legs, me: !!me && p.player_id === me })), me: mine ? { rank: mine.rank, T: mine.T } : null };
 }
 
 const lb = handler(['GET'], async (req, res) => {
@@ -35,7 +35,7 @@ const lb = handler(['GET'], async (req, res) => {
   const day = /^\d{4}-\d{2}-\d{2}$/.test(q.day || '') ? q.day : periodKey(q.course, weekly);
   if (!validCourse(q.course, q.cls, weekly)) throw new HttpError(400, 'parcours invalide');
   const rows = await db().top(day, q.course, q.cls, 50);
-  const top = rows.map((x, i) => ({ rank: i + 1, name: x.players?.name || '?', T: x.time_s, attempts: x.attempts, me: !!q.player && x.player_id === q.player }));
+  const top = rows.map((x, i) => ({ rank: i + 1, name: x.players?.name || '?', badge: x.players?.badge || null, T: x.time_s, attempts: x.attempts, me: !!q.player && x.player_id === q.player }));
   let me = null, total = top.length;
   if (q.player && UUID_RE.test(q.player)) {
     const b = await db().getBest(q.player, day, q.course, q.cls);

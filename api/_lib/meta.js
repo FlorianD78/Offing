@@ -15,9 +15,12 @@ function meta() {
   const i0 = html.indexOf('const COASTAL = ['), i1 = i0 < 0 ? -1 : html.indexOf('\n];', i0), coastal = i0 < 0 || i1 < 0 ? [] : [...html.slice(i0, i1).matchAll(/^\s*\{ id: '([a-z0-9_-]+)'/gm)].map(m => m[1]);
   // événement (ex. Course de Noël) : const EVENT = { id: '…', course: '…', key: 'AAAA-MM-JJ', from: 'AAAA-MM-JJ', to: 'AAAA-MM-JJ' };
   const ev = html.match(/const EVENT = \{ id: '([a-z0-9_-]+)', course: '([a-z0-9_-]+)', key: '(\d{4}-\d{2}-\d{2})', from: '(\d{4}-\d{2}-\d{2})', to: '(\d{4}-\d{2}-\d{2})' \}/);
+  // progression : grades (const GRADES = [[1, 'Moussaillon', 0], …]) et succès qui donnent un titre ({ id: '…', … ti: [ … ] })
+  const g0 = html.indexOf('const GRADES = ['), grades = g0 < 0 ? [] : [...html.slice(g0, html.indexOf('\n', g0)).matchAll(/\[\d+, '([^']+)', \d+\]/g)].map(x => x[1]);
+  const a0 = html.indexOf('const ACH = ['), a1 = a0 < 0 ? -1 : html.indexOf('\n];', a0), titles = a0 < 0 ? [] : [...html.slice(a0, a1).matchAll(/^\s*\{ id: '([a-z0-9_]+)'.*\bti: \[/gm)].map(x => x[1]);
   // Vendée Globe : const VG_STAGES = ['vg1', …];
   const vg = html.match(/const VG_STAGES\s*=\s*\[([^\]]*)\]/);
-  META = { vg: vg ? vg[1].match(/[a-z0-9_-]+/g) : [], engine: v ? +v[1] : 0, classes: c ? c[1].match(/[a-z0-9]+/g) : ['imoca', 'o50', 'c40', 'proto'], weekly: w ? w[1].match(/[a-z0-9_-]+/g) : [], coastal,
+  META = { grades, titles, vg: vg ? vg[1].match(/[a-z0-9_-]+/g) : [], engine: v ? +v[1] : 0, classes: c ? c[1].match(/[a-z0-9]+/g) : ['imoca', 'o50', 'c40', 'proto'], weekly: w ? w[1].match(/[a-z0-9_-]+/g) : [], coastal,
     event: ev ? { id: ev[1], course: ev[2], key: ev[3], from: ev[4], to: ev[5] } : null };
   return META;
 }

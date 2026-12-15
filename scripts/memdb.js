@@ -6,7 +6,7 @@ const players = new Map(), bests = [], podiums = [];
 let seq = 0;
 const taken = (name, self) => [...players.values()].some(p => p.id !== self && p.name.toLowerCase() === String(name).toLowerCase());
 const key = (b) => [b.player_id, b.day, b.course, b.cls].join('|');
-const withName = (b) => ({ ...b, players: { name: players.get(b.player_id).name } });
+const withName = (b) => ({ ...b, players: { name: players.get(b.player_id).name, badge: players.get(b.player_id).badge || null } });
 const scope = (day, course, cls) => bests.filter(b => b.day === day && b.course === course && b.cls === cls).sort((a, b) => a.time_s - b.time_s || a.seq - b.seq);
 return {
   async getPlayer(id) { return players.get(id) || null; },
@@ -18,6 +18,7 @@ return {
   async renamePlayer(id, name) { if (taken(name, id)) throw new HttpError(409, 'pseudo déjà pris'); players.get(id).name = name; return { id, name }; },
   async getPlayerByName(name) { return [...players.values()].find(p => p.name.toLowerCase() === String(name).toLowerCase()) || null; },
   async updatePlayer(id, f) { const p = players.get(id); if (f.name && taken(f.name, id)) throw new HttpError(409, 'pseudo déjà pris'); Object.assign(p, JSON.parse(JSON.stringify(f))); return { id, name: p.name }; },
+  async getProg(id) { const p = players.get(id); return p ? { prog: p.prog || null, prog_at: p.prog_at || null } : null; },
   async getLivery(id) { const p = players.get(id); return p ? { livery: p.livery, livery_at: p.livery_at } : null; },
   async getBest(p, day, course, cls) { return bests.find(b => key(b) === [p, day, course, cls].join('|')) || null; },
   async submitBest(r) {
