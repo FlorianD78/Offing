@@ -6570,8 +6570,11 @@ function updateHUD() {
   $('man').classList.toggle('idle', !m && !(player.penT > 0) && !player.grounded);
   $('manq').innerHTML = player.queue.length ? 'En file : ' + player.queue.map(q => `<span class="chip">${reqLabel(q)}</span>`).join('') : '';
   $('manCancel').style.display = player.queue.length ? 'inline-block' : 'none';
-  if (finishedShown === true) renderResults();
+  // écran d'arrivée : classement de la flotte rafraîchi une fois par seconde, jamais pendant un clic ou un toucher (sinon le bouton visé est remplacé entre l'appui et le relâché et le clic se perd)
+  if (finishedShown === true) { const t = performance.now(); if (t > RES_REF.hold && t - RES_REF.t > 1000) { RES_REF.t = t; const c = $('card'), y = c.scrollTop; renderResults(); c.scrollTop = y; } }
 }
+const RES_REF = { t: 0, hold: 0 };
+{ const c = $('card'), hold = d => () => { RES_REF.hold = performance.now() + d; }; c.addEventListener('pointerdown', hold(1500), true); c.addEventListener('pointerup', hold(400), true); c.addEventListener('pointercancel', hold(0), true); c.addEventListener('keydown', hold(600), true); }
 
 /* ===================== MENUS ===================== */
 const CONTROLS_FR = `<ul>
