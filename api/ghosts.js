@@ -2,9 +2,9 @@
 // GET ?course&cls[&player][&mode=top][&week=1] -> 1er essai (ou mode=top) : top 10 ; ensuite : les 10 meilleurs temps les plus proches du tien (hors toi)
 const { handler, HttpError, UUID_RE, parisDay, weekKey, thinTrace } = require('./_lib/util');
 const { db } = require('./_lib/db');
-const { validCourse, periodKey } = require('./_lib/meta');
+const { validCourse, periodKey, isVg } = require('./_lib/meta');
 
-const out = (rows, every) => rows.map(x => ({ name: x.players?.name || '?', T: x.time_s, trace: thinTrace(x.trace, every) }));
+const out = (rows, every) => rows.map(x => ({ name: x.players?.name || '?', badge: x.players?.badge || null, T: x.time_s, trace: thinTrace(x.trace, every) }));
 
 module.exports = handler(['GET'], async (req, res) => {
   const { course, cls, player, mode, week } = req.query || {}, weekly = week === '1', day = periodKey(course, weekly);
@@ -25,6 +25,6 @@ module.exports = handler(['GET'], async (req, res) => {
   rows.sort((a, b) => a.time_s - b.time_s);
   // rang réel de chaque fantôme dans le classement du jour
   const ranks = await Promise.all(rows.map(x => db().rankOf(day, course, cls, x.time_s)));
-  const ghosts = out(rows, weekly ? 600 : 120).map((g, i) => ({ ...g, rank: ranks[i].rank }));
+  const ghosts = out(rows, isVg(course) ? 1800 : weekly ? 600 : 120).map((g, i) => ({ ...g, rank: ranks[i].rank }));
   return { day, mine: me ? { T: me.time_s } : null, ghosts };
 });

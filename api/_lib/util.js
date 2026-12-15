@@ -1,7 +1,7 @@
 'use strict';
 const crypto = require('crypto');
 
-const LIMITS = { submitsPerDay: 40, registersPerIpPerDay: 5, maxLogBytes: 400_000, maxEvents: 20_000, loginFails: 5, lockMinutes: 15, maxSessions: 10, maxLiveryBytes: 300_000 };
+const LIMITS = { submitsPerDay: 40, registersPerIpPerDay: 5, maxLogBytes: 400_000, maxEvents: 20_000, loginFails: 5, lockMinutes: 15, maxSessions: 10, maxLiveryBytes: 300_000, maxProgBytes: 40_000, vgMaxLogBytes: 1_500_000, vgMaxEvents: 60_000 };
 
 // Jour du défi = date à Paris (comme le client)
 function parisDay(d = new Date()) {
@@ -23,6 +23,19 @@ function acceptedDays(now = new Date()) {
   const today = parisDay(now), early = parisDay(new Date(now.getTime() - 45 * 60_000));
   return early === today ? [today] : [today, early];
 }
+// Vendée Globe : une édition par mois (clé = 1er du mois, Paris), envois acceptés 12 h après la fin du mois
+function vgEdition(d = new Date()) {
+  if (process.env.NODE_ENV === 'test' && process.env.TEST_VG) return process.env.TEST_VG;
+  return parisDay(d).slice(0, 7) + '-01';
+}
+function acceptedEditions(now = new Date()) {
+  const cur = vgEdition(now), early = vgEdition(new Date(now.getTime() - 12 * 3600_000));
+  return early === cur ? [cur] : [cur, early];
+}
+const prevEdition = (ed) => { const t = new Date(ed + 'T12:00:00Z'); t.setUTCMonth(t.getUTCMonth() - 1); return t.toISOString().slice(0, 8) + '01'; };
+// ouverture du Vendée Globe (jour de Paris) : avant, aucun envoi n'est accepté
+const vgOpenDay = () => process.env.VG_OPEN || '2026-12-16';
+const vgLive = (now = new Date()) => parisDay(now) >= vgOpenDay();
 const sha256 = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
 const newToken = () => crypto.randomBytes(32).toString('hex');
 const safeEq = (a, b) => { const A = Buffer.from(String(a)), B = Buffer.from(String(b)); return A.length === B.length && crypto.timingSafeEqual(A, B); };
@@ -77,4 +90,4 @@ function thinTrace(trace, every = 120) {
   return out;
 }
 
-module.exports = { authOk, checkPass, hashPass, verifyPass, LIMITS, parisDay, acceptedDays, weekKey, acceptedWeeks, sha256, newToken, safeEq, NAME_RE, UUID_RE, clientIpHash, HttpError, handler, thinTrace };
+module.exports = { authOk, checkPass, hashPass, verifyPass, LIMITS, parisDay, acceptedDays, weekKey, acceptedWeeks, vgEdition, acceptedEditions, prevEdition, vgOpenDay, vgLive, sha256, newToken, safeEq, NAME_RE, UUID_RE, clientIpHash, HttpError, handler, thinTrace };

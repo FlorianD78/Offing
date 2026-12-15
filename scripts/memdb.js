@@ -2,11 +2,11 @@
 // Base en mémoire au même format que api/_lib/db.js (tests et serveur local sans Supabase)
 const { HttpError } = require('../api/_lib/util');
 function memDb() {
-const players = new Map(), bests = [];
+const players = new Map(), bests = [], podiums = [];
 let seq = 0;
 const taken = (name, self) => [...players.values()].some(p => p.id !== self && p.name.toLowerCase() === String(name).toLowerCase());
 const key = (b) => [b.player_id, b.day, b.course, b.cls].join('|');
-const withName = (b) => ({ ...b, players: { name: players.get(b.player_id).name } });
+const withName = (b) => ({ ...b, players: { name: players.get(b.player_id).name, badge: players.get(b.player_id).badge || null } });
 const scope = (day, course, cls) => bests.filter(b => b.day === day && b.course === course && b.cls === cls).sort((a, b) => a.time_s - b.time_s || a.seq - b.seq);
 return {
   async getPlayer(id) { return players.get(id) || null; },
@@ -18,6 +18,7 @@ return {
   async renamePlayer(id, name) { if (taken(name, id)) throw new HttpError(409, 'pseudo déjà pris'); players.get(id).name = name; return { id, name }; },
   async getPlayerByName(name) { return [...players.values()].find(p => p.name.toLowerCase() === String(name).toLowerCase()) || null; },
   async updatePlayer(id, f) { const p = players.get(id); if (f.name && taken(f.name, id)) throw new HttpError(409, 'pseudo déjà pris'); Object.assign(p, JSON.parse(JSON.stringify(f))); return { id, name: p.name }; },
+  async getProg(id) { const p = players.get(id); return p ? { prog: p.prog || null, prog_at: p.prog_at || null } : null; },
   async getLivery(id) { const p = players.get(id); return p ? { livery: p.livery, livery_at: p.livery_at } : null; },
   async getBest(p, day, course, cls) { return bests.find(b => key(b) === [p, day, course, cls].join('|')) || null; },
   async submitBest(r) {
@@ -33,6 +34,13 @@ return {
     if (dir === 'faster') s = s.filter(b => b.time_s < time).reverse(); else if (dir === 'slower') s = s.filter(b => b.time_s >= time);
     return s.slice(0, limit).map(withName);
   },
+  async vgRows(ed, stages) { return bests.filter(b => b.day === ed && b.cls === 'imoca' && stages.includes(b.course)).map(withName); },
+  async vgPodiums(limit = 36) { return podiums.slice().sort((a, b) => b.edition.localeCompare(a.edition) || a.rank - b.rank).slice(0, limit * 3); },
+  async vgArchived(ed) { return podiums.filter(p => p.edition === ed).length; },
+  async vgArchive(ed, pod) { pod.forEach(x => { const i = podiums.findIndex(p => p.edition === ed && p.rank === x.rank); const r = { edition: ed, rank: x.rank, player_id: x.player_id, name: x.name, time_s: x.T }; if (i >= 0) podiums[i] = r; else podiums.push(r); }); return pod.length; },
+  async vgWins(player) { return podiums.filter(p => p.player_id === player && p.rank === 1).map(p => p.edition); },
+  // tests : insère des chronos sans rejeu
+  _seed(r) { bests.push({ player_id: r.player, day: r.day, course: r.course, cls: r.cls, time_s: r.time, attempts: 1, trace: [], log: null, seq: ++seq }); },
   async purge() { return 0; },
 };
 }
