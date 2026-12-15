@@ -131,7 +131,7 @@ body:not(.has-reef) #reefLine{display:none!important}
 .xpb{height:9px;border-radius:9px;background:rgba(255,255,255,.1);margin:6px 0 3px;position:relative;overflow:hidden}.xpb i{position:absolute;top:0;bottom:0;border-radius:9px}.xpb .o{left:0;background:#2b6f99}.xpb .n{background:linear-gradient(90deg,#3dff9a,#ffd166);animation:xpFill 1.1s ease-out both}
 @keyframes xpFill{from{transform:scaleX(0);transform-origin:left}to{transform:scaleX(1);transform-origin:left}}@keyframes lvPop{0%{transform:scale(.4)}70%{transform:scale(1.18)}100%{transform:scale(1)}}
 .unl{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin:0 0 10px}.unlI{background:#0f2536;border:1px solid #2b5675;border-radius:10px;padding:8px;text-align:center;font-size:12px;animation:lvPop .5s ease-out both}.unlI b{display:block;color:#fff;font-size:12.5px;margin-top:4px}.unlI small{color:#93b0c6;font-size:11px}.rwI{font-size:22px}.flgI{width:36px;height:24px;border-radius:2px;vertical-align:middle;box-shadow:0 0 0 1px rgba(0,0,0,.4)}
-.cosRow{margin:0 0 10px}.cosRow h4{margin:0 0 6px;font-size:12.5px;color:#a9c3d6;font-weight:600}.cosCh{display:flex;flex-wrap:wrap;gap:6px}.cosB{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;border:1px solid #2c5675;background:#0b2234;color:#cfe4f3;font:inherit;font-size:12.5px;cursor:pointer}.cosB.on{background:#1f8fd6;border-color:#55b8f7;color:#fff}.cosB:disabled{opacity:.45;cursor:default}.cosB .sw{width:16px;height:16px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(255,255,255,.4)}.cosB img{width:24px;height:16px;border-radius:2px}
+.cosRow{margin:0 0 10px}.flgG{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:5px}.flgB{display:flex;align-items:center;gap:6px;padding:4px 7px;border-radius:8px;border:1px solid #2c5675;background:#0b2234;color:#cfe4f3;font:inherit;font-size:12px;cursor:pointer;text-align:left;min-width:0}.flgB img{width:24px;height:16px;border-radius:2px;flex:none;box-shadow:0 0 0 1px rgba(0,0,0,.35)}.flgB span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.flgB.on{background:rgba(255,122,61,.22);border-color:#ff7a3d;color:#fff}.flgB:disabled{opacity:.45;cursor:default}.cosRow h4{margin:0 0 6px;font-size:12.5px;color:#a9c3d6;font-weight:600}.cosCh{display:flex;flex-wrap:wrap;gap:6px}.cosB{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;border:1px solid #2c5675;background:#0b2234;color:#cfe4f3;font:inherit;font-size:12.5px;cursor:pointer}.cosB.on{background:#1f8fd6;border-color:#55b8f7;color:#fff}.cosB:disabled{opacity:.45;cursor:default}.cosB .sw{width:16px;height:16px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(255,255,255,.4)}.cosB img{width:24px;height:16px;border-radius:2px}
 .career{margin:10px 0 4px;padding:10px 12px;border-radius:12px;background:rgba(255,209,102,.08);border:1px solid rgba(255,209,102,.3);font-size:13px}.career b{color:#ffd166}.career span{color:#a9c3d6;font-size:12px}
 .career .bar{height:6px;border-radius:3px;background:rgba(255,255,255,.1);margin:6px 0 4px;overflow:hidden}.career .bar i{display:block;height:100%;background:linear-gradient(90deg,#ffd166,#ff8fab)}.career .sub{font-size:11px;color:#7fa3bd}
 .award{display:flex;gap:16px;align-items:center;margin:10px 0;padding:10px 12px;border-radius:12px;background:rgba(93,255,158,.07);border:1px solid rgba(93,255,158,.3)}.award .tot{font-size:28px;font-weight:800;color:#5dff9e;white-space:nowrap}.award>div:nth-child(2){flex:1;font-size:12px}.award>div:nth-child(2) div{display:flex;justify-content:space-between;gap:10px}.award .up{font-size:13px;color:#ffd166}
@@ -6763,10 +6763,11 @@ function progView() {
   <div style="margin-top:14px">${titleRowHtml()}</div>`;
 }
 function collectionHtml() {
-  const L = levelOf(loadProfile().pts), row = (k, sw) => `<div class="cosRow"><h4>${COS_KIND[k][2]} ${T(COS_KIND[k][0], COS_KIND[k][1])}</h4><div class="cosCh">${COS_DEF[k].map(x => { const ok = reqOK(x[1]), on = cosEq(k) === x[0];
+  const L = levelOf(loadProfile().pts), flagGrid = () => { const ok = reqOK(2); return `<div class="cosRow"><h4>🌍 ${T('Pavillons de pays', 'Country flags')}${ok ? '' : ` · 🔒 ${reqTxt(2)}`}</h4><div class="flgG">${COS_DEF.flag.filter(x => x[4] === 'pays').sort((a, b) => T(a[2], a[3]).localeCompare(T(b[2], b[3]), LOC())).map(x => `<button class="flgB${cosEq('flag') === x[0] ? ' on' : ''}" data-cos="flag:${x[0]}"${ok ? '' : ' disabled'} title="${T(x[2], x[3]).replace(/"/g, '&quot;')}"><img src="${flagIcon(x[0])}" alt="${T(x[2], x[3]).replace(/"/g, '&quot;')}"><span>${T(x[2], x[3])}</span></button>`).join('')}</div></div>`; },
+    row = (k, sw) => `<div class="cosRow"><h4>${COS_KIND[k][2]} ${T(COS_KIND[k][0], COS_KIND[k][1])}</h4><div class="cosCh">${COS_DEF[k].filter(x => x[4] !== 'pays').map(x => { const ok = reqOK(x[1]), on = cosEq(k) === x[0];
     return `<button class="cosB${on ? ' on' : ''}" data-cos="${k}:${x[0]}"${ok ? '' : ' disabled'}>${sw(x[0])}${T(x[2], x[3])}${ok ? '' : ` · 🔒 ${reqTxt(x[1])}`}</button>`; }).join('')}</div></div>`;
   return `<div style="font-size:12px;color:#7fa3bd;margin:0 0 8px">${lvBadge(L.lv, L.stars)} ${T(`Niveau ${L.lv} · ${lvlName(L.name)}. Récompenses de niveau et de succès, pour toutes les classes ; rien ne change la vitesse du bateau.`, `Level ${L.lv} · ${lvlName(L.name)}. Level and achievement rewards, for every class; nothing changes boat speed.`)}</div>`
-    + row('finish', id => `<i class="sw" style="background:${FIN_SW[id]}"></i>`) + row('flag', id => `<img src="${flagIcon(id)}" alt="">`) + row('wake', id => `<i class="sw" style="background:${WK_SW[id]}"></i>`)
+    + row('finish', id => `<i class="sw" style="background:${FIN_SW[id]}"></i>`) + row('flag', id => `<img src="${flagIcon(id)}" alt="">`) + flagGrid() + row('wake', id => `<i class="sw" style="background:${WK_SW[id]}"></i>`)
     + (typeof titleRowHtml === 'function' ? titleRowHtml() : '');
 }
 function initLivery() {
@@ -7257,7 +7258,7 @@ const lvBadge = (lv, stars = 0, big = false) => `<span class="lvB ${frameOf(lv)}
 // collection : [identifiant, niveau requis ou succès requis, nom fr, nom en]
 const COS_DEF = {
   finish: [['gloss', 0, 'Brillante', 'Gloss'], ['satin', 3, 'Satinée', 'Satin'], ['matte', 7, 'Mate', 'Matte'], ['metal', 12, 'Métallisée', 'Metallic'], ['carbon', 18, 'Carbone apparent', 'Bare carbon'], ['pearl', 26, 'Nacrée', 'Pearl'], ['chrome', 38, 'Chromée', 'Chrome'], ['gold', 55, 'Or', 'Gold']],
-  flag: [['none', 0, 'Aucun', 'None'], ['fr', 2, 'France', 'France'], ['bzh', 6, 'Gwenn-ha-du', 'Gwenn-ha-du'], ['race', 11, 'Damier', 'Chequered'], ['pirate', 16, 'Pirate', 'Pirate'], ['offing', 24, 'Offing', 'Offing'], ['globe', 'circum', 'Tour du monde', 'Round the world'], ['xmas', 'lutin', 'Noël', 'Christmas']],
+  flag: [['none', 0, 'Aucun', 'None'], ['fr', 2, 'France', 'France', 'pays'], ['de', 2, 'Allemagne', 'Germany', 'pays'], ['it', 2, 'Italie', 'Italy', 'pays'], ['es', 2, 'Espagne', 'Spain', 'pays'], ['pt', 2, 'Portugal', 'Portugal', 'pays'], ['be', 2, 'Belgique', 'Belgium', 'pays'], ['nl', 2, 'Pays-Bas', 'Netherlands', 'pays'], ['lu', 2, 'Luxembourg', 'Luxembourg', 'pays'], ['ch', 2, 'Suisse', 'Switzerland', 'pays'], ['at', 2, 'Autriche', 'Austria', 'pays'], ['ie', 2, 'Irlande', 'Ireland', 'pays'], ['gb', 2, 'Royaume-Uni', 'United Kingdom', 'pays'], ['mc', 2, 'Monaco', 'Monaco', 'pays'], ['dk', 2, 'Danemark', 'Denmark', 'pays'], ['se', 2, 'Suède', 'Sweden', 'pays'], ['no', 2, 'Norvège', 'Norway', 'pays'], ['fi', 2, 'Finlande', 'Finland', 'pays'], ['is', 2, 'Islande', 'Iceland', 'pays'], ['pl', 2, 'Pologne', 'Poland', 'pays'], ['ua', 2, 'Ukraine', 'Ukraine', 'pays'], ['ee', 2, 'Estonie', 'Estonia', 'pays'], ['lt', 2, 'Lituanie', 'Lithuania', 'pays'], ['hu', 2, 'Hongrie', 'Hungary', 'pays'], ['ro', 2, 'Roumanie', 'Romania', 'pays'], ['bg', 2, 'Bulgarie', 'Bulgaria', 'pays'], ['gr', 2, 'Grèce', 'Greece', 'pays'], ['tr', 2, 'Turquie', 'Türkiye', 'pays'], ['eu', 2, 'Europe', 'Europe', 'pays'], ['us', 2, 'États-Unis', 'United States', 'pays'], ['ca', 2, 'Canada', 'Canada', 'pays'], ['br', 2, 'Brésil', 'Brazil', 'pays'], ['ar', 2, 'Argentine', 'Argentina', 'pays'], ['cl', 2, 'Chili', 'Chile', 'pays'], ['co', 2, 'Colombie', 'Colombia', 'pays'], ['pe', 2, 'Pérou', 'Peru', 'pays'], ['au', 2, 'Australie', 'Australia', 'pays'], ['nz', 2, 'Nouvelle-Zélande', 'New Zealand', 'pays'], ['jp', 2, 'Japon', 'Japan', 'pays'], ['cn', 2, 'Chine', 'China', 'pays'], ['in', 2, 'Inde', 'India', 'pays'], ['za', 2, 'Afrique du Sud', 'South Africa', 'pays'], ['ma', 2, 'Maroc', 'Morocco', 'pays'], ['sn', 2, 'Sénégal', 'Senegal', 'pays'], ['ng', 2, 'Nigeria', 'Nigeria', 'pays'], ['ci', 2, 'Côte d\'Ivoire', 'Côte d\'Ivoire', 'pays'], ['id', 2, 'Indonésie', 'Indonesia', 'pays'], ['bzh', 6, 'Gwenn-ha-du', 'Gwenn-ha-du'], ['race', 11, 'Damier', 'Chequered'], ['pirate', 16, 'Pirate', 'Pirate'], ['offing', 24, 'Offing', 'Offing'], ['globe', 'circum', 'Tour du monde', 'Round the world'], ['xmas', 'lutin', 'Noël', 'Christmas']],
   wake: [['foam', 0, 'Écume', 'Foam'], ['turq', 28, 'Turquoise', 'Turquoise'], ['glow', 42, 'Phosphorescent (de nuit)', 'Bioluminescent (at night)'], ['gold', 60, 'Doré', 'Golden']],
   pat: [['bolt', 4, 'Éclair', 'Lightning'], ['wave', 9, 'Vague', 'Wave'], ['race', 14, 'Damier course', 'Race check'], ['pins', 21, 'Fines rayures', 'Pinstripes'], ['fade', 33, 'Dégradé', 'Fade']],
 };
@@ -7277,7 +7278,8 @@ function rewardsBetween(l0, l1) { const out = [];
   if (l1 <= l0) return out;
   GRADES.forEach(g => { if (g[0] > l0 && g[0] <= l1 && g[0] > 1) out.push(['grade', g[1], lvlName(g[1])]); });
   [[20, 'ag', 'Argent', 'Silver'], [35, 'au', 'Or', 'Gold'], [60, 'dm', 'Diamant', 'Diamond']].forEach(f => { if (f[0] > l0 && f[0] <= l1) out.push(['frame', f[1], T(`Cadre ${f[2].toLowerCase()}`, `${f[3]} frame`)]); });
-  for (const k of ['finish', 'pat', 'flag', 'wake']) COS_DEF[k].forEach(x => { if (typeof x[1] === 'number' && x[1] > l0 && x[1] <= l1) out.push([k, x[0], T(x[2], x[3])]); });
+  for (const k of ['finish', 'pat', 'flag', 'wake']) COS_DEF[k].forEach(x => { if (typeof x[1] === 'number' && x[1] > l0 && x[1] <= l1 && x[4] !== 'pays') out.push([k, x[0], T(x[2], x[3])]); });
+  if (2 > l0 && 2 <= l1) out.push(['flag', 'fr', T(`${COS_DEF.flag.filter(x => x[4] === 'pays').length} pavillons de pays`, `${COS_DEF.flag.filter(x => x[4] === 'pays').length} country flags`)]);
   LIV_PRESETS.forEach(p => { if (p.lv && p.lv > l0 && p.lv <= l1) out.push(['liv', p.id, `${p.name} · ${({ imoca: 'IMOCA', o50: 'Ocean Fifty', c40: 'Class40', mini: 'Mini 6.50' })[p.k] || p.k}`]); });
   return out; }
 // prochaine récompense (accueil, écran d'arrivée)
@@ -7299,11 +7301,49 @@ function finishMat(m, k) {
   m.bumpMap = k === 'carbon' ? twillTex() : null; m.bumpScale = 1.5; if (hadB !== !!m.bumpMap) m.needsUpdate = true;
 }
 function applyFinishAll() { const k = cosEq('finish'); Object.values(LHM).forEach(m => finishMat(m, k));
-  const vs = [player && player.vis].concat(typeof PORT !== 'undefined' ? Object.values(PORT.vis || {}) : []); vs.forEach(v => { if (v && v.mats) finishMat(v.mats.hullMat, k); }); }
+  const vs = [player && player.vis, typeof STUDIO !== 'undefined' && STUDIO.v].concat(typeof PORT !== 'undefined' ? Object.values(PORT.vis || {}) : []); vs.forEach(v => { if (v && v.mats) finishMat(v.mats.hullMat, k); }); }
 /* ----- pavillons en tête de mât ----- */
 function flagDraw(g, id, W, H) {
   const box = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x * W, y * H, w * W, h * H); };
-  if (id === 'fr') { box(0, 0, 1 / 3, 1, '#0055a4'); box(1 / 3, 0, 1 / 3, 1, '#ffffff'); box(2 / 3, 0, 1 / 3, 1, '#ef4135'); }
+  const hs = (...c) => c.forEach((k, i) => box(0, i / c.length, 1, 1 / c.length, k)), vs = (...c) => c.forEach((k, i) => box(i / c.length, 0, 1 / c.length, 1, k));
+  const star = (x, y, r, c, n = 5, rot = -Math.PI / 2) => { g.fillStyle = c; g.beginPath(); for (let i = 0; i < n * 2; i++) { const a = rot + i * Math.PI / n, rr = i % 2 ? r * 0.4 : r; g.lineTo(x * W + Math.cos(a) * rr * H, y * H + Math.sin(a) * rr * H); } g.closePath(); g.fill(); };
+  const disc = (x, y, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(x * W, y * H, r * H, 0, 7); g.fill(); };
+  const nordic = (bg, c, inner) => { box(0, 0, 1, 1, bg); box(0.28, 0, 0.14, 1, c); box(0, 0.4, 1, 0.2, c); if (inner) { box(0.315, 0, 0.07, 1, inner); box(0, 0.45, 1, 0.1, inner); } };
+  const union = (x0, y0, w, h) => { g.save(); g.beginPath(); g.rect(x0 * W, y0 * H, w * W, h * H); g.clip(); g.fillStyle = '#012169'; g.fillRect(x0 * W, y0 * H, w * W, h * H);
+    const X = u => (x0 + u * w) * W, Y = v => (y0 + v * h) * H, L = (a, b, c, d, lw, col) => { g.strokeStyle = col; g.lineWidth = lw * h * H; g.beginPath(); g.moveTo(X(a), Y(b)); g.lineTo(X(c), Y(d)); g.stroke(); };
+    L(0, 0, 1, 1, 0.2, '#fff'); L(1, 0, 0, 1, 0.2, '#fff'); L(0, 0, 1, 1, 0.07, '#c8102e'); L(1, 0, 0, 1, 0.07, '#c8102e'); L(0.5, 0, 0.5, 1, 0.34, '#fff'); L(0, 0.5, 1, 0.5, 0.34, '#fff'); L(0.5, 0, 0.5, 1, 0.2, '#c8102e'); L(0, 0.5, 1, 0.5, 0.2, '#c8102e'); g.restore(); };
+  if (id === 'fr') vs('#0055a4', '#ffffff', '#ef4135');
+  else if (id === 'de') hs('#000000', '#dd0000', '#ffce00'); else if (id === 'it') vs('#009246', '#ffffff', '#ce2b37'); else if (id === 'ie') vs('#169b62', '#ffffff', '#ff883e');
+  else if (id === 'be') vs('#000000', '#fdda24', '#ef3340'); else if (id === 'ro') vs('#002b7f', '#fcd116', '#ce1126'); else if (id === 'nl') hs('#ae1c28', '#ffffff', '#21468b'); else if (id === 'lu') hs('#ed2939', '#ffffff', '#00a1de');
+  else if (id === 'at') hs('#ed2939', '#ffffff', '#ed2939'); else if (id === 'hu') hs('#ce2939', '#ffffff', '#477050'); else if (id === 'bg') hs('#ffffff', '#00966e', '#d62612'); else if (id === 'ee') hs('#0072ce', '#000000', '#ffffff');
+  else if (id === 'lt') hs('#fdb913', '#006a44', '#c1272d'); else if (id === 'pe') vs('#d91023', '#ffffff', '#d91023'); else if (id === 'ng') vs('#008751', '#ffffff', '#008751'); else if (id === 'ci') vs('#f77f00', '#ffffff', '#009e60');
+  else if (id === 'mc' || id === 'id') hs('#ce1126', '#ffffff'); else if (id === 'pl') hs('#ffffff', '#dc143c'); else if (id === 'ua') hs('#0057b7', '#ffd700');
+  else if (id === 'es') { box(0, 0, 1, 1, '#aa151b'); box(0, 0.25, 1, 0.5, '#f1bf00'); }
+  else if (id === 'pt') { box(0, 0, 1, 1, '#da291c'); box(0, 0, 0.4, 1, '#046a38'); disc(0.4, 0.5, 0.17, '#ffe900'); disc(0.4, 0.5, 0.11, '#da291c'); disc(0.4, 0.5, 0.075, '#ffffff'); }
+  else if (id === 'ch') { box(0, 0, 1, 1, '#da291c'); box(0.43, 0.2, 0.14, 0.6, '#ffffff'); box(0.3, 0.4, 0.4, 0.2, '#ffffff'); }
+  else if (id === 'dk') nordic('#c8102e', '#ffffff'); else if (id === 'se') nordic('#006aa7', '#fecc02'); else if (id === 'fi') nordic('#ffffff', '#002f6c'); else if (id === 'no') nordic('#ba0c2f', '#ffffff', '#00205b'); else if (id === 'is') nordic('#02529c', '#ffffff', '#dc1e35');
+  else if (id === 'gb') union(0, 0, 1, 1);
+  else if (id === 'au' || id === 'nz') { box(0, 0, 1, 1, '#012169'); union(0, 0, 0.5, 0.5); const red = id === 'nz';
+    (red ? [[0.75, 0.25], [0.66, 0.46], [0.84, 0.42], [0.75, 0.78]] : [[0.76, 0.22], [0.64, 0.5], [0.87, 0.44], [0.76, 0.8], [0.8, 0.58]]).forEach(([x, y], i) => { if (red) { star(x, y, 0.075, '#ffffff'); star(x, y, 0.05, '#c8102e'); } else star(x, y, i === 4 ? 0.035 : 0.06, '#ffffff', 7); });
+    if (!red) star(0.25, 0.76, 0.1, '#ffffff', 7); }
+  else if (id === 'gr') { for (let i = 0; i < 9; i++) box(0, i / 9, 1, 1 / 9, i % 2 ? '#ffffff' : '#0d5eaf'); box(0, 0, 0.37, 5 / 9, '#0d5eaf'); box(0.15, 0, 0.074, 5 / 9, '#ffffff'); box(0, 2 / 9, 0.37, 1 / 9, '#ffffff'); }
+  else if (id === 'us') { for (let i = 0; i < 13; i++) box(0, i / 13, 1, 1 / 13, i % 2 ? '#ffffff' : '#b22234'); box(0, 0, 0.4, 7 / 13, '#3c3b6e'); for (let r = 0; r < 5; r++) for (let c = 0; c < 6; c++) disc(0.035 + c * 0.065, 0.06 + r * 0.1, 0.018, '#ffffff'); }
+  else if (id === 'ca') { box(0, 0, 1, 1, '#ffffff'); box(0, 0, 0.25, 1, '#d52b1e'); box(0.75, 0, 0.25, 1, '#d52b1e'); g.fillStyle = '#d52b1e'; g.beginPath();
+    [[0.5, 0.14], [0.54, 0.26], [0.6, 0.22], [0.58, 0.42], [0.68, 0.32], [0.7, 0.38], [0.66, 0.5], [0.69, 0.55], [0.56, 0.62], [0.52, 0.72], [0.52, 0.86], [0.48, 0.86], [0.48, 0.72], [0.44, 0.62], [0.31, 0.55], [0.34, 0.5], [0.3, 0.38], [0.32, 0.32], [0.42, 0.42], [0.4, 0.22], [0.46, 0.26]].forEach((q, i) => i ? g.lineTo(q[0] * W, q[1] * H) : g.moveTo(q[0] * W, q[1] * H)); g.closePath(); g.fill(); }
+  else if (id === 'br') { box(0, 0, 1, 1, '#009c3b'); g.fillStyle = '#ffdf00'; g.beginPath(); g.moveTo(0.08 * W, 0.5 * H); g.lineTo(0.5 * W, 0.1 * H); g.lineTo(0.92 * W, 0.5 * H); g.lineTo(0.5 * W, 0.9 * H); g.closePath(); g.fill(); disc(0.5, 0.5, 0.22, '#002776'); }
+  else if (id === 'ar') { hs('#74acdf', '#ffffff', '#74acdf'); disc(0.5, 0.5, 0.1, '#f6b40e'); }
+  else if (id === 'cl') { box(0, 0, 1, 1, '#ffffff'); box(0, 0.5, 1, 0.5, '#d52b1e'); box(0, 0, 1 / 3, 0.5, '#0039a6'); star(1 / 6, 0.25, 0.12, '#ffffff'); }
+  else if (id === 'co') { box(0, 0, 1, 0.5, '#fcd116'); box(0, 0.5, 1, 0.25, '#003893'); box(0, 0.75, 1, 0.25, '#ce1126'); }
+  else if (id === 'jp') { box(0, 0, 1, 1, '#ffffff'); disc(0.5, 0.5, 0.3, '#bc002d'); }
+  else if (id === 'cn') { box(0, 0, 1, 1, '#de2910'); star(0.17, 0.25, 0.15, '#ffde00'); [[0.33, 0.1], [0.4, 0.2], [0.4, 0.35], [0.33, 0.45]].forEach(([x, y]) => star(x, y, 0.05, '#ffde00')); }
+  else if (id === 'in') { hs('#ff9933', '#ffffff', '#138808'); g.strokeStyle = '#000080'; g.lineWidth = H * 0.02; g.beginPath(); g.arc(W / 2, H / 2, H * 0.12, 0, 7); g.stroke(); }
+  else if (id === 'za') { box(0, 0, 1, 0.5, '#e03c31'); box(0, 0.5, 1, 0.5, '#001489'); g.fillStyle = '#ffffff'; g.beginPath(); g.moveTo(0, 0); g.lineTo(0.42 * W, 0.37 * H); g.lineTo(W, 0.37 * H); g.lineTo(W, 0.63 * H); g.lineTo(0.42 * W, 0.63 * H); g.lineTo(0, H); g.closePath(); g.fill();
+    g.fillStyle = '#007749'; g.beginPath(); g.moveTo(0, 0.1 * H); g.lineTo(0.38 * W, 0.42 * H); g.lineTo(W, 0.42 * H); g.lineTo(W, 0.58 * H); g.lineTo(0.38 * W, 0.58 * H); g.lineTo(0, 0.9 * H); g.closePath(); g.fill();
+    g.fillStyle = '#ffb81c'; g.beginPath(); g.moveTo(0, 0.2 * H); g.lineTo(0.3 * W, 0.5 * H); g.lineTo(0, 0.8 * H); g.closePath(); g.fill(); g.fillStyle = '#000'; g.beginPath(); g.moveTo(0, 0.27 * H); g.lineTo(0.23 * W, 0.5 * H); g.lineTo(0, 0.73 * H); g.closePath(); g.fill(); }
+  else if (id === 'ma') { box(0, 0, 1, 1, '#c1272d'); g.strokeStyle = '#006233'; g.lineWidth = H * 0.035; g.beginPath(); for (let i = 0; i <= 5; i++) { const a = -Math.PI / 2 + i * 4 * Math.PI / 5; g.lineTo(W / 2 + Math.cos(a) * H * 0.22, H / 2 + Math.sin(a) * H * 0.22); } g.stroke(); }
+  else if (id === 'sn') { vs('#00853f', '#fdef42', '#e31b23'); star(0.5, 0.5, 0.12, '#00853f'); }
+  else if (id === 'tr') { box(0, 0, 1, 1, '#e30a17'); disc(0.38, 0.5, 0.25, '#ffffff'); disc(0.43, 0.5, 0.2, '#e30a17'); star(0.6, 0.5, 0.11, '#ffffff', 5, Math.PI); }
+  else if (id === 'eu') { box(0, 0, 1, 1, '#003399'); for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; star(0.5 + Math.cos(a) * 0.22, 0.5 + Math.sin(a) * 0.33, 0.055, '#ffcc00'); } }
   else if (id === 'bzh') { for (let i = 0; i < 9; i++) box(0, i / 9, 1, 1 / 9, i % 2 ? '#ffffff' : '#111111'); box(0, 0, 4 / 9, 5 / 9, '#ffffff'); g.fillStyle = '#111';
     for (let r = 0; r < 3; r++) for (let c = 0; c < (r % 2 ? 3 : 4); c++) { const x = (0.06 + c * 0.1 + (r % 2 ? 0.05 : 0)) * W, y = (0.1 + r * 0.15) * H, s = H * 0.045; g.beginPath(); g.moveTo(x, y - s * 1.6); g.lineTo(x + s, y + s * 0.6); g.lineTo(x - s, y + s * 0.6); g.closePath(); g.fill(); g.fillRect(x - s * 0.25, y, s * 0.5, s * 1.4); } }
   else if (id === 'race') { const n = 6, m = 4; for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) box(i / n, j / m, 1 / n, 1 / m, (i + j) % 2 ? '#ffffff' : '#111111'); }
@@ -7436,7 +7476,7 @@ function progOnFinish(c) {
   PROF_C = P; saveProfile(P); return { items, got };
 }
 // coffre : la récompense de niveau verrouillée la plus proche (finition, motif, pavillon ou sillage)
-function chestPick(P) { const lv = levelOf(P.pts).lv, ex = P.extra || [], c = []; for (const k of ['finish', 'pat', 'flag', 'wake']) COS_DEF[k].forEach(x => { if (typeof x[1] === 'number' && x[1] > lv && !ex.includes(k + ':' + x[0])) c.push([k, x[0], x[2], x[3], x[1]]); });
+function chestPick(P) { const lv = levelOf(P.pts).lv, ex = P.extra || [], c = []; for (const k of ['finish', 'pat', 'flag', 'wake']) COS_DEF[k].forEach(x => { if (typeof x[1] === 'number' && x[1] > lv && x[4] !== 'pays' && !ex.includes(k + ':' + x[0])) c.push([k, x[0], x[2], x[3], x[1]]); });
   c.sort((a, b) => a[4] - b[4]); return c[0] || null; }
 // ajoute succès, missions et série au résultat d'une arrivée
 function progAward(A, c) { if (!A) return; const r = progOnFinish(c); A.items = A.items.concat(r.items.filter(x => x[1] || x[0])); A.total += r.items.reduce((a, x) => a + x[1], 0); A.ach = r.got; A.P = loadProfile(); }
@@ -8669,6 +8709,49 @@ function livCamOff() { if (!LIVCAM.on) return; LIVCAM.on = false; if (LIVCAM.vo)
 $('overlay').addEventListener('pointerdown', e => { if (!livLive() || (e.target.closest && e.target.closest('#card'))) return; LIVCAM.drag = { x: e.clientX, b: LIVCAM.base + Math.sin(LIVCAM.t * 0.16) * 0.55 }; LIVCAM.base = LIVCAM.drag.b; });
 addEventListener('pointermove', e => { if (!LIVCAM.drag) return; LIVCAM.base = clamp(LIVCAM.drag.b - (e.clientX - LIVCAM.drag.x) * 0.006, -1.45, 1.45); });
 addEventListener('pointerup', () => { if (!LIVCAM.drag) return; LIVCAM.drag = null; LIVCAM.t = 0; });
+/* ----- Éditeur de livrée : « studio ». Seul le bateau choisi est chargé et dessiné, hors de l'eau, grand-voile et voile d'avant envoyées ;
+   ni mer, ni port, ni météo, ni son (la boucle de rendu ne fait que ça tant que l'éditeur est ouvert). ----- */
+const STUDIO = { g: null, v: null, sig: '', on: false, box: null, bg: new THREE.Color(0x0b2233), saved: null };
+const studioSig = () => [LIV_SEL, livSig(LIV_SEL), LIV_SEL === 'imoca' ? !!(IMOCA_MODEL.hi || IMOCA_MODEL.lo) : !!(SMALL_MODEL[LIV_SEL] && (SMALL_MODEL[LIV_SEL].hi || SMALL_MODEL[LIV_SEL].lo))].join('|');
+function studioBoat() {
+  if (!STUDIO.g) { const g = new THREE.Group(); g.visible = false; scene.add(g); STUDIO.g = g;
+    const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'), gr = x.createRadialGradient(128, 128, 6, 128, 128, 128);
+    gr.addColorStop(0, 'rgba(0,0,0,.5)'); gr.addColorStop(0.55, 'rgba(0,0,0,.16)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = gr; x.fillRect(0, 0, 256, 256);
+    STUDIO.sh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, fog: false })); STUDIO.sh.rotation.x = -Math.PI / 2; g.add(STUDIO.sh);
+    // éclairage de studio (actif seulement quand le studio est affiché) : ciel doux + projecteur de face et contre-jour léger
+    g.add(new THREE.HemisphereLight(0xe4f1ff, 0x1a2c3a, 1.1)); const key = new THREE.DirectionalLight(0xfff4e8, 1.7); key.position.set(30, 40, 45); g.add(key); g.add(key.target); const rim = new THREE.DirectionalLight(0xbfdcff, 0.8); rim.position.set(-35, 25, -40); g.add(rim); g.add(rim.target); }
+  const sig = studioSig(); if (STUDIO.v && STUDIO.sig === sig) return STUDIO.v;
+  if (STUDIO.v) { STUDIO.g.remove(STUDIO.v.root); try { freeVis(STUDIO.v); } catch (e) {} STUDIO.v = null; }
+  if (LIV_SEL === 'imoca' ? !(IMOCA_MODEL.hi || IMOCA_MODEL.lo) : SMALL_MODEL[LIV_SEL] && !(SMALL_MODEL[LIV_SEL].hi || SMALL_MODEL[LIV_SEL].lo)) { if (SMALL_MODEL[LIV_SEL]) loadSmallModels(LIV_SEL); }
+  PORT_BUILD = true; PORT_HI = true; let v; try { v = makeBoatOf(LIV_SEL, Object.assign({}, BOAT_DEFS.find(d => d.player), { player: false })); } finally { PORT_BUILD = false; PORT_HI = false; }
+  v.port = true; v.hiq = true; v.studio = true; STUDIO.g.add(v.root);
+  v.root.children.forEach(c => { if (c.isSprite) c.visible = false; }); if (v.wake) v.wake.visible = false; if (v.sheets) v.sheets.visible = false; if (v.tt) v.tt.visible = false;
+  STUDIO.v = v; STUDIO.sig = sig; STUDIO.box = null; v.finV = -1; return v;
+}
+// grand-voile et voile d'avant envoyées, bordées pour un près serré, sans faseyement
+function studioSails(v) { const cd = v.cd; if (!cd || !cd.sails || !v.mainMesh) return; const SD = cd.sails, tr = 0.3, side = 1, fx = { luff: 0, stall: 0, leech: 0.25, gust: 0, inf: 0.85, flat: 0.15, shock: 0, shockPh: 0 };
+  const dm = SD.main, ang = dm.min + (dm.max - dm.min) * tr; if (v.boomPivot) v.boomPivot.rotation.y = -side * ang * D2R;
+  v.mainMesh.visible = true; updateSailGeo(v.mainMesh.geometry, dm, ang, side, 1, 0, realT, 0, 1, fx);
+  (v.heads || []).forEach((h, i) => { if (h) h.visible = i === 0; }); const D = SD[HEAD_KEYS[0]]; if (D && v.heads && v.heads[0]) updateSailGeo(v.heads[0].geometry, D, D.min + (D.max - D.min) * tr, side, 1, 0, realT, 0, 1, fx); }
+function studioOn() { if (STUDIO.on) return; STUDIO.on = true;
+  STUDIO.saved = { bg: scene.background, fog: scene.fog.color.clone(), vis: scene.children.map(o => [o, o.visible]) };
+  scene.children.forEach(o => { if (o !== STUDIO.g && !o.isLight) o.visible = false; }); STUDIO.g.visible = true; scene.background = STUDIO.bg; scene.fog.color.copy(STUDIO.bg);
+  if (AUD.ctx && AUD.master) AUD.master.gain.setTargetAtTime(0, AUD.ctx.currentTime, 0.12); }
+function studioOff() { if (!STUDIO.on) return; STUDIO.on = false; const S = STUDIO.saved; if (S) { S.vis.forEach(([o, vis]) => o.visible = vis); scene.background = S.bg; scene.fog.color.copy(S.fog); } STUDIO.g.visible = false; livCamOff(); } // le son revient avec la boucle normale (updateAudio)
+function studioFrame(rdt) {
+  const v = studioBoat(); if (!v) return false; studioOn(); studioSails(v); flagSync(v, 2.4, realT); if (v.finV !== COS_VER) { v.finV = COS_VER; applyFinishAll(); }
+  if (!STUDIO.box) { v.root.position.set(0, 0, 0); v.root.rotation.set(0, PORT_ROT, 0); v.root.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(v.root);
+    const lift = 0.35 - b.min.y; v.root.position.y = lift; const L = Math.max(b.max.x - b.min.x, b.max.z - b.min.z);
+    STUDIO.box = { L, H: b.max.y - b.min.y, cy: (b.max.y - b.min.y) * 0.42 + 0.35 }; STUDIO.sh.scale.set(L * 1.25, L * 0.55, 1); STUDIO.sh.rotation.z = -PORT_ROT; STUDIO.sh.position.y = 0.02; }
+  LIVCAM.on = true; LIVCAM.t += rdt;
+  const B = STUDIO.box, W = innerWidth, H = innerHeight, mob = W < 900 || document.body.classList.contains('mobile'), fw = mob ? W : Math.max(320, W - Math.min(W * 0.56, 660) - 40), fh = mob ? H * 0.42 : H;
+  const tv = Math.tan(21 * D2R), d = Math.max(B.L * 0.6 / (tv * fw / H), B.H * 0.56 / (tv * fh / H)) + 2;
+  const az = LIVCAM.base + (LIVCAM.drag ? 0 : Math.sin(LIVCAM.t * 0.16) * 0.55), el = 0.16;
+  if (camera.fov !== 42) { camera.fov = 42; camera.updateProjectionMatrix(); }
+  camera.position.set(Math.sin(az) * Math.cos(el) * d, B.cy + Math.sin(el) * d, Math.cos(az) * Math.cos(el) * d); camera.lookAt(0, B.cy, 0);
+  camera.setViewOffset(W, H, mob ? 0 : -Math.min(W * 0.22, 330), mob ? H * 0.29 : 0, W, H); LIVCAM.vo = true;
+  renderer.render(scene, camera); return true;
+}
 function portRebuild(id) {
   const old = PORT.vis[id]; if (!old || !PORT.g) return;
   PORT.g.remove(old.root); portVis(id, PORT_BERTHS.find(b => b.id === id).x);
@@ -8807,6 +8890,7 @@ function frame(now) {
   renderer.domElement.style.visibility = stat ? 'hidden' : ''; MENU_BG.style.display = stat ? 'block' : 'none';
   if (stat && !need) { last = now; requestAnimationFrame(frame); return; }
   perfAdapt((now - last) * (tgt === 30 ? 0.5 : 1)); const rdt = Math.min(0.1, (now - last) / 1000); last = now; realT += rdt;
+  if (livLive()) { if (studioFrame(rdt)) { requestAnimationFrame(frame); return; } } else studioOff();
   if (PF.on) PF.t0 = performance.now();
   handleInput(rdt);
   if (running && !paused) {
