@@ -2633,6 +2633,9 @@ function bladeGeo(path, c0, c1, th, seg = 44, rad = 12) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
 const FOIL_GEO = bladeGeo([[0, 0.25, 0], [1.4, 0.1, 0], [2.6, -0.35, 0.05], [3.35, -1.3, 0.1], [3.55, -2.6, 0.15], [3.25, -3.7, 0.2], [2.5, -4.3, 0.25], [1.7, -4.45, 0.28]], 0.85, 0.35, 0.1);
+let MINI_FOIL_G = null, MINI_ELEV_G = null; // Mini proto façon Manuard (Nicomatic) : fût presque vertical qui traverse la coque (puits du pont au fond, sortie près du bouchain), coude bas, long tip vers l'extérieur légèrement relevé ; relevé, le fût remonte dans son puits et dépasse largement du pont
+const MINI_FOIL_GEO = () => MINI_FOIL_G || (MINI_FOIL_G = bladeGeo([[1.2, 0.72, 0], [1.25, 0.25, 0], [1.31, -0.25, 0], [1.4, -0.75, 0.02], [1.5, -1.15, 0.05], [1.64, -1.36, 0.08], [1.9, -1.42, 0.11], [2.27, -1.35, 0.15], [2.64, -1.24, 0.19]], u => 0.29 - 0.14 * u, null, u => 0.036 - 0.016 * u, 64, 14));
+const MINI_ELEV_GEO = () => MINI_ELEV_G || (MINI_ELEV_G = bladeGeo([[-0.26, 0.01, 0.01], [0, 0, 0], [0.26, 0.01, 0.01]], u => 0.15 - 0.06 * Math.abs(u - 0.5) * 2, null, 0.02, 16, 10)); // élévateur en T au pied des safrans
 const RUDDER_GEO = bladeGeo([[0, 0.5, 0], [0.08, -0.6, 0.03], [0.2, -1.6, 0.07], [0.3, -2.45, 0.1]], 0.62, 0.42, 0.075, 16, 10);
 const ELEV_GEO = bladeGeo([[-0.42, -2.4, 0.12], [0.3, -2.45, 0.12], [1.0, -2.4, 0.12]], 0.34, 0.34, 0.045, 8, 8);
 const KEEL_FIN = bladeGeo([[0, 0.2, 0], [0, -1.6, 0.05], [0, -3.2, 0.1], [0, -4.35, 0.12]], 0.95, 0.62, 0.15, 16, 10);
@@ -3418,6 +3421,7 @@ function applySmallModel(V) {
   const HB = (h => h ? new THREE.Box3().setFromBufferAttribute(h.geo.attributes.position) : null)(M.parts.find(q => q.mat === 'hull' && q.grp !== 'keel'));
   for (const p of M.parts) { if (p.grp !== 'keel') { if (p.mat === 'hull') planReg(V.kind, p.geo, 'side'); else if (p.mat === 'Deck_Grip') planReg(V.kind + '_deck', p.geo, 'top'); else if (p.mat === 'Bottom_Teal') planReg(V.kind + '_bot', p.geo, 'top'); }
     const m = new THREE.Mesh(LIVE && (p.mat === 'hull' || p.mat === 'acc') ? liveryGeo(p.geo, HB) : (DL && p.mat === 'Deck_Grip' ? deckGeo(p.geo) : (BL && p.mat === 'Bottom_Teal' ? deckGeo(p.geo) : p.geo)), matOf(p.mat)); (p.grp === 'keel' ? V.keel : V.root).add(m); list.push(m); }
+  if (V.cd === CD_PROTO) { const em = (V.isPlayer || V.port || PORT_BUILD) ? accMatFor(V.kind, V.mats.accMat) : V.mats.accMat; [1, -1].forEach(k => { const e = new THREE.Mesh(MINI_ELEV_GEO(), em); e.position.set(k * 0.97, -0.99, 3.02); V.root.add(e); list.push(e); }); } // safrans en T du proto, au pied des safrans du modèle
   if (V.isPlayer) list.forEach(o => { o.castShadow = true; o.receiveShadow = true; });
   if (V.ghost) list.forEach(o => { o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = 0.3; o.material.depthWrite = false; });
   if (V.kind === 'c40' && !V.ghost) { C40I.attach(V, M); V.cabEye = C40I.EYE; }
@@ -3536,7 +3540,7 @@ function makeMini(hull, accent, name, isPlayer, proto, c40) {
   [0.95, -0.95].forEach(x => addP(K.WINCH, MAT.winch, x, 0.66, 0.55)); addP(K.WINCH, MAT.winch, 0.45, 1.0, 0.15); addP(K.WINCH, MAT.winch, -0.45, 1.0, 0.15);
   { const r = new THREE.LineSegments(K.RAIL, MAT.rail); root.add(r); param.push(r); }
   // safrans jumeaux suspendus au tableau + barre franche
-  [1, -1].forEach(k => { const g = new THREE.Group(); g.position.set(k * 0.78, 0.0, 3.3); g.scale.x = k; g.add(new THREE.Mesh(K.RUDDER, MAT.bottom)); const st = new THREE.Mesh(K.STOCK, MAT.dark); st.position.y = 0.55; g.add(st); root.add(g); param.push(g); });
+  [1, -1].forEach(k => { const g = new THREE.Group(); g.position.set(k * 0.78, 0.0, 3.3); g.scale.x = k; g.add(new THREE.Mesh(K.RUDDER, MAT.bottom)); const st = new THREE.Mesh(K.STOCK, MAT.dark); st.position.y = 0.55; g.add(st); if (proto) { const e = new THREE.Mesh(MINI_ELEV_GEO(), accMat); e.position.y = -0.93; g.add(e); } root.add(g); param.push(g); });
   const til = add(K.TILLER, MAT.dark, 0, 0.78, 2.65);
   const keel = new THREE.Group(); keel.position.set(0, -0.24, 0.15); root.add(keel);
   const kf = new THREE.Mesh(K.KEEL, accMat); keel.add(kf); const bulb = new THREE.Mesh(K.BULB, accMat); bulb.scale.set(1, 1, 3.6); bulb.position.set(0, -1.38, 0.1); keel.add(bulb); param.push(kf, bulb);
@@ -3554,7 +3558,8 @@ function makeMini(hull, accent, name, isPlayer, proto, c40) {
   const sheetGeo = new THREE.BufferGeometry(); sheetGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(12), 3));
   const sheets = new THREE.LineSegments(sheetGeo, MAT.sheet); sheets.frustumCulled = false; root.add(sheets);
   const bowWave = makeBowWave(); root.add(bowWave);
-  const [foilS, foilP] = [1, -1].map(k => { const g = new THREE.Group(); if (proto) { const f = new THREE.Mesh(FOIL_GEO, MAT.foil); f.scale.set(0.36 * k, 0.36, 0.36); g.add(f); } root.add(g); return g; });
+  // Mini proto : foils en L façon Manuard — sortie dans le flanc, fût incliné, coude serré, long tip presque à plat sous la coque ; couleur des accessoires
+  const [foilS, foilP] = [1, -1].map(k => { const g = new THREE.Group(); if (proto) { const f = new THREE.Mesh(MINI_FOIL_GEO(), accMat); f.scale.x = k; g.add(f); } root.add(g); return g; });
   const label = makeLabel(name, hexCss(isPlayer ? accent : hull), isPlayer ? 160 : 256); label.position.set(0, c40 ? 12.5 : 15, 0); root.add(label);
   const navMats = [];
   const nav = (c, x, y, z, sz) => { const m = new THREE.SpriteMaterial({ map: GLOW_TEX, color: c, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0 }); navMats.push(m); const sp = new THREE.Sprite(m); sp.position.set(x, y, z); sp.scale.set(sz, sz, 1); root.add(sp); };
@@ -3566,7 +3571,7 @@ function makeMini(hull, accent, name, isPlayer, proto, c40) {
   scene.add(root);
   useHull('imoca');
   if (c40) { root.scale.setScalar(C40S); label.scale.multiplyScalar(1 / C40S); }
-  const V = { root, boomPivot, mainMesh, heads, sheets, bowWave, keel, mast, hd: til, foilS, foilP, wake: makeWake(), navMats, vane, awa: 0, cd: proto ? CD_PROTO : c40 ? CD_C40 : CD_MINI,
+  const V = { root, boomPivot, mainMesh, heads, sheets, bowWave, keel, mast, hd: til, foilS, foilP, foilPos: proto ? [0, 0, -0.95, 0.1, 1.2] : null, wake: makeWake(), navMats, vane, awa: 0, cd: proto ? CD_PROTO : c40 ? CD_C40 : CD_MINI,
     kind: c40 ? 'c40' : 'mini', param, mats: { hullMat, accMat }, isPlayer };
   SMALL_VIS.push(V); loadSmallModels(V.kind); applySmallModel(V); if (!V.stl) mergeStatic(V); return V;
 }
