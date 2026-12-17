@@ -8528,6 +8528,7 @@ function updateBoatVisual(b, rdt) {
   // décollage vu en temps réel quelle que soit l'accélération du temps : ≥ 6 s pour sortir la coque, retombée immédiate au plantage
   if (CLS.foils && b.fly !== undefined) { const fv = b.flyV || 0; b.flyV = b.fly < fv ? (b.crashT > 0 ? b.fly : Math.max(b.fly, fv - rdt / 2.5)) : Math.min(b.fly, fv + rdt / 6); }
   const fV = CLS.foils && b.fly !== undefined ? b.flyV : 1, hullUp = smooth(0.3, 0.85, fV); b.airK = CLS.foils && b.fly !== undefined ? hullUp : 0;
+  const airUp = b.airK; // coque réellement sortie de l'eau (0 pour les bateaux sans foils ; hullUp vaut 1 pour eux)
   const lee = side > 0 ? b.foilP : b.foilS, boost = lee * Math.min(0.45, foilBoost(a, b.tws || 10) * 0.7) * Math.min(1, b.spd / 12) * (CLS.foils && b.fly !== undefined ? 0.08 + 0.92 * hullUp : 1); // portance apparente : la coque sort de l'eau entre 30 et 85 % du décollage
   const cd = v.cd, hf = a < 45 ? 1 : Math.max(0.2, 1 - (a - 45) / 110);
   let heelT = a < 25 ? 0 : side * Math.min(CLS.heelMax, (b.tws || 12) * cd.heel) * hf * Math.min(1, b.spd / (6 * cd.k + 2) + 0.3);
@@ -8607,7 +8608,7 @@ function updateBoatVisual(b, rdt) {
   // le bateau se dandine un peu (roulis 1,5-3°, lacet ≈ 0,6°, glissement latéral de quelques centimètres), plus vite et plus fort dans la mer
   // formée et quand le matossage est loin de l'idéal ; disparaît dès que la coque retouche l'eau
   let flyR = 0, flyY = 0, flyS = 0;
-  if (hullUp > 0.05 && !b.isGhost) { const tt = realT, A = 0.8 * hullUp * (0.026 + 0.012 * Math.min(2, seaAmp) + 0.05 * Math.min(1, Math.abs(b.balDH || 0))) * (1 + 0.3 * smooth(18, 30, b.dspd || 0)),
+  if (airUp > 0.05 && !b.isGhost) { const tt = realT, A = 0.8 * airUp * (0.026 + 0.012 * Math.min(2, seaAmp) + 0.05 * Math.min(1, Math.abs(b.balDH || 0))) * (1 + 0.3 * smooth(18, 30, b.dspd || 0)),
       ph = tt * (1.15 + 0.25 * Math.min(2, seaAmp));
     flyR = A * (0.62 * Math.sin(ph + sd0) + 0.28 * Math.sin(ph * 2.37 + sd0 * 1.7) + 0.18 * Math.sin(ph * 0.53 + sd0 * 3.1));
     flyY = A * 0.32 * (0.7 * Math.sin(ph - 0.9 + sd0) + 0.3 * Math.sin(ph * 1.71 + sd0 * 2.2));
@@ -8615,7 +8616,7 @@ function updateBoatVisual(b, rdt) {
   // plan d'eau sous la coque du joueur (moyenne, pente avant/arrière et transversale) : bande mouillée à la flottaison
   if (b.isPlayer) { let sF = 0, nF = 0, tA = 0; for (let i = 0; i < ST.n; i++) { if (ST.u[i] < 0.34) { sF += ST.s[i]; nF++; } } const sBow = sF / Math.max(1, nF); sF = 0; nF = 0;
     for (let i = 0; i < ST.n; i++) { if (ST.u[i] > 0.66) { sF += ST.s[i]; nF++; } tA += ST.t[i] / ST.n; } const sSt = sF / Math.max(1, nF), gF = (hb - hs) / Math.max(1, sBow - sSt), gR = (hr - hl) / Math.max(0.5, 2 * tA);
-    const gx = fx * gF + rx * gR, gz = fz * gF + rz * gR, on = hullUp < 0.6 && !M.air ? 1 : 0;
+    const gx = fx * gF + rx * gR, gz = fz * gF + rz * gR, on = airUp < 0.6 && !M.air ? 1 : 0;
     WETU.uWL.value.set(hm - px * gx - pz * gz - 0.04, gx, gz, on); }
   // en vol : légère respiration de la hauteur et de l'assiette (réglage du foil et du safran)
   const flyW = b.lift > 0.3 ? Math.sin(realT * 2.4 + sd0) * (0.033 * b.lift) : 0, flyP = b.lift > 0.3 ? Math.sin(realT * 2.4 + sd0 + 1.2) * 0.004 * Math.min(1, b.lift) : 0;
@@ -8633,7 +8634,7 @@ function updateBoatVisual(b, rdt) {
   if (b.crashFx > 0.98 && !b.crashShown) { b.crashShown = true; crashSplash(b, px, pz, fx, fz, rx, rz); } else if (b.crashFx < 0.5) b.crashShown = false;
   if (!b.isGhost && V_MASK_ON && v.maskKey !== (v.stl || 'param')) waterMask(v, MASK_Y[CLS.id] || 0.5);
   if (!b.isGhost && Math.hypot(px - camera.position.x, pz - camera.position.z) < 900) bowImpact(b, v, M, fp, px, pz, fx, fz, rx, rz, rdt);
-  if (fp && !b.isGhost && hullUp > 0.25 && v.root.visible && (b.isPlayer || Math.hypot(px - camera.position.x, pz - camera.position.z) < 400)) flightContact(b, v, fp, px, pz, fx, fz, rx, rz, rdt, M); else { b.fcWet = 0; b.fcBow = 0; }
+  if (fp && !b.isGhost && airUp > 0.25 && v.root.visible && (b.isPlayer || Math.hypot(px - camera.position.x, pz - camera.position.z) < 400)) flightContact(b, v, fp, px, pz, fx, fz, rx, rz, rdt, M); else { b.fcWet = 0; b.fcBow = 0; }
   v.keel.rotation.z = b.cant;
   // réglages : faseyement si trop choqué, face au vent, pendant un virement ou un changement de voile
   const tr = b.trim, ease = tr - topt(a), turning = isTurnMan(b.man) && b.man.t / b.man.dur < 0.3;
