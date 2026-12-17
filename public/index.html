@@ -4446,7 +4446,9 @@ function boatSpray(b, px, pz, fx, fz, rx, rz, hb, rdt) {
   // quand l'étrave est haute. Dégagement de l'étrave lu par bowImpact (bateaux proches) ; à défaut, gerbe moyenne.
   const fresh = b.bowFb > 0 && realT - (b.bowClT || -9) < 0.5, pulse = fresh ? 0.2 + 0.8 * Math.max(smooth(b.bowClA + 0.02 * b.bowFb, b.bowClA - 0.16 * b.bowFb, b.bowClear), smooth(0.6 * b.bowFb, 0.2 * b.bowFb, b.bowClear)) : 0.5;
   const rateP = (Math.max(0, sp0 - 4 * k - 1) * 6 * (k < 1 ? 1.4 : 1) * (0.6 + seaAmp * 0.5) * (1 - air) ** 2 * pulse + wash * 40 * sz) * (1 + 2.5 * wash) * (1 - Math.min(0.7, b.lift * 0.5) * (1 - air));
-  let n = Math.floor((rateP + Math.pow(hiV, 1.5) * 4.5 * seaK * dry * (0.3 + 0.7 * pulse)) * rdt + Math.random());
+  // en vol l'étrave est hors de l'eau : pas de gerbe d'étrave, sauf si l'avant de la coque touche vraiment une crête
+  const bowG = (1 - air) + air * (b.fcBow || 0);
+  let n = Math.floor((rateP + Math.pow(hiV, 1.5) * 4.5 * seaK * dry * (0.3 + 0.7 * pulse)) * bowG * rdt + Math.random() * Math.min(1, bowG * 4));
   // « moustache » : nappe continue arrachée à l'épaule sous le vent quand le bateau déboule (plus haute dans la mer formée)
   let nm = Math.floor(hiV * 13 * seaK * dry * (0.35 + 0.65 * pulse) * rdt + Math.random());
   while (nm-- > 0) { const s = Math.random() < 0.8 ? -side : side, u = Math.random(), p = P(s * rnd(1.3, 2.0), 0, -rnd(5.0, 7.6)), out = (3 + 6 * Math.random()) * sz * (0.6 + 0.03 * sp0) * (1.2 - 0.4 * u);
@@ -8303,7 +8305,7 @@ function crashSplash(b, px, pz, fx, fz, rx, rz) {
   sailShock(b, 1.3); if (b.isPlayer) { sfxSplash(1.5); camKick = Math.min(1.2, camKick + 1); wetImpact(1.3); }
 }
 function bowImpact(b, v, M, fp, px, pz, fx, fz, rx, rz, rdt) {
-  if (!fp || b.lift > 0.9) return;
+  if (!fp || b.lift > 0.9 || (b.airK || 0) > 0.5) { b.bowClear = undefined; b.impCd = (b.impCd || 0) - rdt; b.bowWash = Math.max(0, (b.bowWash || 0) - rdt * 1.5); return; } // en vol : contacts lus par flightContact
   const R = v.root, sc = R.scale.x, fb = v.stl && isFinite(v.stl.meta.bowY) ? v.stl.meta.bowY : v.stl && isFinite(v.stl.meta.deckY) ? v.stl.meta.deckY * sc * 0.85 : 0.85 * v.cd.k, sp = b.dspd || b.spd, bv = sp * KN, k = v.cd.k, sz = 0.55 + 0.45 * k;
   R.updateMatrixWorld(); _bw.set(0, fb / sc, -fp.bow * 0.88 / sc); R.localToWorld(_bw);
   const wh = waveH(_bw.x, _bw.z), clear = _bw.y - wh, vrel = b.bowClear === undefined ? 0 : (clear - b.bowClear) / Math.max(rdt, 1e-3);
@@ -8355,7 +8357,7 @@ function flightContact(b, v, fp, px, pz, fx, fz, rx, rz, rdt, M) {
       // entrée dans l'eau : gerbe d'impact (plus forte à l'avant et à pleine vitesse)
       const pw = 0.2 + Math.max(0, ve) * 0.25 + d * 0.8;
       if (pw * (0.6 + 0.6 * front) > hpow) { hpow = pw * (0.6 + 0.6 * front); hx = _fc.x; hz = _fc.z; hy = _fc.y + d; hs = c === 0 ? (Math.random() < 0.5 ? 1 : -1) : (c === 1 ? 1 : -1); hit = ve > 0.9 && d > 0.05; } } }
-  b.fcWet = wetMax; if (wetMax <= 0) return;
+  b.fcWet = wetMax; b.fcBow = smooth(0.05, 0.3, wetF); if (wetMax <= 0) return;
   const spK = smooth(6, 26, sp), big = 1 + 0.35 * clamp(seaAmp - 1, 0, 2.5);
   const wk = smooth(0.03, 0.3, wetMax), wf = smooth(0.05, 0.35, wetF); if (wf > 0) b.bowWash = Math.max(b.bowWash || 0, (0.2 + 0.6 * wf) * wf * spK); // écume d'étrave : seulement si c'est l'avant qui touche
   // nappe continue tant que la coque fend la crête
@@ -8498,7 +8500,7 @@ function updateBoatVisual(b, rdt) {
   if (b.crashFx > 0.98 && !b.crashShown) { b.crashShown = true; crashSplash(b, px, pz, fx, fz, rx, rz); } else if (b.crashFx < 0.5) b.crashShown = false;
   if (!b.isGhost && V_MASK_ON && v.maskKey !== (v.stl || 'param')) waterMask(v, MASK_Y[CLS.id] || 0.5);
   if (!b.isGhost && Math.hypot(px - camera.position.x, pz - camera.position.z) < 900) bowImpact(b, v, M, fp, px, pz, fx, fz, rx, rz, rdt);
-  if (fp && !b.isGhost && hullUp > 0.25 && v.root.visible && (b.isPlayer || Math.hypot(px - camera.position.x, pz - camera.position.z) < 400)) flightContact(b, v, fp, px, pz, fx, fz, rx, rz, rdt, M); else b.fcWet = 0;
+  if (fp && !b.isGhost && hullUp > 0.25 && v.root.visible && (b.isPlayer || Math.hypot(px - camera.position.x, pz - camera.position.z) < 400)) flightContact(b, v, fp, px, pz, fx, fz, rx, rz, rdt, M); else { b.fcWet = 0; b.fcBow = 0; }
   v.keel.rotation.z = b.cant;
   // réglages : faseyement si trop choqué, face au vent, pendant un virement ou un changement de voile
   const tr = b.trim, ease = tr - topt(a), turning = isTurnMan(b.man) && b.man.t / b.man.dur < 0.3;
