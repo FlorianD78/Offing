@@ -1490,22 +1490,26 @@ const NOISE_TEX = (() => {
    flaques dans les creux du pont (côté sous le vent à la gîte), filets qui descendent la ligne de plus grande pente (rouf, vitres, bordé)
    ou qui filent sous le vent sur le pont quand le bateau gîte, gouttes en relief sur le gelcoat et les vitres. Purement visuel. */
 const WET = { w: 0, f: 0, t: 0, sh: 0, shp: 0 };
-const WETU = { uWet: { value: 0 }, uWetF: { value: 0 }, uWetT: { value: 0 }, uWetU: { value: 1 }, uWetZ: { value: new THREE.Vector2(-9, 9) }, uWetN: { value: NOISE_TEX.tex }, uSheet: { value: new THREE.Vector3(-1, 0, 0) } };
+const WETU = { uWL: { value: new THREE.Vector4(0, 0, 0, 0) }, uWLb: { value: 0 }, uWet: { value: 0 }, uWetF: { value: 0 }, uWetT: { value: 0 }, uWetU: { value: 1 }, uWetZ: { value: new THREE.Vector2(-9, 9) }, uWetN: { value: NOISE_TEX.tex }, uSheet: { value: new THREE.Vector3(-1, 0, 0) } };
 // sorte de surface : assombrissement (porosité), rugosité du film d'eau, gouttes posées
 const WET_KIND = { deck: { dk: 0.5, r: 0.18, rv: 0.1, bead: 0 }, gel: { dk: 0.07, r: 0.08, rv: 0.16, bead: 1 }, glass: { dk: 0, r: 0.03, rv: 0, bead: 1 }, hull: { dk: 0.05, r: 0.08, rv: 0.1, bead: 1 } };
 function wetShader(sh, kind) {
-  const K = WET_KIND[kind]; Object.assign(sh.uniforms, WETU);
-  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP; varying vec3 vWN; varying vec3 vWG;')
-    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP = position; vWN = normal; vWG = transpose(mat3(modelMatrix)) * vec3(0.0, -1.0, 0.0);');
+  const K = WET_KIND[kind], HB = kind === 'hull'; Object.assign(sh.uniforms, WETU);
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP; varying vec3 vWN; varying vec3 vWG;' + (HB ? ' varying vec3 vWW;' : ''))
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP = position; vWN = normal; vWG = transpose(mat3(modelMatrix)) * vec3(0.0, -1.0, 0.0);' + (HB ? ' vWW = (modelMatrix * vec4(transformed, 1.0)).xyz;' : ''));
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-    uniform float uWet; uniform float uWetF; uniform float uWetT; uniform float uWetU; uniform vec2 uWetZ; uniform sampler2D uWetN; uniform vec3 uSheet;
-    varying vec3 vWP; varying vec3 vWN; varying vec3 vWG;
+    uniform float uWet; uniform float uWetF; uniform float uWetT; uniform float uWetU; uniform vec2 uWetZ; uniform sampler2D uWetN; uniform vec3 uSheet; uniform vec4 uWL; uniform float uWLb;
+    varying vec3 vWP; varying vec3 vWN; varying vec3 vWG;${HB ? ' varying vec3 vWW;' : ''}
     float wH1(float x){ return fract(sin(x * 127.1) * 43758.5453); }
     float wH2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
     vec3 wetBump(vec3 sp, vec3 sn, float h, float fd){ vec3 sx = dFdx(sp), sy = dFdy(sp), r1 = cross(sy, sn), r2 = cross(sn, sx); float det = dot(sx, r1) * fd;
       vec2 dh = vec2(dFdx(h), dFdy(h)); return normalize(abs(det) * sn - sign(det) * (dh.x * r1 + dh.y * r2)); }`)
   .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-    float wetM = 0.0, wetP = 0.0, wetR = 0.0, wetB = 0.0, wetHt = 0.0, wetS = 0.0;
+    float wetM = 0.0, wetP = 0.0, wetR = 0.0, wetB = 0.0, wetHt = 0.0, wetS = 0.0, wetL = 0.0;
+    ${HB ? `if (uWL.w > 0.5) { // bande mouillée à la flottaison : la vague lèche la coque (plus haut à l'étrave, où l'eau monte sur la vague d'étrave)
+      float zbL = clamp((vWP.z - uWetZ.x) / max(uWetZ.y - uWetZ.x, 0.01), 0.0, 1.0), wl = vWW.y - (uWL.x + uWL.y * vWW.x + uWL.z * vWW.z) - uWLb * (1.0 - smoothstep(0.0, 0.35, zbL));
+      float nzL = texture2D(uWetN, vec2(vWW.x + vWW.z, vWW.y * 3.0) * 0.06 + uWetT * 0.02).r, top = 0.22 + 0.32 * nzL;
+      wetL = (1.0 - smoothstep(top * 0.55, top, wl)) * step(-1.5, wl); wetM = max(wetM, wetL * 0.8); }` : ''}
     if (uWet > 0.002) {
       vec3 wp = vWP * uWetU, n = normalize(vWN), g = normalize(vWG);
       // pente propre de la surface (ligne de plus grande pente, fixe dans le repère du bateau) ; surfaces planes tournées vers le haut :
@@ -1539,9 +1543,9 @@ function wetShader(sh, kind) {
       wetHt = wetB * 0.002 + wetR * 0.001 + shF * 0.004;
     }`)
   .replace('#include <color_fragment>', `#include <color_fragment>
-    diffuseColor.rgb *= (1.0 - ${K.dk.toFixed(2)} * max(wetM, wetP)) * (1.0 - ${K.rv.toFixed(2)} * wetR); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.96, 0.98), clamp(wetS, 0.0, 1.0) * 0.9);`)
+    diffuseColor.rgb *= (1.0 - ${K.dk.toFixed(2)} * max(wetM, wetP)) * (1.0 - ${K.rv.toFixed(2)} * wetR) * (1.0 - 0.22 * wetL); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.96, 0.98), clamp(wetS, 0.0, 1.0) * 0.9);`)
   .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-    roughnessFactor = mix(roughnessFactor, min(roughnessFactor, ${K.r.toFixed(2)}), wetM); roughnessFactor = mix(roughnessFactor, 0.04, clamp(max(wetP, max(wetR, wetB) * 0.9), 0.0, 1.0));`)
+    roughnessFactor = mix(roughnessFactor, min(roughnessFactor, ${K.r.toFixed(2)}), wetM); roughnessFactor = mix(roughnessFactor, 0.05, wetL * 0.85); roughnessFactor = mix(roughnessFactor, 0.04, clamp(max(wetP, max(wetR, wetB) * 0.9), 0.0, 1.0));`)
   .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
     if (uWet > 0.002) normal = wetBump(-vViewPosition, normal, wetHt, faceDirection);`);
 }
@@ -1779,6 +1783,10 @@ const WAVES = [ // houle : spectre étroit (110 → 330 m, ±15°) → séries d
   { ang: 2.00, len: 176, amp: 0.45, ph: 1.3, type: 0, S: 0.18 },
   { ang: 1.79, len: 141, amp: 0.33, ph: 5.2, type: 0, S: 0.17 },
   { ang: 1.55, len: 112, amp: 0.22, ph: 3.3, type: 0, S: 0.15 },
+  // houle croisée, plus faible, venue d'environ 60° à côté (une autre dépression, plus lointaine) : la mer « croise », les bateaux tossent
+  { ang: 0.70, len: 300, amp: 0.36, ph: 0.9, type: 0, S: 0.12 },
+  { ang: 0.82, len: 238, amp: 0.29, ph: 3.7, type: 0, S: 0.12 },
+  { ang: 0.58, len: 190, amp: 0.20, ph: 5.9, type: 0, S: 0.12 },
 ];
 WAVES.forEach(w => { w.dx = Math.cos(w.ang); w.dz = Math.sin(w.ang); w.k = 2 * Math.PI / w.len; w.om = Math.sqrt(9.81 * w.k); w.Q = w.S / w.k; });
 /* État de la mer ressenti : la hauteur seule ne suffit pas. Une houle de 3 m à 12 s (vagues espacées de 200 m) est confortable ;
@@ -2042,6 +2050,22 @@ function hullFootprint(V) {
   for (let j = 1; j < 16; j++) if (!hb[j]) hb[j] = hb[j - 1]; hb[0] = Math.min(hb[0], hb[1] * 0.4);
   return (V.fp = { bow: -z0, L: z1 - z0, hb });
 }
+/* Tranches de carène pour la poussée d'Archimède (mises en cache par bateau et par nombre de tranches) : position le long du bateau s
+   (m, vers l'avant), demi-écartement des points de lecture t, part du poids W (∝ largeur), tirant d'eau et franc-bord relatifs (×g/ω²),
+   centre de carène sb (= centre de gravité au repos), rayons de giration réduits pour le tangage et le roulis. */
+function hullStations(V, fp, n) {
+  const C = V.stC || (V.stC = {}); if (C[n] && C[n].fp === fp) return C[n];
+  const L = fp ? fp.L : 18 * V.cd.k, bow = fp ? fp.bow : 9 * V.cd.k, hbA = fp ? fp.hb : new Array(16).fill(2 * V.cd.k), tri = !!V.cd.tri;
+  const S = { n, fp, s: [], t: [], W: [], dr: [], fb: [], u: [] }; let sw = 0;
+  for (let i = 0; i < n; i++) { const u = (i + 0.5) / n, x = u * 15, j0 = Math.floor(x), hbj = hbA[Math.min(15, j0)] + (hbA[Math.min(15, j0 + 1)] - hbA[Math.min(15, j0)]) * (x - j0);
+    const wI = tri ? 1 : Math.max(0.15, hbj); S.u.push(u); S.s.push(bow - u * L); S.t.push(tri ? O50_X * 0.8 : Math.max(0.3, hbj * 0.62)); S.W.push(wI); sw += wI;
+    S.dr.push(0.3 + 0.7 * smooth(0, 0.45, u) * (1 - 0.3 * smooth(0.78, 1, u))); S.fb.push(1.25 + 0.6 * (1 - u)); }
+  for (let i = 0; i < n; i++) S.W[i] /= sw;
+  let dm = 0; for (let i = 0; i < n; i++) dm += S.W[i] * S.dr[i]; for (let i = 0; i < n; i++) S.dr[i] /= dm; // tirant d'eau moyen = 1 (× g/ω²)
+  let sb = 0; for (let i = 0; i < n; i++) sb += S.W[i] * S.dr[i] * S.s[i]; S.sb = sb;
+  let ip = 0, ir = 0; for (let i = 0; i < n; i++) { ip += S.W[i] * (S.s[i] - sb) ** 2; ir += S.W[i] * S.t[i] ** 2; } S.Rp2 = ip; S.Rr2 = ir;
+  return (C[n] = S);
+}
 const _fw = new THREE.Vector3();
 function updateHullContact() {
   const list = [player].concat(active.filter(b => b !== player && b.vis && b.vis.root.visible).map(b => [b, b.vis.root.position.lengthSq()]).filter(x => x[1] < 1500 * 1500).sort((a, b) => a[1] - b[1]).slice(0, 3).map(x => x[0]));
@@ -2214,8 +2238,10 @@ const oceanMat = new THREE.ShaderMaterial({
       vec3 water = mix(deep, shallow, hh * 0.55) * (0.45 + 0.55 * nl) * light * (1.0 - gust * 0.15) * (1.0 - 0.3 * trough * vAtt);
       // lumière qui traverse les crêtes fines (vert d'eau), surtout à contre-jour et sur les faces tournées vers la caméra
       vec3 sh2 = normalize(vec3(uSun.x, 0.0, uSun.z)); float back = pow(max(dot(-normalize(vec3(v.x, 0.0, v.z)), sh2), 0.0), 2.0);
-      float thin = clamp(max(vCrest, (hh - 0.58) * 2.4), 0.0, 1.0) * (0.35 + 0.65 * (1.0 - nv));
-      water += vec3(0.03, 0.34, 0.3) * thin * (0.25 + 0.75 * back) * 0.6 * vAtt * uDay * (1.0 - 0.6 * uCloud);
+      float thin = clamp(max(vCrest, (hh - 0.52) * 2.1), 0.0, 1.0) * (0.35 + 0.65 * (1.0 - nv)), sunLow = 1.0 - 0.55 * smoothstep(0.25, 0.85, uSun.y);
+      water += vec3(0.03, 0.36, 0.31) * thin * (0.25 + 0.75 * back) * (0.6 + 0.45 * back * sunLow) * vAtt * uDay * (1.0 - 0.6 * uCloud);
+      // absorption : vue plongeante → eau plus profonde et plus sombre ; vue rasante → on ne voit que les premiers mètres, plus verts
+      water *= mix(1.08, 0.82, smoothstep(0.35, 0.95, nv));
       // eau aérée du sillage : bulles en suspension, turquoise laiteux
       water = mix(water, vec3(0.1, 0.42, 0.45) * light * (0.6 + 0.4 * nl), aer * 0.55);
       // reflet du ciel tenant compte de la couverture : sous un ciel couvert la mer ne renvoie plus le bleu du ciel mais la base grise des
@@ -8103,7 +8129,7 @@ function bowImpact(b, v, M, fp, px, pz, fx, fz, rx, rz, rdt) {
   if (vrel < -0.6 && clear < 0.9 * fb) b.bowWash = Math.max(b.bowWash, Math.min(0.75, -vrel * 0.18) * smooth(2, 8 * k + 2, sp) * (1 - clamp(clear / fb, 0, 1) * 0.6));
   if (imm > 0) {
     const e = Math.min(imm, 2.5 * k) / k; b.bowWash = Math.max(b.bowWash, Math.min(1, e * 0.9 + 0.15) * smooth(2, 8 * k + 2, sp));
-    M.vp += e * (1.4 + sp * 0.04) * rdt * 5; M.vy += e * 2.2 * rdt * 5;            // la flottabilité de l'avant relève le nez et soulage le bateau
+    // (la flottabilité de l'avant qui relève le nez vient maintenant des tranches d'Archimède)
     b.surfF = (b.surfF || 1) * (1 - Math.min(0.3, e * 0.16) * Math.min(1, rdt * 3)); // il « bute » dans la vague
     if (b.impCd <= 0 && sp > 3 * k + 1 && e > 0.12) {
       const power = clamp(e * 0.7 + sp / (25 * k + 5), 0.35, 1.6), cnt = Math.round((50 + 90 * power) * sz); b.impCd = 1.1 + Math.random() * 0.6; b.bowWash = Math.max(b.bowWash, Math.min(1, 0.5 + power * 0.4));
@@ -8137,12 +8163,16 @@ function updateBoatVisual(b, rdt) {
     // au-delà de 2 km : mise à jour 1 image sur 4 avec le temps cumulé (invisible à cette distance, ≈ −50 % de coût pour la flotte)
     if (Math.hypot(px, pz) > 2000 && b.vis.root.position.lengthSq() > 0) { b.vAcc = (b.vAcc || 0) + rdt; if (((b.vTick = (b.vTick || 0) + 1) & 3) !== 0) return; rdt = b.vAcc; b.vAcc = 0; } else b.vAcc = 0; }
   const h = b.dispHdg * D2R, fx = Math.sin(h), fz = -Math.cos(h), rx = Math.cos(h), rz = Math.sin(h);
-  // mer « vue par la coque » : houle + grandes vagues seulement, moyennée sur 3×3 points de la carène (le clapot ne fait pas bouger plusieurs tonnes)
+  // mer « vue par la coque » : la carène est découpée en tranches (8 près de la caméra, 4 au loin) des deux bords ; chacune lit la surface
+  // réellement dessinée (crêtes pincées comprises). Sert à la poussée d'Archimède tranche par tranche (plus bas) et aux moyennes bow/tableau.
   const fp = v.fp || (v.root.visible ? hullFootprint(v) : null), l = (fp ? fp.L : 18 * v.cd.k) * 0.38, w = v.cd.tri ? O50_X * 0.8 : (fp ? Math.max(...fp.hb) : 2.6 * v.cd.k) * 0.75;
-  let hb = 0, hs = 0, hr = 0, hl = 0, hm = 0, yb = 0, ys = 0;
-  // hauteur de la surface réellement dessinée (crêtes pincées comprises), pas celle de la grille au même point
-  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const q = seaSurf(px + fx * l * i + rx * w * j, pz + fz * l * i + rz * w * j); hm += q / 9; if (i > 0) hb += q / 3; if (i < 0) hs += q / 3; if (j > 0) hr += q / 3; if (j < 0) hl += q / 3;
-    if (i > 0) yb += j * q; if (i < 0) ys += j * q; } // pente transversale à l'étrave et au tableau : moment de lacet
+  const nearC = b.isPlayer || Math.hypot(px - camera.position.x, pz - camera.position.z) < 600, ST = hullStations(v, fp, nearC ? 8 : 4), NP = ST.n * 2;
+  const M0 = b.mz; if (M0 && (!M0.E || M0.E.length !== NP)) { M0.E = null; }
+  const E = new Float32Array(NP); let hb = 0, hs = 0, hr = 0, hl = 0, hm = 0, yb = 0, ys = 0, nb = 0, ns = 0;
+  for (let i = 0; i < ST.n; i++) for (let k2 = 0; k2 < 2; k2++) { const q = seaSurf(px + fx * ST.s[i] + rx * ST.t[i] * (k2 ? 1 : -1), pz + fz * ST.s[i] + rz * ST.t[i] * (k2 ? 1 : -1)), u = ST.u[i];
+    E[i * 2 + k2] = q; hm += q * ST.W[i] / 2; if (k2) hr += q / ST.n; else hl += q / ST.n;
+    if (u < 0.34) { hb += q; nb++; yb += (k2 ? q : -q); } else if (u > 0.66) { hs += q; ns++; ys += (k2 ? q : -q); } }
+  hb /= Math.max(1, nb); hs /= Math.max(1, ns); yb /= Math.max(1, nb / 2); ys /= Math.max(1, ns / 2); // pente transversale à l'étrave et au tableau : moment de lacet
   const twa = norm180((b.twd || 0) - b.dispHdg), a = Math.abs(twa), side = twa >= 0 ? 1 : -1;
   // décollage vu en temps réel quelle que soit l'accélération du temps : ≥ 6 s pour sortir la coque, retombée immédiate au plantage
   if (CLS.foils && b.fly !== undefined) { const fv = b.flyV || 0; b.flyV = b.fly < fv ? (b.crashT > 0 ? b.fly : Math.max(b.fly, fv - rdt / 2.5)) : Math.min(b.fly, fv + rdt / 6); }
@@ -8187,37 +8217,67 @@ function updateBoatVisual(b, rdt) {
   const M = b.mz || (b.mz = { y: hm, vy: 0, p: 0, vp: 0, r: 0, vr: 0, yw: 0, vyw: 0, shu: 0 }), Tn = 1.6 * Math.sqrt((fp ? fp.L : 18) / 9), om = 2 * Math.PI / Tn;
   const dw = smooth(130, 170, a), sea = smooth(12, 30, b.tws || 0), up = svi(b) > 0 ? 1 : 0.4;
   const omR = om / (cd.imoca ? 1.9 : cd.tri ? 1.15 : 1.6), zR = (0.22 + 0.25 * up) * (1 - 0.35 * dw), omY = om / 2.2;
-  const tP = Math.atan2(hb - hs, 2 * l) * (cd.imoca ? 1 : 0.85), tR = Math.atan2(hr - hl, 2 * w) * 0.65 * (1 + 0.6 * dw * sea), tY = clamp(Math.atan2(yb - ys, 4 * w) * (1 + 1.5 * smooth(110, 165, a)) + (b.surfF - 1) * side * 0.25, -0.07, 0.07);
-  // pilonnement : flottabilité proportionnelle à l'enfoncement (plus raide quand la coque s'enfonce), nulle hors de l'eau → gravité seule.
-  // L'amortissement se fait par rapport à l'eau (avant : par rapport au repère fixe, le bateau « freinait » contre une houle qui monte
-  // et la crête passait par-dessus). Vite contre une grosse mer, la surface se dérobe sous la coque : le bateau décolle de la crête,
-  // vole, puis tape l'eau (claquement, gerbes) avant de repartir avec la vague suivante.
-  const vw = M.hmP === undefined || rdt <= 0 ? 0 : clamp((hm - M.hmP) / rdt, -12, 12), vwP = M.tPP === undefined || rdt <= 0 ? 0 : clamp((tP - M.tPP) / rdt, -1.5, 1.5); M.hmP = hm; M.tPP = tP;
-  const wasAir = !!M.air; let vImp = 0;
+  const tY = clamp(Math.atan2(yb - ys, 4 * w) * (1 + 1.5 * smooth(110, 165, a)) + (b.surfF - 1) * side * 0.25, -0.07, 0.07);
+  /* Poussée d'Archimède tranche par tranche. Chaque tranche (des deux bords) porte une part W du bateau proportionnelle à sa largeur ;
+     sa poussée suit son enfoncement d = eau − coque, bornée par son tirant d'eau (tranche sortie : elle ne porte plus rien, la gravité la
+     tire) et par son franc-bord (pont sous l'eau : la poussée plafonne). Raideur réglée pour garder les périodes propres de chaque classe
+     (pilonnement ≈ 1,4 s Mini / 2,3 s IMOCA, roulis plus lent) ; le tirant d'eau moyen vaut g/ω² (bateau sorti de l'eau → chute libre).
+     Amortissement par rapport à l'eau qui bouge (vitesse de la surface à chaque tranche), seulement là où la coque est dans l'eau.
+     L'étrave plonge dans la crête et ressort, le tableau décroche dans le creux, la coque se pose de travers sur une pente de vague.
+     Vague propre : à la vitesse de carène l'étrave monte sur sa vague et l'arrière s'assied dans le creux ; au-delà, l'eau porte le fond
+     arrière (planing) et le bateau se soulève et se remet à plat. Claquements : une tranche avant qui rentre vite dans l'eau. */
+  const Ed = M.E && M.E.length === NP && rdt > 0 ? M.E.map((q, i) => clamp((E[i] - q) / rdt, -12, 12)) : new Float32Array(NP); M.E = E; M.hmP = hm;
+  if (!M.out || M.out.length !== ST.n) M.out = new Uint8Array(ST.n);
+  const Vb = (b.dspd || 0) * 0.5144, Lw = fp ? fp.L : 18 * v.cd.k, Fn = Vb / Math.sqrt(9.81 * Lw), hump = smooth(0.24, 0.42, Fn) * (1 - smooth(0.55, 0.9, Fn)) * (1 - hullUp);
+  const ownA = hump * 0.1 * Vb * Vb / (2 * 9.81), plan = (cd.tri ? 0.08 : cd.imoca ? 0.18 : 0.32) * smooth(0.5, 1.15, Fn) * (1 - hullUp);
+  let vImp = 0;
   for (let k = 0, n = Math.ceil(rdt / 0.01), dt = rdt / Math.max(1, n); k < n; k++) {
-    const omH = om * (1 - 0.3 * Math.min(1, b.lift / 1.2)), G = 9.81, h0 = G / (omH * omH), hmk = hm + vw * (dt * (k + 1) - rdt), d = hmk - M.y; // d > 0 : coque enfoncée sous sa flottaison
-    const air = -d > h0; if (M.air && !air && M.vy - vw < vImp) vImp = M.vy - vw; M.air = air;
-    if (air) M.vy -= G * dt; else M.vy += (omH * omH * d * (d > 0 ? Math.min(3, 1 + 2.5 * d / h0) : 1) - 2 * 0.6 * omH * (M.vy - vw)) * dt; // raideur plafonnée (stabilité), amortissement ζ 0,6 (réglé au banc : enfoncement ÷ 2,5, vols et claquements seulement vite contre la mer)
-    M.y += M.vy * dt;
-    if (air) M.vp += (-0.05 - 0.6 * M.vp) * dt; else M.vp += (om * om * 1.1 * (tP - M.p) - 2 * 0.28 * om * (M.vp - vwP)) * dt; M.p += M.vp * dt;
-    M.vr += (omR * omR * (tR - M.r) - 2 * zR * omR * M.vr) * dt; M.r += M.vr * dt;
+    const omH = om * (1 - 0.3 * Math.min(1, b.lift / 1.2)), om2 = omH * omH, h0 = 9.81 / om2, tau = dt * (k + 1) - rdt, omP = omH * 1.05, omRr = omR;
+    let Fh = 0, Mp = 0, Mr = 0, wet = 0;
+    for (let i = 0; i < ST.n; i++) { const sI = ST.s[i] - ST.sb, dr = ST.dr[i] * h0, fb = ST.fb[i] * h0, Wi = ST.W[i] / 2, u = ST.u[i];
+      const own = ownA * (u < 0.2 ? 1 - u / 0.2 * 0.6 : u > 0.62 ? -smooth(0.62, 0.95, u) : 0.4 * (1 - (u - 0.2) / 0.42));
+      let inAny = 0;
+      for (let k2 = 0; k2 < 2; k2++) { const sg = k2 ? 1 : -1, tI = ST.t[i] * sg, e = E[i * 2 + k2] + Ed[i * 2 + k2] * tau + own;
+        const z = M.y + sI * M.p + tI * M.r, d = e - z, rel = M.vy + sI * M.vp + tI * M.vr - Ed[i * 2 + k2], c = d > -dr;
+        const f = Wi * om2 * clamp(d, -dr, fb) * (d > 0 ? Math.min(2.5, 1 + 1.5 * d / h0) : 1) + (c ? Wi * 9.81 * plan * smooth(0.25, 0.55, u) * 1.6 : 0);
+        Fh += f; Mp += f * sI; Mr += f * tI;
+        if (c) { inAny = 1; wet += Wi; Fh -= Wi * 2 * 0.6 * omH * rel; Mp -= Wi * 2 * 0.3 * (om2 / omP) * rel * sI; Mr -= Wi * 2 * zR * (om2 / omRr) * rel * tI;
+          if (M.out[i] && sI > 0 && rel < vImp && b.lift < 0.6) vImp = rel; } }
+      M.out[i] = inAny ? 0 : 1; }
+    M.air = wet <= 0;
+    M.vy += Fh * dt; M.y += M.vy * dt;
+    M.vp += (Mp / ST.Rp2 * (omP * omP) / om2 - (wet > 0 ? 0 : 0.6 * M.vp)) * dt; M.p += M.vp * dt;
+    M.vr += (Mr / ST.Rr2 * (omRr * omRr) / om2 - 2 * 0.12 * omRr * M.vr) * dt; M.r += M.vr * dt;
     M.vyw += (omY * omY * (tY - M.yw) - 2 * 0.6 * omY * M.vyw) * dt; M.yw += M.vyw * dt; }
+  M.p = clamp(M.p, -0.35, 0.35); M.r = clamp(M.r, -0.45, 0.45);
   b.airT = M.air ? (b.airT || 0) + rdt : 0;
-  if (vImp < -2.2 && v.root.visible) hullSlam(b, clamp((-vImp - 1.5) / 4, 0.3, 1.6), px, pz, fx, fz, rx, rz, M);
-  // assiette avec la vitesse : l'étrave se lève à l'approche de la vitesse de carène (≈ 2° en Mini, 1° en IMOCA), puis le bateau se met à plat en planant
-  const vh = 2.43 * Math.sqrt((fp ? fp.L : 18) * 0.92), sq = (b.dspd || 0) / vh, trimS = (cd.imoca || cd.tri ? 0.016 : 0.035) * (smooth(0.55, 1.1, sq) - 0.5 * smooth(1.3, 2.0, sq)) * (1 - hullUp);
+  if (vImp < -2.4 && v.root.visible && (b.airK || 0) < 0.5) hullSlam(b, clamp((-vImp - 1.8) / 4, 0.3, 1.6), px, pz, fx, fz, rx, rz, M);
+  // bateaux à foils en vol : petits mouvements de gauche à droite — le skipper (ou le pilote) rattrape sans cesse la gîte et le cap sur le foil,
+  // le bateau se dandine un peu (roulis 1,5-3°, lacet ≈ 0,6°, glissement latéral de quelques centimètres), plus vite et plus fort dans la mer
+  // formée et quand le matossage est loin de l'idéal ; disparaît dès que la coque retouche l'eau
+  let flyR = 0, flyY = 0, flyS = 0;
+  if (hullUp > 0.05 && !b.isGhost) { const tt = realT, A = hullUp * (0.026 + 0.012 * Math.min(2, seaAmp) + 0.05 * Math.min(1, Math.abs(b.balDH || 0))) * (1 + 0.3 * smooth(18, 30, b.dspd || 0)),
+      ph = tt * (1.15 + 0.25 * Math.min(2, seaAmp));
+    flyR = A * (0.62 * Math.sin(ph + sd0) + 0.28 * Math.sin(ph * 2.37 + sd0 * 1.7) + 0.18 * Math.sin(ph * 0.53 + sd0 * 3.1));
+    flyY = A * 0.32 * (0.7 * Math.sin(ph - 0.9 + sd0) + 0.3 * Math.sin(ph * 1.71 + sd0 * 2.2));
+    flyS = A * 4.5 * (v.cd.k || 1) * Math.sin(ph - 0.5 + sd0); }
+  // plan d'eau sous la coque du joueur (moyenne, pente avant/arrière et transversale) : bande mouillée à la flottaison
+  if (b.isPlayer) { let sF = 0, nF = 0, tA = 0; for (let i = 0; i < ST.n; i++) { if (ST.u[i] < 0.34) { sF += ST.s[i]; nF++; } } const sBow = sF / Math.max(1, nF); sF = 0; nF = 0;
+    for (let i = 0; i < ST.n; i++) { if (ST.u[i] > 0.66) { sF += ST.s[i]; nF++; } tA += ST.t[i] / ST.n; } const sSt = sF / Math.max(1, nF), gF = (hb - hs) / Math.max(1, sBow - sSt), gR = (hr - hl) / Math.max(0.5, 2 * tA);
+    const gx = fx * gF + rx * gR, gz = fz * gF + rz * gR, on = hullUp < 0.6 && !M.air ? 1 : 0;
+    WETU.uWL.value.set(hm - px * gx - pz * gz - 0.04, gx, gz, on); }
   // en vol : légère respiration de la hauteur et de l'assiette (réglage du foil et du safran)
   const flyW = b.lift > 0.3 ? Math.sin(realT * 2.4 + sd0) * (0.04 * b.lift) : 0, flyP = b.lift > 0.3 ? Math.sin(realT * 2.4 + sd0 + 1.2) * 0.004 * Math.min(1, b.lift) : 0;
   // vibration du coup de bélier (déclenchée par boatSpray), 9 Hz, amortie en 0,4 s
   M.shu = Math.max(0, M.shu - rdt * 2.5); const shake = M.shu > 0 ? Math.sin(realT * 57) * 0.006 * M.shu * M.shu : 0;
   // trimaran : le bateau gîte autour du flotteur sous le vent (qui porte), pas autour de la coque centrale — on relève le tout juste assez
   // pour que le fond du flotteur sous le vent reste au plus ≈ 0,55 m sous sa vague ; la coque centrale décolle (comme sur les photos), la gîte est inchangée
-  const y0 = M.y * dampY + b.lift + flyW - 0.1;
+  const y0 = (M.y - ST.sb * M.p) * dampY + b.lift + flyW - 0.1;
   if (cd.tri) { const roll = M.r * damp + b.heel * D2R, xl = -Math.sign(roll || 1) * O50_X, hf = seaSurf(px + rx * xl, pz + rz * xl),
       bot = y0 - O50_X * Math.abs(Math.sin(roll)) - 0.3 * Math.cos(roll), tgt = Math.max(0, hf - 0.55 - bot);
     b.triL = (b.triL || 0) + (tgt - (b.triL || 0)) * Math.min(1, rdt * (tgt > (b.triL || 0) ? 6 : 2)); } else b.triL = 0;
-  v.root.position.set(px, y0 + b.triL, pz);
-  v.root.rotation.set(M.p * damp + b.lift * 0.025 - (b.surfF - 1) * 0.12 + (b.pitchV || 0) + trimS + flyP + shake, -h + M.yw * (1 - 0.6 * hullUp), M.r * damp + b.heel * D2R + shake * 0.5);
+  v.root.position.set(px + rx * flyS, y0 + b.triL, pz + rz * flyS);
+  v.root.rotation.set(M.p * damp + b.lift * 0.025 - (b.surfF - 1) * 0.12 + (b.pitchV || 0) + flyP + shake, -h + M.yw * (1 - 0.6 * hullUp) + flyY, M.r * damp + b.heel * D2R + flyR + shake * 0.5);
   if (b.crashFx > 0.98 && !b.crashShown) { b.crashShown = true; crashSplash(b, px, pz, fx, fz, rx, rz); } else if (b.crashFx < 0.5) b.crashShown = false;
   if (!b.isGhost && V_MASK_ON && v.maskKey !== (v.stl || 'param')) waterMask(v, MASK_Y[CLS.id] || 0.5);
   if (!b.isGhost && Math.hypot(px - camera.position.x, pz - camera.position.z) < 900) bowImpact(b, v, M, fp, px, pz, fx, fz, rx, rz, rdt);
@@ -8257,7 +8317,7 @@ function updateBoatVisual(b, rdt) {
     v.mainMesh.material.emissiveIntensity = bl * 0.6; v.heads.forEach(h => { if (h.visible) h.material.emissiveIntensity = bl; });
   }
   // vague d'étrave le long de la coque
-  const bw = v.bowWave.material.uniforms; const air = b.airK || 0; bw.uH.value = clamp((b.dspd - 3 * cd.k) * 0.075, 0, 1.7) * cd.bw * (1 - Math.min(0.65, b.lift * 0.7)) * (1 - air); bw.uStr.value = clamp((b.dspd - 2 * cd.k) / (9 * cd.k + 2), 0, 1) * (1 - air) ** 2; v.bowWave.visible = air < 0.97; bw.uOdo.value = b.odo; bw.uTime.value = realT;
+  const bw = v.bowWave.material.uniforms; const air = b.airK || 0; bw.uH.value = clamp((b.dspd - 3 * cd.k) * 0.075, 0, 1.7) * cd.bw * (1 - Math.min(0.65, b.lift * 0.7)) * (1 - air); bw.uStr.value = clamp((b.dspd - 2 * cd.k) / (9 * cd.k + 2), 0, 1) * (1 - air) ** 2; v.bowWave.visible = air < 0.97; bw.uOdo.value = b.odo; bw.uTime.value = realT; if (b.isPlayer) WETU.uWLb.value = bw.uH.value * 0.45;
   if (v.foilRetry) v.foilRetry(); // R30 : foils IMOCA posés dès que le modèle arrive
   if (v.foilPos) { const F = v.foilPos; v.foilS.position.set(F[0] - F[3] * (1 - b.foilS), F[1] + F[4] * (1 - b.foilS), F[2]); v.foilP.position.set(-(F[0] - F[3] * (1 - b.foilP)), F[1] + F[4] * (1 - b.foilP), F[2]); }
   else if (cd.foils) { const k = cd.k; v.foilS.position.set((2.3 - 2.1 * (1 - b.foilS)) * k, (0.3 + 2.0 * (1 - b.foilS)) * k, -1.7 * k); v.foilP.position.set((-2.3 + 2.1 * (1 - b.foilP)) * k, (0.3 + 2.0 * (1 - b.foilP)) * k, -1.7 * k); }
