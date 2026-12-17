@@ -446,6 +446,79 @@ body.mobile .card.rx{height:auto;max-height:calc(100dvh - 32px);overflow:auto;di
 #overlay .cosB.on{background:rgba(255,122,61,.22);border-color:var(--acc)}
 /* progression */
 #overlay .pgHead{border-color:var(--ln2);border-top:3px solid var(--acc);background:rgba(6,26,41,.7)}#overlay .pgHead b{font-size:26px}#overlay .pgGrid section{border-color:var(--ln2);border-radius:14px}#overlay .pgGrid h3{margin-top:0}#overlay .achG{font:700 19px 'Barlow Condensed',system-ui,sans-serif;color:#e7f2fa}
+
+/* ===== Interface « Course » (ordinateur) : bandeau en haut, instruments en ligne, écoute, barre de commandes, menu ⋯ ===== */
+#hstrip,#rChip,#rkMini,#sheetP,#moreM,#manW,.h2only,.ckOnly{display:none}body:not(.hud2) #bc .h2only,body:not(.hud2) #bc .ckOnly{display:none!important}
+body.hud2 #hstrip{display:flex;position:fixed;left:0;right:0;top:0;height:36px;z-index:6;align-items:center;padding:0 6px 0 2px;background:linear-gradient(rgba(6,16,25,.88),rgba(6,16,25,.7));border-bottom:1px solid rgba(127,163,189,.25);font-size:13px;color:#e8f4ff}
+#hsL{display:flex;align-items:center;height:100%;overflow:hidden;min-width:0;cursor:pointer;flex:0 1 auto}
+#hsL .it{display:flex;align-items:center;gap:6px;padding:0 11px;height:100%;border-right:1px solid rgba(127,163,189,.18);white-space:nowrap}
+#hsL .it b{color:#fff;font-weight:700}#hsL .k{color:#8fb3cc;font-size:11px;text-transform:uppercase;letter-spacing:.06em}#hsL .m{color:#9fc0d6}
+#hsL:hover .it{background:rgba(127,163,189,.05)}
+#hstrip .sp{flex:1}
+#hsR{display:flex;align-items:center;gap:4px;height:100%;flex:none}
+#hsR .accel{margin:0 6px 0 0;width:auto;gap:3px;position:relative}#hsR .accel>span{display:none}#hsR .accel button{flex:none;padding:3px 8px}#hsR .accel:not(:hover) button:not(.on){display:none}#hsR .accel button.on:after{content:' ▾';font-size:9px}#hsR .accel:hover button.on:after{content:''}
+#hsR>button{padding:3px 8px;font-size:13px}
+body.hud2 #tl{display:none;top:46px;width:300px;max-height:calc(100vh - 250px);overflow:auto}
+body.hud2.tlOpen #tl,body.hud2.rtOpen #tl{display:block}
+body.hud2.rtOpen:not(.tlOpen) #tl>.title,body.hud2.rtOpen:not(.tlOpen) #tlBody,body.hud2.rtOpen:not(.tlOpen) #tl>#board,body.hud2.rtOpen:not(.tlOpen) #trainBox{display:none}
+body.hud2.rtOpen:not(.tlOpen) #tl{top:94px}
+body.hud2 #rChip{display:flex;position:fixed;top:46px;left:12px;align-items:center;gap:9px;padding:6px 10px;font-size:13px;max-width:min(620px,calc(100vw - 360px));z-index:3;white-space:nowrap;overflow:hidden}
+#rChip .m{color:#9fc0d6;overflow:hidden;text-overflow:ellipsis}#rChip button{padding:3px 9px}#rChip .x{cursor:pointer;color:#8fb3cc;padding:0 4px}
+body.hud2.tlOpen #rChip{display:none}
+body.hud2 #tr{top:46px;width:300px}
+body.hud2 #tr:not(.big) #map{height:180px}
+body.hud2 #tr:not(.big) #legend,body.hud2 #tr:not(.big) .maptools label.fc{display:none}
+body.hud2 #bl{left:50%;transform:translateX(-50%);bottom:124px;width:auto;padding:5px}
+body.hud2 #bl .sub{display:none}
+body.hud2 #bl .inst{display:flex;gap:5px}
+body.hud2 #bl .inst>div{min-width:96px;padding:4px 12px 5px;border-radius:9px;background:rgba(127,163,189,.09)}
+body.hud2 #bl .inst span{font-size:27px;font-weight:800;line-height:1.05}
+body.hud2 #bl .inst>div.twd{display:none}
+#iPolC{display:none}body.hud2 #iPolC{display:block}#iPolC i{display:block;height:4px;border-radius:3px;background:#24384a;margin-top:3px;overflow:hidden}#iPolC i b{display:block;height:100%;border-radius:3px;background:#3dff9a}
+body.hud2 #bc{width:auto;max-width:calc(100vw - 24px);display:flex;align-items:center;gap:6px;padding:7px 10px;bottom:12px;flex-wrap:nowrap}
+body.hud2 #bc>.line,body.hud2 #frWrap>.line{margin:0;flex-wrap:nowrap}body.hud2 #bc button{white-space:nowrap}body.hud2 #mcBtn{top:46px;left:auto;right:324px;transform:none}
+body.hud2 #bc>.line.h2only{display:flex}
+body.hud2 #bc .lbl{margin:0 2px 0 6px}
+body.hud2 #frWrap{display:flex;gap:10px;align-items:center}
+body.hud2 #dSails .sails{display:flex;gap:4px;margin:0}body.hud2 #dSails .sails button{padding:5px 9px;white-space:nowrap}
+body.hud2 #steerBtns,body.hud2 #dSails,body.hud2 #frWrap{padding-right:8px;border-right:1px solid rgba(127,163,189,.25)}
+body.hud2 #camLine,body.hud2 #steerLine,body.hud2 #mquick,body.hud2 #msails,body.hud2 #balLine,body.hud2 #bc .mtabs{display:none!important}
+body.hud2.balp #balP #balLine{display:grid!important}
+body.hud2 #foilHint{margin:0;padding:6px 14px;border-radius:18px;font-size:12.5px;background:rgba(8,22,36,.78);border:1px solid rgba(127,163,189,.3);color:#cfe3f2;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+body.hud2 #foilHint.warn{background:rgba(60,40,8,.85);border-color:#ffd166;color:#ffe3a1}
+body.hud2 #manW{display:flex;flex-direction:column;align-items:center;gap:5px;position:fixed;top:46px;left:50%;transform:translateX(-50%);width:min(720px,calc(100vw - 720px));min-width:380px;z-index:3;text-align:center;pointer-events:none}body.hud2 #manW>*{pointer-events:auto}body.hud2 #manW #man{width:380px;margin:0}
+body.hud2 #manW #man{display:none;background:rgba(8,22,36,.8);border:1px solid rgba(127,163,189,.3)}body.hud2 #manW #man.act{display:block}
+body.hud2 #rnext{width:420px;margin:0}
+body.hud2 #sheetP{display:flex;position:fixed;left:50%;transform:translateX(-50%);bottom:74px;align-items:center;gap:10px;padding:5px 12px;width:min(780px,calc(100vw - 24px))}
+#sheetP #trimLine{display:flex;flex:1;align-items:center;gap:7px;margin:0}#sheetP .trimwrap{flex:1}#sheetP #trim{margin:0}#sheetP #trimOpt{top:-8px}
+#sheetP #loadLine{display:flex;align-items:center;gap:6px;margin:0;flex:0 0 190px}#sheetP #gLd{flex:1}
+#sheetP #aTrim{padding:4px 9px;white-space:nowrap}
+body.hud2 #br{display:none;top:258px;bottom:auto;right:12px}
+body.hud2.polOpen #br,body.hud2.trainM #br{display:block}
+body.hud2 #boardP{display:none!important;left:12px!important;bottom:178px;width:280px!important;z-index:4}
+body.hud2.bdOpen #boardP{display:block!important}
+body.hud2.raceM #rkMini{display:block;position:fixed;left:12px;bottom:124px;width:210px;padding:7px 11px;font-size:13px;cursor:pointer}
+#rkMini .k{font-size:10.5px;color:#8fb3cc;letter-spacing:.06em;margin-bottom:2px}#rkMini div.r{display:flex;justify-content:space-between;gap:8px}#rkMini div.r.me b{color:#fff}#rkMini div.r:not(.me){color:#9fc0d6}
+body.hud2.balp #balP{display:block;left:auto!important;right:12px;bottom:124px;width:290px!important}
+body.hud2.moreOpen #moreM{display:block;position:fixed;bottom:74px;right:12px;width:320px;z-index:7;padding:10px 12px}
+#moreM h4{font-size:10.5px;letter-spacing:.09em;color:#8fb3cc;text-transform:uppercase;margin:9px 0 5px}#moreM h4:first-child{margin-top:0}
+#moreM .row2{display:flex;gap:5px;flex-wrap:wrap}#moreM .row2 button{flex:1 1 auto;padding:5px 8px}
+#moreM .tg{display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-bottom:1px solid rgba(127,163,189,.12);cursor:pointer}
+#moreM .tg kbd{font-size:10px;border:1px solid rgba(255,255,255,.35);border-radius:4px;padding:0 4px;margin-left:5px;color:#cfe3f2}
+#moreM .sw{width:34px;height:18px;border-radius:9px;background:#33495c;position:relative;flex:none}#moreM .sw:after{content:"";position:absolute;left:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:left .15s}
+#moreM .tg.on .sw{background:#2b8ee8}#moreM .tg.on .sw:after{left:18px}
+#moreM .row2 button.on{background:#2b8ee8;color:#fff}
+#moreB{padding:5px 12px;font-weight:800}body.moreOpen #moreB{background:#2b8ee8;color:#fff}
+#ckHint{font-size:11px;color:#8fb3cc;white-space:nowrap;margin-left:4px}
+/* immersion : bandeau et alertes seulement (Tab pour tout afficher) */
+body.hud2.imm #bl,body.hud2.imm #tr,body.hud2.imm #rkMini,body.hud2.imm #rChip,body.hud2.imm #sheetP,body.hud2.imm #bc,body.hud2.imm #balP{display:none!important}
+/* caméra cockpit : on retire ce que les écrans de bord affichent déjà (vitesse, vent, angles, polaire, carte) */
+body.hud2.ckp #tr:not(.big){opacity:0;pointer-events:none}
+body.hud2.ckp #bl,body.hud2.ckp #rkMini,body.hud2.ckp #rChip,body.hud2.ckp #br{display:none!important}
+body.hud2:not(.ckp) #ckBtns{display:none!important}body.hud2.ckp #bc .ckOnly{display:flex}body.hud2.ckp #ckHint{display:inline}
+body.hud2.ckp:not(.ckS) #dSails,body.hud2.ckp:not(.ckF) #foilLine,body.hud2.ckp:not(.ckR) #reefLine{display:none!important}
+body.hud2.ckp.ckS #ckS,body.hud2.ckp.ckF #ckF,body.hud2.ckp.ckR #ckR{background:#2b8ee8;color:#fff}
+body.hud2.ckp #balP{bottom:124px}
 </style>
 </head>
 <body>
@@ -486,8 +559,9 @@ body.mobile .card.rx{height:auto;max-height:calc(100dvh - 32px);overflow:auto;di
     <div><small>CAP</small><span id="iHdg">0°</span></div>
     <div><small>TWA</small><span id="iTwa">0°</span></div>
     <div><small>VENT (TWS)</small><span id="iTws">0.0</span><em>nd</em></div>
-    <div><small>DIR. VENT (TWD)</small><span id="iTwd">0°</span></div>
+    <div class="twd"><small>DIR. VENT (TWD)</small><span id="iTwd">0°</span></div>
     <div><small id="iVLbl">VMG</small><span id="iVmg">0.0</span><em>nd</em></div>
+    <div id="iPolC"><small>POLAIRE</small><span id="iPol">–</span><i><b id="iPolB"></b></i></div>
   </div>
   <div class="sub"><span>Allure : <b id="iAll">–</b></span><span>Perf. : <b id="iPerf">–</b></span></div>
   <div class="sub"><span>Gîte : <b id="iHeel">–</b></span><span>Pression : <b id="iBaro">–</b></span></div>
@@ -506,6 +580,8 @@ body.mobile .card.rx{height:auto;max-height:calc(100dvh - 32px);overflow:auto;di
   </div>
   <div class="line mob" id="mquick"><button id="qAdv">🧭 –</button><button id="qPilot">🤖 Pilote</button><button id="qAcc">⏩ –</button></div>
   <div class="line mob" id="msails"></div>
+  <div class="line h2only" id="dSails"><span class="lbl">VOILE</span></div>
+  <div class="line h2only ckOnly" id="ckBtns"><button id="ckS">⛵ Voiles ▴</button><button id="ckF">Foils ▴</button><button id="ckR">Ris ▴</button></div>
   <div id="frWrap"><div class="line" id="foilLine">
     <span class="lbl">FOILS</span>
     <button class="foil" id="foilP" title="Foil bâbord (B)">Bâbord ▲</button>
@@ -549,6 +625,7 @@ body.mobile .card.rx{height:auto;max-height:calc(100dvh - 32px);overflow:auto;di
   <div id="rnext"></div>
   <div id="man"><div id="manbar"></div><span id="mantxt">Aucune manœuvre en cours</span></div>
   <div id="manq"></div><button id="manCancel" style="display:none;font-size:10.5px;padding:2px 8px;margin-top:3px">Annuler la dernière en file</button>
+  <div class="line h2only" id="moreLine"><button id="moreB" title="Réglages, assistances et affichage">⋯</button><span id="ckHint" class="ckOnly">Tab : tout afficher</span></div>
   <div class="line mob mtabs">
     <button id="tabFold" title="Réduire / agrandir les commandes">▾<small>Réduire</small></button><button id="tabCourse">📋<small>Course</small></button><button id="tabSails">⛵<small>Réglages</small></button><button id="tabMap">🗺<small>Carte</small></button><button id="tabCam">🎥<small>Caméra</small></button><button id="tabPause">⏯<small>Pause</small></button><button id="tabMenu">☰<small>Menu</small></button><button id="tabDesk">🖥<small>PC</small></button>
   </div>
@@ -574,6 +651,9 @@ body.mobile .card.rx{height:auto;max-height:calc(100dvh - 32px);overflow:auto;di
 </div>
 
 <div id="mstrip"></div>
+<div id="hstrip"><div id="hsL" title="Détail de la course"></div><div class="sp"></div><div id="hsR"></div></div>
+<div id="rChip" class="panel"></div><div id="rkMini" class="panel" title="Classement complet"></div>
+<div id="sheetP" class="panel"></div><div id="manW"></div><div id="moreM" class="panel"></div>
 <div id="shoreWarn"></div><div id="toast"></div>
 <div id="pause">PAUSE</div>
 <button id="mcBtn" style="display:none" title="Caméra de mât en grand (Maj+C)">📡 Caméra de mât</button>
@@ -5968,7 +6048,7 @@ addEventListener('keydown', e => {
   if (e.key === 'F8') { e.preventDefault(); pfToggle(); return; }
   if (e.target.tagName === 'INPUT' && e.target.type === 'range' && e.key.startsWith('Arrow')) e.target.blur();
   const k = e.key.toLowerCase();
-  if (['arrowleft', 'arrowright', 'arrowup', 'arrowdown', ' '].includes(k)) e.preventDefault();
+  if (['arrowleft', 'arrowright', 'arrowup', 'arrowdown', ' ', 'tab'].includes(k)) e.preventDefault();
   keys[k] = true; keys.shift = e.shiftKey;
   if (e.repeat) return;
   if (AUD.on) initAudio();
@@ -5986,6 +6066,7 @@ addEventListener('keydown', e => {
     case 'k': if (ROUTE.nodes) applyAdvice(); break;
     case 'x': setSound(!AUD.on); break; case 'j': setCycle(!ENV.cycle); break;
     case 'c': if (e.shiftKey && mcAvail()) setMcFull(!MCF.on); else toggleCam(); break; case 'm': toggleMapBig(); break; case 'p': togglePause(); break;
+    case 'tab': hud2Tab(); break;
     case 'h': case '?': showHelp(); break; case 'escape': if (ROUTE.pick || ROUTE.pickVia) { ROUTE.pick = false; ROUTE.pickVia = false; } else if (MENU_VIEW === 'pause' && running && !$('overlay').classList.contains('hide')) { $('overlay').classList.add('hide'); paused = false; } else showMenu(); break;
     case '+': case '=': setAccel(ACCELS[Math.min(ACCELS.length - 1, ACCELS.indexOf(accel) + 1)]); break;
     case '-': case '_': setAccel(ACCELS[Math.max(0, ACCELS.indexOf(accel) - 1)]); break;
@@ -6027,6 +6108,79 @@ $('qAcc').onclick = () => { buzz(12); const i = ACCELS.indexOf(accel); setAccel(
 $('rnext').onclick = () => { if (!isMobile()) return; buzz(15); if (RALERT.nowState) doTack(); else applyAdvice(); };
 $('tabCam').onclick = () => toggleCam(); $('tabPause').onclick = () => togglePause(); $('tabMenu').onclick = () => showMenu();
 $('helpBtn').onclick = () => showHelp(); $('menuBtn').onclick = () => showMenu(); $('sndBtn').onclick = () => setSound(!AUD.on); $('dnBtn').onclick = () => setCycle(!ENV.cycle); $('dnBtn').style.opacity = ENV.cycle ? 1 : 0.5; $('sndBtn').textContent = AUD.on ? '🔊' : '🔇';
+/* ===== Interface « Course » sur ordinateur =====
+   Trois vues (menu ⋯) : Course (par défaut), Complet (l'ancienne disposition), Immersion (bandeau et alertes). Tab affiche tout / revient.
+   En caméra cockpit, on retire ce que les écrans de bord montrent déjà. Les éléments existants sont déplacés (mêmes boutons, mêmes réglages)
+   et remis à leur place d'origine en vue Complet ou sur téléphone. */
+const H2 = { v: 'course', tab: false, on: false, sig: '', homes: null };
+try { const v = localStorage.getItem('gl3d_hudv'); if (['course', 'full', 'imm'].includes(v)) H2.v = v; } catch (e) {}
+const H2_MOVES = [['accel', 'hsR'], ['mobBtn', 'hsR'], ['dnBtn', 'hsR'], ['sndBtn', 'hsR'], ['menuBtn', 'hsR'], ['helpBtn', 'hsR'], ['sails', 'dSails'], ['trimLine', 'sheetP'], ['loadLine', 'sheetP'], ['aTrim', 'sheetP'], ['foilHint', 'manW'], ['man', 'manW'], ['manq', 'manW'], ['manCancel', 'manW'], ['rnext', 'manW']];
+function hud2Move(on) {
+  if (!H2.homes) H2.homes = H2_MOVES.map(([id]) => { const el = $(id); return { el, p: el.parentNode, n: el.nextSibling }; });
+  if (on) H2_MOVES.forEach(([id, to]) => { const el = $(id); if (el.parentNode !== $(to)) $(to).appendChild(el); });
+  else for (let i = H2.homes.length - 1; i >= 0; i--) { const h = H2.homes[i]; if (h.el.parentNode !== h.p) h.p.insertBefore(h.el, h.n && h.n.parentNode === h.p ? h.n : null); }
+}
+function hud2Apply() {
+  const B = document.body, mob = isMobile(), ck = cam.mode === 'cabin', run = typeof running !== 'undefined' && running;
+  let v = H2.v; if (H2.tab && !ck) v = v === 'full' ? 'course' : 'full';
+  const on = !mob && v !== 'full', sig = [on, v, ck, H2.tab, MODE, CLS.id].join('|'); if (sig === H2.sig) return; H2.sig = sig;
+  if (on !== H2.on) { hud2Move(on); H2.on = on; }
+  B.classList.toggle('hud2', on); B.classList.toggle('imm', on && v === 'imm'); B.classList.toggle('ckp', on && ck && !H2.tab); B.classList.toggle('raceM', MODE === 'race'); B.classList.toggle('trainM', MODE !== 'race');
+  if (!on) B.classList.remove('tlOpen', 'rtOpen', 'polOpen', 'bdOpen', 'moreOpen');
+  $('ckHint').textContent = T('Tab : tout afficher', 'Tab: show all');
+  if (run) setTimeout(() => dispatchEvent(new Event('resize')), 0); // la carte et les panneaux se replacent
+}
+function hud2Tab() { if (isMobile()) return; H2.tab = !H2.tab; H2.sig = ''; hud2Apply(); toast(H2.tab ? T('Interface complète (Tab pour revenir)', 'Full interface (Tab to go back)') : T('Interface réduite', 'Compact interface'), 1100); }
+function hud2SetView(v) { H2.v = v; H2.tab = false; H2.sig = ''; try { localStorage.setItem('gl3d_hudv', v); } catch (e) {} hud2Apply(); hud2Menu(); }
+function hud2Menu() {
+  const M = $('moreM'), tg = (id, lbl, key, on) => `<div class="tg${on ? ' on' : ''}" data-h2="${id}"><span>${lbl}${key ? `<kbd>${key}</kbd>` : ''}</span><span class="sw"></span></div>`;
+  M.innerHTML = `<h4>${T('Assistances', 'Assists')}</h4>` + tg('aSail', T('Voile auto', 'Auto sail'), 'A', player.autoSail) + (noFoil() ? '' : tg('aFoil', T('Foils auto', 'Auto foils'), 'G', player.autoFoil))
+    + (CLS.foils ? tg('balAuto', T('Matossage auto', 'Auto stacking'), 'U', player.autoBal) : '') + tg('rFollow', T('Pilote routeur', 'Router autopilot'), 'L', !!ROUTE.follow)
+    + `<h4>${T('Caméra', 'Camera')}</h4><div class="row2"><button data-h2="camBtn">🎥 ${$('camBtn').textContent.replace(/^🎥\s*/, '')}</button><button data-h2="zIn">＋</button><button data-h2="zOut">－</button></div>`
+    + `<h4>${T('Afficher', 'Show')}</h4><div class="row2"><button data-h2t="polOpen">📈 ${T('Polaire', 'Polar')}</button>${MODE === 'race' ? `<button data-h2t="bdOpen">🏆 ${T('Classement', 'Standings')}</button>` : ''}<button data-h2="mapBig">🗺 ${T('Grande carte', 'Big map')}</button><button data-h2t="tlOpen">📋 ${T('Détail course', 'Race details')}</button></div>`
+    + `<h4>${T('Vue', 'View')}</h4><div class="row2">${[['course', T('Course', 'Race')], ['full', T('Complet', 'Full')], ['imm', T('Immersion', 'Immersion')]].map(([k, l]) => `<button data-h2v="${k}" class="${H2.v === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  M.querySelectorAll('[data-h2t]').forEach(b => b.classList.toggle('on', document.body.classList.contains(b.dataset.h2t)));
+}
+$('moreM').addEventListener('click', e => { const t = e.target.closest('[data-h2],[data-h2t],[data-h2v]'); if (!t) return;
+  if (t.dataset.h2) $(t.dataset.h2).click(); else if (t.dataset.h2t) document.body.classList.toggle(t.dataset.h2t); else if (t.dataset.h2v) { hud2SetView(t.dataset.h2v); return; }
+  if (t.dataset.h2t === 'polOpen' || t.dataset.h2t === 'tlOpen') setTimeout(() => dispatchEvent(new Event('resize')), 0);
+  setTimeout(hud2Menu, 30); });
+$('moreB').onclick = e => { e.stopPropagation(); document.body.classList.toggle('moreOpen'); hud2Menu(); };
+addEventListener('pointerdown', e => { if (document.body.classList.contains('moreOpen') && !e.target.closest('#moreM,#moreB')) document.body.classList.remove('moreOpen'); }, true);
+$('hsL').onclick = () => { document.body.classList.toggle('tlOpen'); document.body.classList.remove('rtOpen'); };
+$('rkMini').onclick = () => document.body.classList.toggle('bdOpen');
+$('rChip').onclick = e => { if (e.target.closest('#rcApply')) { if (ROUTE.nodes) applyAdvice(); else $('rFinish').click(); return; } document.body.classList.toggle('rtOpen'); };
+['ckS', 'ckF', 'ckR'].forEach(id => $(id).onclick = () => { const B = document.body, on = !B.classList.contains(id); B.classList.remove('ckS', 'ckF', 'ckR'); B.classList.toggle(id, on); });
+function hud2Update(w, twa, a, adv) {
+  hud2Apply(); if (!H2.on) return;
+  $('ckF').style.display = noFoil() ? 'none' : ''; $('ckR').style.display = CLS.reef ? '' : 'none';
+  const it = (h, cls) => `<div class="it${cls ? ' ' + cls : ''}">${h}</div>`, title = $('tlTitle').textContent || '';
+  let h = it(`<span class="k">${CLS.name}</span><b>${title.length > 38 ? title.slice(0, 37) + '…' : title}</b>`);
+  if (MODE === 'race') {
+    const st = standings(), r = st.indexOf(player) + 1, d = dtf(player), nmk = curMarks()[player.mi];
+    const nb = r > 1 ? st[r - 2] : st[r], gap = nb ? Math.abs(dtf(nb) - d) : 0;
+    h += it(`⏱ <b>${fmtRace(player.finished ? player.finishT : gameT)}</b>`) + it(`🏆 <b>${ord(r)} / ${active.length}</b>${nb ? ` <span class="m">${nb.name} ${r > 1 ? '−' : '+'}${gap.toFixed(1)} nm</span>` : ''}`)
+      + (nmk ? it(`🏁 <b>${mN(nmk).split(' · ')[0]} · ${gcDist(player.lat, player.lon, nmk.lat, nmk.lon).toFixed(nmk.finish && d < 100 ? 1 : 0)} nm</b> <span class="m">· ${T('total', 'total')} ${player.finished ? '✓' : d.toFixed(0) + ' nm'}</span>`) : it(`🏁 <b>${T('Arrivé ✓', 'Finished ✓')}</b>`));
+    const S = seaState(); h += it(`<b>${weatherTxt()}</b>`) + it(`🌊 <b>${S.H.toFixed(1)} m · ${S.T.toFixed(0)} s</b>`);
+    const sLeft = Math.max(0, FC.nextReal - realRaceT); h += it(`<span class="m">📡 run n°${FC.n} · ${DAILY.on ? fmtRace(FC.nextGame) : Math.floor(sLeft / 60) + ':' + String(Math.floor(sLeft % 60)).padStart(2, '0')}</span>`);
+    const me = st[r - 1]; $('rkMini').innerHTML = `<div class="k">${T('CLASSEMENT', 'STANDINGS')} ▸</div>` + [st[0] === me ? null : st[0], st[r - 2] && st[r - 2] !== st[0] ? st[r - 2] : null, me, st[r]].filter(Boolean).slice(0, 3)
+      .map(b => `<div class="r${b.isPlayer ? ' me' : ''}"><span>${st.indexOf(b) + 1}. ${b.isPlayer ? `<b>${T('Vous', 'You')}</b>` : b.name}</span><span>${b.finished ? '✓' : b === st[0] ? dtf(b).toFixed(0) + ' nm' : '+' + (dtf(b) - dtf(st[0])).toFixed(1)}</span></div>`).join('');
+  } else { const left = TRAIN_BUOYS.filter(b => !b.done); h += it(`⏱ <b>${fmtClock(gameT)}</b>`) + it(`🟠 <b>${TRAIN_BUOYS.length - left.length} / ${TRAIN_BUOYS.length}</b> <span class="m">${T('bouées', 'buoys')}</span>`) + it(`<b>${weatherTxt()}</b>`); }
+  $('hsL').innerHTML = h;
+  // routeur replié
+  let rc = `🧭 <b>${T('Routeur', 'Router')}</b>`;
+  if (ROUTE.busy && !ROUTE.nodes) rc += ` <span class="m">${T('calcul…', 'computing…')}</span>`;
+  else if (ROUTE.nodes && adv) rc += ` <span class="m">${T('cap', 'hdg')} ${Math.round(adv.hdg)}° · TWA ${twaTxt(adv.twa)} · ${T('écart', 'off')} ${adv.xtrack.toFixed(MODE === 'race' ? 1 : 2)} nm${ROUTE.follow ? ' · 🤖' : ''}</span><button id="rcApply">${T('Appliquer', 'Apply')}</button>`;
+  else rc += ` <span class="m">${T('aucune route', 'no route')}</span><button id="rcApply">🏁 ${T('Calculer', 'Compute')}</button>`;
+  $('rChip').innerHTML = rc + `<span class="x">${document.body.classList.contains('rtOpen') ? '▾' : '▸'}</span>`;
+  // instruments : polaire
+  const pot = bestFull(a, w.tws), pc = pot > 0.5 ? Math.round(player.spd / pot * 100) : 0, pcC = pc >= 97 ? '#3dff9a' : pc >= 90 ? '#ffd166' : '#ff6b8a';
+  $('iPol').textContent = pc ? pc + ' %' : '–'; $('iPol').style.color = pc ? pcC : ''; $('iPolB').style.width = Math.min(100, pc) + '%'; $('iPolB').style.background = pcC;
+  // alertes : conseil foils / ris / charge en bulle au centre, en orange quand il y a quelque chose à faire
+  const fh = $('foilHint'), ht = fh.textContent || ''; fh.classList.toggle('warn', /⚠|Trop de charge|Too much load|conseillé :|Suggested|limite|limit/.test(ht)); fh.style.display = !ht || ht === '–' ? 'none' : '';
+  $('man').classList.toggle('act', !!(player.man || player.penT > 0 || player.grounded || (player.queue && player.queue.length)));
+  if (document.body.classList.contains('moreOpen') && !(H2.mt > realT - 0.5)) { H2.mt = realT; hud2Menu(); }
+}
 function cancelLastMan(b) { const r = b.queue.pop(); if (r && r.type === 'foil') { b.tgtP = b.foilP > 0.5 ? 1 : 0; b.tgtS = b.foilS > 0.5 ? 1 : 0; b.queue.forEach(q => { if (q.type === 'foil') { b.tgtP = q.P; b.tgtS = q.S; } }); } }
 $('manCancel').onclick = () => { if (player.queue.length) { cancelLastMan(player); if (DAILY.on && DAILY.log) DAILY.log.ev.push([DAILY.K, 'x']); toast('Dernière manœuvre en file annulée', 1500); } };
 $('rFinish').onclick = () => {
@@ -6471,6 +6625,7 @@ function updateRouteBanner() {
 // Classement : panneau à part, centré entre le panneau d'instruments (bas gauche) et la barre de commandes (bas centre)
 // quand l’écart fait au moins 160 px ; sinon (écran étroit, interface téléphone) il reste dans le panneau du haut.
 function placeBoard() {
+  if (document.body.classList.contains('hud2')) { const bd = $('board'), P = $('boardP'); if (bd.parentNode !== P) P.appendChild(bd); P.style.left = ''; P.style.width = ''; P.style.display = ''; P.style.maxHeight = '50vh'; P.style.overflow = 'auto'; $('boardT').textContent = T('CLASSEMENT', 'STANDINGS'); return; }
   const bd = $('board'), P = $('boardP'), bl = $('bl').getBoundingClientRect(), bc = $('bc').getBoundingClientRect();
   const gap = bc.left - bl.right - 24, fits = !document.body.classList.contains('mobile') && MODE === 'race' && bl.width > 0 && gap >= 160;
   if (fits) {
@@ -6485,6 +6640,7 @@ function placeBoard() {
 // matossage : point sur le carré, jauges d'assiette et de gîte (zone verte = réglage idéal du moment), état de vol
 // Panneau VOL entre la barre de commandes (centre) et le panneau polaire (droite) quand la place le permet (≥ 165 px)
 function placeBalP() {
+  if (document.body.classList.contains('hud2')) { const P = $('balP'), L = $('balLine'); if (L.parentNode !== P) P.appendChild(L); P.style.left = ''; P.style.width = ''; P.style.display = ''; document.body.classList.toggle('balp', !!CLS.foils); L.querySelector('.lbl').textContent = T('VOL · MATOSSAGE', 'FLIGHT · STACKING'); return !!CLS.foils; }
   const P = $('balP'), L = $('balLine'), bc = $('bc').getBoundingClientRect(), br = $('br').getBoundingClientRect(), inP = L.parentNode === P;
   if (document.body.classList.contains('mobile')) { if (L.parentNode !== $('br')) $('br').appendChild(L); document.body.classList.remove('balp'); P.style.display = 'none'; L.querySelector('.lbl').textContent = T('VOL · MATOSSAGE', 'FLIGHT · STACKING'); return false; }
   if (L.parentNode === $('br')) $('bc').insertBefore(L, $('trimLine'));
@@ -6580,6 +6736,7 @@ function updateHUD() {
   } else rt = `<span class="muted">${T('Aucune route. Calcule un routage vers la prochaine marque ou un point de la carte.', 'No route. Compute a route to the next mark or a point on the map.')}</span>`;
   $('rInfo').innerHTML = rt;
   updateRouteBanner();
+  hud2Update(w, twa, a, adv);
   $('rFollow').classList.toggle('on', ROUTE.follow); $('rApply').disabled = !ROUTE.nodes; $('rFollow').disabled = !ROUTE.nodes; $('rPick').classList.toggle('on', ROUTE.pick); $('rVia').classList.toggle('on', !!(ROUTE.pickVia || ROUTE.via));
   $('mode').textContent = player.mode === 'twa' ? `TWA ${Math.round(Math.abs(player.lockTwa))}° 🔒` : `CAP ${Math.round(player.hdg)}° 🔒`; $('mode').classList.toggle('on', player.mode === 'twa');
   $('tackBtn').textContent = a > 90 ? T('⟲ Empanner', '⟲ Gybe') : T('⟲ Virer', '⟲ Tack');
