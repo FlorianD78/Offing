@@ -1818,20 +1818,27 @@ const skyCloudMat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite:
   fragmentShader: SKY_FN + SKY_CLOUDS + `
     void main(){ vec3 d = normalize(vDir); gl_FragColor = d.y < 0.0 ? vec4(0.0, 0.0, 0.0, 1.0) : clouds(d); }` });
 const CLP = { rt: null, sc: new THREE.Scene(), w: 0, h: 0, on: false, sz: new THREE.Vector2() };
-const SKYC = { uCT: { value: null }, uCOn: { value: 0 }, uCTs: { value: new THREE.Vector2(1 / 512, 1 / 512) } };
+const SKYC = { uCT: { value: null }, uCOn: { value: 0 }, uCTs: { value: new THREE.Vector2(1 / 512, 1 / 512) }, uPVP: { value: new THREE.Matrix4() } };
 const sky = new THREE.Mesh(new THREE.SphereGeometry(50000, 48, 24), new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false, fog: false, uniforms: Object.assign({}, SKYU, SKYC), vertexShader: SKY_VS,
-  fragmentShader: TM(SKY_FN + SKY_CLOUDS + `uniform sampler2D uCT; uniform float uCOn; uniform vec2 uCTs;
+  fragmentShader: TM(SKY_FN + SKY_CLOUDS + `uniform sampler2D uCT; uniform float uCOn; uniform vec2 uCTs; uniform mat4 uPVP;
     void main(){ vec3 d = normalize(vDir); if (d.y < 0.0) { gl_FragColor = vec4(below(d), 1.0); return; }
-      vec2 uv = vClip.xy / vClip.w * 0.5 + 0.5, o = uCTs * 0.7; // agrandissement adouci (4 échantillons) : efface la trame des pas
+      vec4 pc = uPVP * vec4(d, 0.0); vec2 uv = pc.xy / pc.w * 0.5 + 0.5, o = uCTs * 0.7; // reprojeté avec la caméra de la dernière passe nuages ; agrandissement adouci (4 échantillons)
       vec4 k = uCOn > 0.5 ? (texture2D(uCT, uv + o) + texture2D(uCT, uv - o) + texture2D(uCT, uv + vec2(o.x, -o.y)) + texture2D(uCT, uv + vec2(-o.x, o.y))) * 0.25 : clouds(d);
       gl_FragColor = vec4(skyBase(d) * k.a + k.rgb + vec3(0.7, 0.72, 0.85) * uFlash * 0.4, 1.0); }`),
 }));
 { const m = new THREE.Mesh(sky.geometry, skyCloudMat); m.frustumCulled = false; CLP.sc.add(m); CLP.mesh = m; }
-// passe nuages : avant le rendu principal, même caméra, demi-résolution (texture en demi-flottants : couleurs au-delà de 1 conservées)
+/* passe nuages : avant le rendu principal, même caméra, au tiers de la résolution (texture en demi-flottants : couleurs au-delà de 1
+   conservées), recalculée une image sur deux. Entre deux passes, le ciel relit la texture avec la caméra de la passe (reprojection par
+   direction) : les nuages restent accrochés au ciel quand la caméra tourne. Recalcul immédiat si la caméra a beaucoup tourné ou zoomé. */
+const _cpv = new THREE.Matrix4(), _cq = new THREE.Quaternion();
 function renderClouds() {
   if (!N3.tex) { N3.tex = makeNoise3D(); CLOUDU.uN3.value = N3.tex; }
-  renderer.getDrawingBufferSize(CLP.sz); const w = Math.max(64, Math.round(CLP.sz.x * 0.5)), h = Math.max(64, Math.round(CLP.sz.y * 0.5));
+  renderer.getDrawingBufferSize(CLP.sz); const w = Math.max(64, Math.round(CLP.sz.x * 0.34)), h = Math.max(64, Math.round(CLP.sz.y * 0.34));
+  const turn = CLP.q ? 2 * Math.acos(Math.min(1, Math.abs(CLP.q.dot(camera.quaternion)))) : 9;
+  if (CLP.rt && CLP.w === w && CLP.h === h && (CLP.k = (CLP.k || 0) + 1) % 2 === 1 && turn < 0.05 && CLP.fov === camera.fov && CLP.asp === camera.aspect) return;
+  CLP.q = (CLP.q || new THREE.Quaternion()).copy(camera.quaternion); CLP.fov = camera.fov; CLP.asp = camera.aspect; CLP.k = 0;
+  camera.updateMatrixWorld(); SKYC.uPVP.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
   if (!CLP.rt || CLP.w !== w || CLP.h !== h) { if (CLP.rt) CLP.rt.dispose(); CLP.rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }); CLP.w = w; CLP.h = h; SKYC.uCT.value = CLP.rt.texture; SKYC.uCTs.value.set(1 / w, 1 / h); }
   CLP.mesh.position.copy(camera.position); const rt0 = renderer.getRenderTarget(), sh = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false;
   renderer.setRenderTarget(CLP.rt); renderer.render(CLP.sc, camera); renderer.setRenderTarget(rt0); renderer.shadowMap.autoUpdate = sh; SKYC.uCOn.value = 1;
@@ -2257,6 +2264,9 @@ const oceanMat = new THREE.ShaderMaterial({
     varying vec3 vWorld; varying float vAtt; varying float vAttS; varying float vCrest; varying vec2 vP0;
     void main(){
       vec2 p = vWorld.xz; float dx = 0.0, dz = 0.0, foamF = 0.0;
+      { float cD = length(cameraPosition - vWorld), fogF = 1.0 - exp(-cD * uFog); // pixel noyé dans la brume (pluie, horizon lointain) : couleur d'horizon directe
+        if (fogF > 0.997) { vec3 fdw0 = normalize(vec3(vWorld.x, 0.0, vWorld.z) - vec3(cameraPosition.x, 0.0, cameraPosition.z) + 1e-4);
+          gl_FragColor = vec4(uHorizon + uSunCol * (0.3 * pow(max(dot(fdw0, uSun), 0.0), 8.0)) * smoothstep(-0.05, 0.08, uSun.y) * uSunVis * (1.0 - uRain * 0.5) * uDay, 1.0); return; } }
       if (vAtt > 0.0) { float ks0 = 2.2 * (1.0 - smoothstep(2500.0, 9000.0, length(cameraPosition.xz - p))); // au-delà de 6 km : houle nulle, rien à calculer
       for (int i = 0; i < ${NW}; i++) {
         float a = uW[i].w * (uWp[i].z > 0.5 ? uGerS * vAttS : uSwell) * vAtt;
@@ -2282,7 +2292,7 @@ const oceanMat = new THREE.ShaderMaterial({
       // contact eau/coque, calculé avant les normales : liseré le long de la flottaison, bras de Kelvin, sillage
       // (écume qui se défait en 1 à 2 longueurs, puis eau aérée, plus claire et lisse, qui persiste loin derrière)
       float hf = 0.0, slick = 0.0, aer = 0.0;
-      if (uNB > 0.5) { float nn = -1.0; bool nearB = false;
+      if (uNB > 0.5 && camD < 3000.0) { float nn = -1.0; bool nearB = false;
         for (int i = 0; i < 4; i++) { if (float(i) >= uNB) break;
           vec2 d = vWorld.xz - uBA[i].xy, f = uBA[i].zw; float L = uBB[i].y, v = uBB[i].x, s = uBB[i].z - dot(d, f), at = abs(dot(d, vec2(-f.y, f.x))), u = s / L, sp = max(s, 0.0);
           if (u >= -0.4 && u <= 7.0 && at <= L * 0.7 + sp * 0.36 + 4.0) nearB = true; // dans la zone où hullH déforme l'eau (mêmes bornes)
@@ -2304,9 +2314,9 @@ const oceanMat = new THREE.ShaderMaterial({
         float hk = (1.0 - smoothstep(0.5, 1.8, fp)) * (1.0 - smoothstep(250.0, 600.0, camD));
         if (hk > 0.0 && nearB) { float eh = max(0.15, fp), h0 = hullH(p).x; dx += (hullH(p + vec2(eh, 0.0)).x - h0) / eh * hk; dz += (hullH(p + vec2(0.0, eh)).x - h0) / eh * hk; } }
       float calm = 1.0 - 0.75 * slick; // sillage : petites rides écrasées, reflets plus nets
-      vec2 r1 = vec2(0.8,0.6); float c1 = 0.022*cos(dot(r1,p)*1.3 + uTime*3.6 + uPh[2]*7.0)*df;
-      vec2 r2 = vec2(-0.5,0.86); float c2 = 0.023*cos(dot(r2,p)*2.1 + uTime*4.5 + uPh[3]*5.0)*df;
-      vec2 r3 = vec2(0.17,-0.98); float c3 = 0.02*cos(dot(r3,p)*3.4 + uTime*5.8 + uPh[4]*3.0)*df;
+      vec2 r1 = vec2(0.8,0.6); bool rpl = df > 0.0 && aaR > 0.0; float c1 = rpl ? 0.022*cos(dot(r1,p)*1.3 + uTime*3.6 + uPh[2]*7.0)*df : 0.0;
+      vec2 r2 = vec2(-0.5,0.86); float c2 = rpl ? 0.023*cos(dot(r2,p)*2.1 + uTime*4.5 + uPh[3]*5.0)*df : 0.0;
+      vec2 r3 = vec2(0.17,-0.98); float c3 = rpl ? 0.02*cos(dot(r3,p)*3.4 + uTime*5.8 + uPh[4]*3.0)*df : 0.0;
       // risées (cat's paws) : plaques de vent plus fort qui défilent sous le vent, eau plus sombre et plus ridée
       float gust = smoothstep(0.5, 0.78, fbmT(wp * 0.0045 - wd * uGustT * 0.0045)) * smoothstep(5.0, 14.0, ws);
       float rip = (0.4 + 0.05 * ws) * (1.0 + gust * 0.9) * calm * aaR;
@@ -2366,7 +2376,7 @@ const oceanMat = new THREE.ShaderMaterial({
       float wk = smoothstep(9.0, 22.0, ws); // moutons dès force 3-4, nombreux en force 6
       float caps = uFOn > 0.5 ? clamp(foamF * (0.45 + 0.9 * nz) * (0.15 + 0.85 * wk), 0.0, 1.0) * smoothstep(6.0, 12.0, ws) : smoothstep(0.62, 0.95, vCrest * 0.75 + nz * 0.55) * wk;
       vec2 q = vec2(dot(wp, wd), dot(wp, vec2(-wd.y, wd.x)));
-      float streak = 0.0; if (ws > 24.0) streak = smoothstep(0.55, 0.9, fbmT(vec2(q.x * 0.012, q.y * 0.18))) * smoothstep(24.0, 36.0, ws) * 0.45; // stries d'écume (force 7 et plus)
+      float streak = 0.0; if (ws > 24.0 && camD < 5000.0) streak = smoothstep(0.55, 0.9, fbmT(vec2(q.x * 0.012, q.y * 0.18))) * smoothstep(24.0, 36.0, ws) * 0.45; // stries d'écume (force 7 et plus)
       float cov = clamp((caps * (1.0 + gust * 0.6) + streak * (0.4 + 0.6 * clamp(vCrest, 0.0, 1.0))) * vAtt + hf, 0.0, 1.0);
       float far = max(smoothstep(70.0, 420.0, camD), smoothstep(0.12, 0.45, fp)), pat = 0.0;
       if (far < 1.0) { vec2 fq = wp * 0.045 + fbmTd(wp * 0.07) * 0.02; pat = texture2D(uNz, fq).a; } // au loin seule la couverture moyenne compte
@@ -3229,7 +3239,7 @@ const C40I = (() => {
   function attach(V, M) {
     if (V.c40g) { V.c40g.parent && V.c40g.parent.remove(V.c40g); V.c40g = null; V.cab = null; } if (!M.c40) return;
     const G = new THREE.Group(); G.scale.setScalar(1 / C40S); G.name = 'c40cab'; shell(G);
-    if (V.isPlayer && !V.ghost) V.cab = fit(G, V, M);
+    if (V.isPlayer && !V.ghost) V.cab = cabWrap(G, V, () => fit(G, V, M));
     if (V.ghost) G.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = 0.3; o.material.depthWrite = false; } });
     V.root.add(G); V.c40g = G;
   }
@@ -3426,11 +3436,11 @@ const IMI = (() => {
     const YM = 1.28, ZM = 3.9, YR = 1.86;
     // arceau de cabine retiré (montants et barre au-dessus des écrans)
     const mainT = mkDisp(0.66, 0.4, 768, 466, 0, YM, ZM, -0.12, 0, 'main');
-    // caméra de mât (mi-hauteur) qui filme l'étrave et devant : rendu réel de la scène dans une texture, ~10 images/s quand on est en cabine
-    const mcam = cabMastCam(V.root, [G], () => { const k = cabWindSide(); return [k * 0.25, 13.5, -0.6, k * 0.3]; });
-    { const fr = box(0.45, 0.3, 0.025, m.black, -0.62, YM - 0.03, ZM + 0.14, -0.14, 0.42, 0); const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.27), mcam.mat); scr.position.z = 0.0135; fr.add(scr);
-      const oc = document.createElement('canvas'); oc.width = 400; oc.height = 256; const ot = new THREE.CanvasTexture(oc), ov = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.27), new THREE.MeshBasicMaterial({ map: ot, transparent: true, toneMapped: false, depthWrite: false })); ov.position.z = 0.015; fr.add(ov); noM(fr);
-      disp.push({ c: oc, g: oc.getContext('2d'), t: ot, kind: 'mastcam' }); mcam.ovTex = ot; } mkDisp(0.42, 0.27, 640, 412, 0.62, YM - 0.03, ZM + 0.14, -0.14, -0.42, 'perf');
+    // écran course (à la place de l'ancienne caméra de mât) : position, heure, routage, prochaine manœuvre
+    const mcam = null;
+    { const fr = box(0.45, 0.3, 0.025, m.black, -0.62, YM - 0.03, ZM + 0.14, -0.14, 0.42, 0);
+      const oc = document.createElement('canvas'); oc.width = 640; oc.height = 412; const ot = new THREE.CanvasTexture(oc), scr = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.27), new THREE.MeshBasicMaterial({ map: ot, toneMapped: false })); scr.position.z = 0.0135; fr.add(scr); noM(fr);
+      disp.push({ c: oc, g: oc.getContext('2d'), t: ot, kind: 'race' }); } mkDisp(0.42, 0.27, 640, 412, 0.62, YM - 0.03, ZM + 0.14, -0.14, -0.42, 'perf');
     [['BSP', -0.66], ['TWS', -0.33], ['TWA', 0], ['AWA', 0.33], ['POL', 0.66]].forEach(([k, x]) => mkDisp(0.28, 0.09, 320, 103, x, 1.87, 3.75 + Math.abs(x) * 0.08, 0.3, -x * 0.15, 'bar:' + k));
     // bandeau d'instruments fixé sous le toit (rouf rehaussé) : rail plaqué au plafond + attaches, hors du champ de vision vers l'avant
     box(1.6, 0.015, 0.04, m.carbon, 0, 1.94, 3.78); [-0.66, -0.33, 0, 0.33, 0.66].forEach(x => box(0.02, 0.03, 0.02, m.ti2, x, 1.92, 3.76 + Math.abs(x) * 0.08));
@@ -3468,7 +3478,7 @@ const IMI = (() => {
         g.font = 'bold 22px Arial'; g.fillStyle = fg; const it = [['SOG', s.bsp.toFixed(1)], ['COG', String(Math.round(s.hdg) % 360).padStart(3, '0') + '°'], ['TWS', s.tws.toFixed(1)], ['TWA', Math.round(s.twa) + '°'], ['VMG', s.vmg.toFixed(1)], ['POL', Math.round(s.pol) + '%']];
         it.forEach(([a, b], i) => { const x = 14 + i * (w - 20) / it.length; g.fillStyle = dim; g.font = 'bold 15px Arial'; g.fillText(a, x, 17); g.fillStyle = fg; g.font = 'bold 22px Arial'; g.fillText(b, x, 38); });
         g.fillStyle = dim; g.font = '16px Arial'; g.fillText(T('ROUTAGE · isochrones · grib ECMWF 0,25°', 'ROUTING · isochrones · ECMWF 0.25° grib'), 14, h - 14); g.textAlign = 'right'; g.fillStyle = acc; g.fillText(T('pilote : ', 'pilot: ') + (s.mode === 'twa' ? 'TWA ' + Math.abs(Math.round(s.lock || 0)) + '°' : T('CAP', 'HDG')), w - 14, h - 14); }
-      else if (d.kind === 'mastcam') cabCamOverlay(g, w, h, mcam.ir, night, mcam);
+      else if (d.kind === 'race') drawRaceScreen(g, w, h, night, fg, dim, acc);
       else if (d.kind === 'perf') { // écran de performance : polaire du vent du moment (une courbe par voile, enveloppe, VMG, point actuel), voile en service, foils, quille, gîte
         const D2 = Math.PI / 180, card = night ? 'rgba(40,0,0,0.9)' : 'rgba(18,30,42,0.95)', grid = night ? 'rgba(255,60,40,0.16)' : 'rgba(150,200,230,0.14)';
         g.fillStyle = night ? 'rgba(20,0,0,0.95)' : 'rgba(6,14,22,0.95)'; g.fillRect(0, 0, w, 34); g.fillStyle = acc; g.fillRect(0, 34, w, 2);
@@ -3515,7 +3525,7 @@ const IMI = (() => {
     let acc = 1, wet = 0, padDone = -1;
     const dropMat = dropLayer(); M.parts.filter(p => p.mat === 'Window_Tint' && p.grp === 'static').forEach(p => dropOverlay(G, p.geo, dropMat));
     return { mcam, eye: () => new THREE.Vector3(EYE.x, EYE.y, EYE.z), wetHit(p) { wet = Math.min(1, wet + p); },
-      update(dt, night, active) { wet = Math.max(0, wet - dt * 0.06); const tgt = 0.12 + 0.55 * Math.max(wet, ENV.rain || 0); dropMat.opacity += (tgt - dropMat.opacity) * Math.min(1, dt * 2); mcam.update(dt, active); amb.update(dt);
+      update(dt, night, active) { wet = Math.max(0, wet - dt * 0.06); const tgt = 0.12 + 0.55 * Math.max(wet, ENV.rain || 0); dropMat.opacity += (tgt - dropMat.opacity) * Math.min(1, dt * 2); amb.update(dt);
         acc += dt; if (!active || acc < 0.25) return; acc = 0; const s = data(); disp.forEach(d => draw(d, s, night)); if (padDone !== +night) { pads.forEach(p => drawPad(p, night)); padDone = +night; }
         led.color.setHex(night ? 0xff2200 : 0x9fe8ff); },
       look(az) { seat.visible = Math.abs(az) < 100; },
@@ -3523,7 +3533,7 @@ const IMI = (() => {
   }
   function attach(V, M) {
     if (V.imig) { V.imig.parent && V.imig.parent.remove(V.imig); V.imig = null; V.cab = null; } if (!M.imi) return;
-    const G = new THREE.Group(); G.name = 'imocab'; shell(G); if (V.isPlayer && !V.ghost) V.cab = fit(G, V, M); V.root.add(G); V.imig = G;
+    const G = new THREE.Group(); G.name = 'imocab'; shell(G); if (V.isPlayer && !V.ghost) V.cab = cabWrap(G, V, () => fit(G, V, M)); V.root.add(G); V.imig = G;
   }
   return { patch, mats, attach, uIn, EYE, ZEND };
 })();
@@ -4071,7 +4081,7 @@ const O50I = (() => {
     sk.cyl(0.05, 0.07, 0.45, m.ti2, 0, 0.22, 0, 0, 0, 0, 12); sk.box(0.5, 0.05, 0.46, m.red, 0, 0.47, 0); sk.box(0.44, 0.05, 0.4, m.redD, 0, 0.5, -0.02);
     sk.box(0.5, 0.66, 0.05, m.red, 0, 0.82, 0.23, 0.18, 0, 0); [1, -1].forEach(k => { sk.box(0.05, 0.42, 0.42, m.red, k * 0.26, 0.68, 0.05, 0.08, 0, k * 0.12); sk.box(0.04, 0.28, 0.012, m.orange, k * 0.12, 0.98, 0.2, 0.18, 0, 0); });
     // tableau de bord (refait) : un pupitre carbone incliné face au barreur, sous la ligne de vue du pare-brise.
-    // Rangée du haut : 4 afficheurs (vitesse, vent, angle, cap) ; rangée du bas : caméra de mât, carte, flotteurs/foils. Casquette anti-reflets au-dessus.
+    // Rangée du haut : 4 afficheurs (vitesse, vent, angle, cap) ; rangée du bas : écran course, carte, flotteurs/foils. Casquette anti-reflets au-dessus.
     const disp = [], ZD = 3.72, YD = 1.27, dash = new THREE.Group(); dash.rotation.order = 'YXZ'; dash.position.set(0, YD, ZD); dash.rotation.x = -Math.atan2(EYE.y - YD, EYE.z - ZD); G.add(dash); dash.userData.noMergeTree = true;
     const dk = kit(dash);
     const mk = (w, h, pw, ph, x, y, kind) => { const c = document.createElement('canvas'); c.width = pw; c.height = ph; const t = new THREE.CanvasTexture(c); t.anisotropy = 8;
@@ -4086,10 +4096,10 @@ const O50I = (() => {
     box(1.22, 0.44, 0.55, m.carbon, 0, YF + 0.22, ZD + 0.02); tube([[-0.5, 1.62, ZD - 0.22], [0, 1.66, ZD - 0.26], [0.5, 1.62, ZD - 0.22]], 0.016, m.ti2, 12);
     { const pk = box(0.13, 0.05, 0.09, m.dark, 0.5, 1.07, ZD + 0.34, -0.3, -0.25, 0); noM(pk); for (let i = 0; i < 6; i++) noM(box(0.022, 0.008, 0.018, i === 2 ? m.red : m.grey, 0.465 + (i % 3) * 0.035, 1.1, ZD + 0.32 + (i > 2 ? 0.03 : 0), -0.3, -0.25, 0)); }
     // caméra en tête de mât (mi-hauteur) : proue, flotteurs et plan d'eau devant ; infrarouge la nuit — écran en bas à gauche du pupitre
-    const mcam = cabMastCam(V.root, [G], () => { const k = cabWindSide(); return [k * 1.45, 11.5, -0.35, k * 0.3]; }, -0.6, 80) /* au bout de la barre de flèche au vent : le foc ne masque pas la vue */;
-    { const fr = dk.box(0.352, 0.232, 0.022, m.dark, -0.405, -0.15, 0.012); const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.33, 0.21), mcam.mat); scr.position.z = 0.012; fr.add(scr);
-      const oc = document.createElement('canvas'); oc.width = 400; oc.height = 256; const ot = new THREE.CanvasTexture(oc), ov = new THREE.Mesh(new THREE.PlaneGeometry(0.33, 0.21), new THREE.MeshBasicMaterial({ map: ot, transparent: true, toneMapped: false, depthWrite: false })); ov.position.z = 0.014; fr.add(ov);
-      disp.push({ c: oc, g: oc.getContext('2d'), t: ot, kind: 'mastcam' }); mcam.ovTex = ot; }
+    const mcam = null; // écran course à la place de l'ancienne caméra de mât
+    { const fr = dk.box(0.352, 0.232, 0.022, m.dark, -0.405, -0.15, 0.012);
+      const oc = document.createElement('canvas'); oc.width = 640; oc.height = 408; const ot = new THREE.CanvasTexture(oc), ov = new THREE.Mesh(new THREE.PlaneGeometry(0.33, 0.21), new THREE.MeshBasicMaterial({ map: ot, toneMapped: false })); ov.position.z = 0.012; fr.add(ov);
+      disp.push({ c: oc, g: oc.getContext('2d'), t: ot, kind: 'race' }); }
     // éclairage d'ambiance de nuit : plafonnier dans la bulle + rubans LED sous la console et au pied des parois
     const amb = cabAmbient(G, [[0, 2.3, 4.7, 1], [0, 1.6, 6.2, 0.5]], [[1.18, 0.012, 0.014, 0, YF + 0.45, ZD + 0.3], [0.012, 0.012, 1.6, 0.6, YF + 0.04, 5.2], [0.012, 0.012, 1.6, -0.6, YF + 0.04, 5.2]]);
     // winchs animés sur les consoles, manivelle sur le winch au vent
@@ -4110,7 +4120,7 @@ const O50I = (() => {
     const norm = a => ((a % 360) + 540) % 360 - 180;
     const data = () => { const bsp = P.dspd || 0, tws = P.tws || 0, twa = norm((P.twd || 0) - (P.dispHdg || 0)); return { bsp, tws, twa, hdg: ((P.dispHdg || 0) % 360 + 360) % 360, heel: P.heel || 0, lift: P.lift || 0, fS: P.foilS ?? 1, fP: P.foilP ?? 1 }; };
     const draw = (d, s, night) => { const g = d.g, w = d.c.width, h = d.c.height, fg = night ? '#ff3b2f' : '#f4f6f7', dim = night ? '#a3261f' : '#8d969c', acc = night ? '#ff3b2f' : '#ff7a1a';
-      if (d.kind === 'mastcam') { cabCamOverlay(g, w, h, mcam.ir, night, mcam); d.t.needsUpdate = true; return; }
+      if (d.kind === 'race') { drawRaceScreen(g, w, h, night, fg, dim, acc); d.t.needsUpdate = true; return; }
       g.fillStyle = night ? '#070000' : '#0d0f11'; g.fillRect(0, 0, w, h); g.textAlign = 'left'; g.textBaseline = 'alphabetic';
       if (d.kind.startsWith('big:')) { const k = d.kind.slice(4), v = k === 'BSP' ? s.bsp.toFixed(1) : k === 'TWS' ? s.tws.toFixed(1) : k === 'TWA' ? String(Math.round(Math.abs(s.twa))) + '°' : String(Math.round(s.hdg) % 360).padStart(3, '0');
         g.fillStyle = dim; g.font = 'bold 26px Arial'; g.fillText(k === 'BSP' ? T('VITESSE', 'SPEED') : k === 'TWS' ? T('VENT RÉEL', 'TRUE WIND') : k === 'TWA' ? T('ANGLE VENT', 'WIND ANGLE') : T('CAP', 'HEADING'), 12, 30);
@@ -4126,7 +4136,7 @@ const O50I = (() => {
       d.t.needsUpdate = true; };
     let acc = 1;
     return { mcam, eye: () => new THREE.Vector3(EYE.x, EYE.y, EYE.z), wetHit(p) { wetO = Math.min(1, wetO + p); },
-      update(dt, night, active) { wetO = Math.max(0, wetO - dt * 0.06); if (dropM) { const tgt = 0.12 + 0.55 * Math.max(wetO, ENV.rain || 0); dropM.opacity += (tgt - dropM.opacity) * Math.min(1, dt * 2); } mcam.update(dt, active); amb.update(dt); acc += dt; if (!active || acc < 0.25) return; acc = 0; const s = data(); disp.forEach(d => draw(d, s, night)); },
+      update(dt, night, active) { wetO = Math.max(0, wetO - dt * 0.06); if (dropM) { const tgt = 0.12 + 0.55 * Math.max(wetO, ENV.rain || 0); dropM.opacity += (tgt - dropM.opacity) * Math.min(1, dt * 2); } amb.update(dt); acc += dt; if (!active || acc < 0.25) return; acc = 0; const s = data(); disp.forEach(d => draw(d, s, night)); },
       look(az) { seat.visible = Math.abs(az) < 100; },
       anim(dt, grind, ease) { const w = dt * (grind * 7 - ease * 4); rots.forEach((r, i) => r.rotation.y -= w * (i % 2 ? -1 : 1)); } };
   }
@@ -4714,6 +4724,53 @@ function irRender(rt, cam) {
   const roots = active.map(b => b.vis && b.vis.root).filter(r => r && r.visible); if (player && player.vis && !roots.includes(player.vis.root)) roots.push(player.vis.root);
   IRP.sc.overrideMaterial = IRP.hMat; IRP.sc.children = roots; renderer.autoClear = false; renderer.render(IRP.sc, cam); IRP.sc.children = [];
   renderer.autoClear = ac; renderer.setClearColor(cc, ca);
+}
+/* Écran course du cockpit (remplace la caméra de mât) : classement et écart, position, heure du bord et temps de course, routage (arrivée
+   prévue, temps restant, distance), prochaine manœuvre conseillée par la route. Redessiné 4 fois/s avec les autres écrans. */
+const llTxt = (v, P, N) => { const a = Math.abs(v), d = Math.floor(a), m = (a - d) * 60; return `${String(d).padStart(P, '0')}°${m.toFixed(2).padStart(5, '0')}' ${v >= 0 ? N[0] : N[1]}`; };
+function drawRaceScreen(g, w, h, night, fg, dim, acc) {
+  const P = player, race = MODE === 'race', bad = night ? '#ff6a4a' : '#ffb03a', ok = night ? fg : '#5cff9a', S = w / 640;
+  g.fillStyle = night ? '#070000' : '#05090d'; g.fillRect(0, 0, w, h); g.textBaseline = 'alphabetic';
+  g.fillStyle = night ? 'rgba(20,0,0,0.95)' : 'rgba(6,14,22,0.95)'; g.fillRect(0, 0, w, 40 * S); g.fillStyle = acc; g.fillRect(0, 40 * S, w, 2);
+  g.fillStyle = fg; g.font = `bold ${20 * S}px Arial`; g.textAlign = 'left'; g.fillText(T('COURSE', 'RACE'), 14 * S, 28 * S);
+  g.textAlign = 'right'; g.fillStyle = dim; g.font = `${17 * S}px Arial`; g.fillText(race ? T('T. course ', 'Race t. ') + fmtRace(P.finished ? P.finishT : gameT) : fmtClock(gameT), w - 14 * S, 28 * S);
+  const lab = (t, x, y) => { g.textAlign = 'left'; g.fillStyle = dim; g.font = `bold ${15 * S}px Arial`; g.fillText(t, x, y); };
+  const val = (t, x, y, sz = 34, c = fg) => { g.textAlign = 'left'; g.fillStyle = c; g.font = `bold ${sz * S}px "Arial Narrow", Arial`; g.fillText(t, x, y); };
+  const c1 = 14 * S, c2 = w * 0.5 + 6 * S;
+  // ligne 1 : classement · heure du bord
+  if (race) { const st = standings(), r = st.indexOf(P) + 1, nb = r > 1 ? st[r - 2] : st[r], gap = nb ? Math.abs(dtf(nb) - dtf(P)) : 0;
+    lab(T('CLASSEMENT', 'RANK'), c1, 66 * S); val(`${ord(r)} / ${active.length}`, c1, 104 * S, 38);
+    if (nb) { g.fillStyle = dim; g.font = `${15 * S}px Arial`; g.fillText(`${r > 1 ? '↑' : '↓'} ${nb.name.slice(0, 14)} ${r > 1 ? '−' : '+'}${gap.toFixed(1)} nm`, c1, 126 * S); } }
+  else { lab(T('BOUÉES', 'BUOYS'), c1, 66 * S); const left = TRAIN_BUOYS.filter(b => !b.done).length; val(`${TRAIN_BUOYS.length - left} / ${TRAIN_BUOYS.length}`, c1, 104 * S, 38); }
+  { const hh = ((START_H + gameT / 3600 + P.lon / 15) % 24 + 24) % 24; /* heure solaire du lieu (même horloge que le jour et la nuit) */ lab(T('HEURE DU BORD', 'BOAT TIME'), c2, 66 * S);
+    val(`${String(Math.floor(hh)).padStart(2, '0')}:${String(Math.floor(hh % 1 * 60)).padStart(2, '0')}`, c2, 104 * S, 38); }
+  // ligne 2 : position
+  lab('POSITION', c1, 156 * S); val(`${llTxt(P.lat, 2, 'NS')}   ${llTxt(P.lon, 3, 'EW')}`, c1, 188 * S, 27);
+  g.fillStyle = night ? 'rgba(255,60,40,0.18)' : 'rgba(150,200,230,0.16)'; g.fillRect(c1, 204 * S, w - 28 * S, 1.5);
+  // ligne 3 : routage
+  lab(T('ROUTAGE', 'ROUTING') + (ROUTE.dest && ROUTE.dest.name ? ' → ' + String(ROUTE.dest.name).split(' · ')[0].toUpperCase().slice(0, 24) : ''), c1, 232 * S);
+  if (ROUTE.busy && !ROUTE.nodes) val(T('calcul en cours…', 'computing…') + ` ${ROUTE.steps || 0}`, c1, 266 * S, 26, dim);
+  else if (!ROUTE.nodes) val(T('aucune route', 'no route'), c1, 266 * S, 26, dim);
+  else { const left = Math.max(0, ROUTE.eta - gameT), rs = routeStats();
+    val(fmtIn(left), c1, 268 * S, 34, ok); g.fillStyle = dim; g.font = `${15 * S}px Arial`;
+    g.fillText(`${ROUTE.dest && !ROUTE.dest.finish ? T('à la marque', 'at mark') : T('arrivée', 'ETA')} ${race ? fmtRace(ROUTE.eta) : fmtClock(ROUTE.eta)}${rs ? ` · ${rs.d.toFixed(race ? 0 : 1)} nm` : ''}${ROUTE.partial ? T(' · horizon 5 j', ' · 5-day horizon') : ''}${ROUTE.follow ? ' · 🤖' : ''}`, c1, 290 * S); }
+  // ligne 4 : prochaine manœuvre
+  g.fillStyle = night ? 'rgba(255,60,40,0.18)' : 'rgba(150,200,230,0.16)'; g.fillRect(c1, 304 * S, w - 28 * S, 1.5);
+  lab(T('PROCHAINE MANŒUVRE', 'NEXT MANOEUVRE'), c1, 332 * S);
+  const pl = ROUTE.nodes ? routePlan() : null;
+  if (!pl) val('—', c1, 372 * S, 30, dim);
+  else if (pl.turnNow) val(`${pl.turnNowType} ${T('maintenant', 'now')}`, c1, 372 * S, 32, bad);
+  else if (pl.turn) { const tn = pl.turn.type === 'Virement' ? T('Virement', 'Tack') : T('Empannage', 'Gybe'); val(`${tn} ${T('dans', 'in')} ${fmtIn(pl.turn.dt)}`, c1, 372 * S, 32);
+    g.fillStyle = dim; g.font = `${15 * S}px Arial`; g.fillText(`→ TWA ${Math.round(Math.abs(pl.turn.toTwa))}° ${pl.turn.toTwa >= 0 ? T('tribord', 'stbd') : T('bâbord', 'port')}${pl.sail ? ' · ' + T('voile', 'sail') + ' ' + pl.sail.to + ' ' + T('dans', 'in') + ' ' + fmtIn(pl.sail.dt) : ''}`, c1, 396 * S); }
+  else val(ROUTE.dest && !ROUTE.dest.finish ? T('aucune avant la marque', 'none before the mark') : T('aucune avant l\'arrivée', 'none before arrival'), c1, 372 * S, 28, dim);
+}
+/* Intérieur du cockpit (instruments, écrans, winchs, sièges…) regroupé à part : il n'est dessiné qu'en vue à bord / cabine ou quand la
+   caméra est à moins de ~18 m (invisible sous la casquette au-delà) — ≈ 130 appels de dessin et leurs ombres en moins en vue extérieure.
+   Les lumières restent dans le groupe parent (les masquer changerait le nombre de lumières et recompilerait tous les matériaux). */
+function cabWrap(G, V, build) {
+  const n0 = G.children.length, cab = build(), D = new THREE.Group(); D.name = 'cabIn';
+  const hasLight = o => { let l = false; o.traverse(c => { if (c.isLight) l = true; }); return l; };
+  G.children.slice(n0).forEach(c => { if (!hasLight(c)) D.add(c); }); G.add(D); V.cabIn = D; return cab;
 }
 function cabMastCam(root, hide, mastPt, tilt = -0.6, fov = 80) {
   const rt = new THREE.WebGLRenderTarget(400, 256, { type: THREE.HalfFloatType }), cam = new THREE.PerspectiveCamera(fov, 400 / 256, 0.3, 80000);
@@ -6095,7 +6152,7 @@ addEventListener('keydown', e => {
     case 'l': if (ROUTE.nodes) { ROUTE.follow = !ROUTE.follow; toast(`Pilote routeur ${ROUTE.follow ? 'activé' : 'désactivé'}`, 1500); } break;
     case 'k': if (ROUTE.nodes) applyAdvice(); break;
     case 'x': setSound(!AUD.on); break; case 'j': setCycle(!ENV.cycle); break;
-    case 'c': if (e.shiftKey && mcAvail()) setMcFull(!MCF.on); else toggleCam(); break; case 'm': toggleMapBig(); break; case 'p': togglePause(); break;
+    case 'c': toggleCam(); break; case 'm': toggleMapBig(); break; case 'p': togglePause(); break;
     case 'tab': hud2Tab(); break;
     case 'h': case '?': showHelp(); break; case 'escape': if (ROUTE.pick || ROUTE.pickVia) { ROUTE.pick = false; ROUTE.pickVia = false; } else if (MENU_VIEW === 'pause' && running && !$('overlay').classList.contains('hide')) { $('overlay').classList.add('hide'); paused = false; } else showMenu(); break;
     case '+': case '=': setAccel(ACCELS[Math.min(ACCELS.length - 1, ACCELS.indexOf(accel) + 1)]); break;
@@ -6817,7 +6874,7 @@ const CONTROLS_FR = `<ul>
   <li><kbd>Y</kbd> afficher / masquer les fantômes · 🛰 nouvelle prévision météo toutes les 6 à 9 min de jeu</li>
   <li>Routeur : <kbd>K</kbd> appliquer le cap conseillé · <kbd>L</kbd> pilote routeur · 📍 router vers un point de la carte · profils <b>⚡ Attaque</b> (cherche le vent fort et la zone de vol, route plus longue), <b>Normal</b> (route la plus rapide), <b>🛡 Prudent</b> (route plus directe, moins de manœuvres, évite brise forte et grains)</li>
   <li>Assistances : <kbd>A</kbd> voile auto, <kbd>G</kbd> foils auto, pilote routeur (−1,5 % chacune) · <kbd>R</kbd> écoute auto (95 % d'efficacité au plus) · <kbd>U</kbd> matossage auto (foils à 75 % de rendement au plus)</li>
-  <li><kbd>+</kbd>/<kbd>−</kbd> vitesse du temps · <kbd>M</kbd> carte plein écran · <kbd>C</kbd> caméra (suiveuse, libre, à bord, cabine) · <kbd>Maj</kbd>+<kbd>C</kbd> caméra de mât en grand (cabine) · <kbd>X</kbd> son · <kbd>P</kbd> pause · <kbd>Échap</kbd> menu</li></ul>`;
+  <li><kbd>+</kbd>/<kbd>−</kbd> vitesse du temps · <kbd>M</kbd> carte plein écran · <kbd>C</kbd> caméra (suiveuse, libre, à bord, cabine) · <kbd>X</kbd> son · <kbd>P</kbd> pause · <kbd>Échap</kbd> menu</li></ul>`;
 const CONTROLS_EN = `<ul>
   <li><kbd>←</kbd>/<kbd>→</kbd> or <kbd>Q</kbd>/<kbd>D</kbd> steer (<kbd>Shift</kbd> = fine) · <kbd>Space</kbd> tack/gybe · <kbd>T</kbd> lock heading ⇄ TWA · <kbd>V</kbd> VMG angle</li>
   <li><kbd>1</kbd> … <kbd>6</kbd> your sails on board, storm jib last (★ = suggested sail) · <kbd>7</kbd> staysail too · <kbd>↑</kbd>/<kbd>↓</kbd> or <kbd>Z</kbd>/<kbd>S</kbd> sheet in / ease (green tick = optimum)</li>
@@ -6825,7 +6882,7 @@ const CONTROLS_EN = `<ul>
   <li><kbd>Y</kbd> show / hide ghosts · 🛰 new weather forecast every 6 to 9 min of play</li>
   <li>Router: <kbd>K</kbd> apply suggested heading · <kbd>L</kbd> router autopilot · 📍 route to a point on the map</li>
   <li>Assists: <kbd>A</kbd> auto sail, <kbd>G</kbd> auto foils, router autopilot (−1.5 % each) · <kbd>R</kbd> auto trim (95 % efficiency at most) · <kbd>U</kbd> auto stacking (foils at 75 % efficiency at most)</li>
-  <li><kbd>+</kbd>/<kbd>−</kbd> time speed · <kbd>M</kbd> full-screen map · <kbd>C</kbd> camera (chase, free, onboard, cabin) · <kbd>Shift</kbd>+<kbd>C</kbd> big mast cam (cabin) · <kbd>X</kbd> sound · <kbd>P</kbd> pause · <kbd>Esc</kbd> menu</li></ul>`;
+  <li><kbd>+</kbd>/<kbd>−</kbd> time speed · <kbd>M</kbd> full-screen map · <kbd>C</kbd> camera (chase, free, onboard, cabin) · <kbd>X</kbd> sound · <kbd>P</kbd> pause · <kbd>Esc</kbd> menu</li></ul>`;
 Object.defineProperty(window, 'CONTROLS', { get: () => T(CONTROLS_FR, CONTROLS_EN) });
 const sailNm = i => { const s = SAILS[i] || SAILS[0]; return T(s.name, s.en); };
 const cN = c => T(c.name, c.en || c.name), cZ = c => T(c.zone || '', c.zoneEn || c.zone || ''), mN = m => T(m.name, m.en || m.name);
@@ -8496,6 +8553,7 @@ function updateBoatVisual(b, rdt) {
       bot = y0 - O50_X * Math.abs(Math.sin(roll)) - 0.3 * Math.cos(roll), tgt = Math.max(0, hf - 0.55 - bot);
     b.triL = (b.triL || 0) + (tgt - (b.triL || 0)) * Math.min(1, rdt * (tgt > (b.triL || 0) ? 6 : 2)); } else b.triL = 0;
   v.root.position.set(px + rx * flyS, y0 + b.triL, pz + rz * flyS);
+  if (v.cabIn) v.cabIn.visible = obMode() || camera.position.distanceTo(v.root.position) < 18 * (v.cd.k || 1);
   v.root.rotation.set(M.p * damp + b.lift * 0.025 - (b.surfF - 1) * 0.12 + (b.pitchV || 0) + flyP + shake, -h + M.yw * (1 - 0.6 * hullUp) + flyY, M.r * damp + b.heel * D2R + flyR + shake * 0.5);
   if (b.crashFx > 0.98 && !b.crashShown) { b.crashShown = true; crashSplash(b, px, pz, fx, fz, rx, rz); } else if (b.crashFx < 0.5) b.crashShown = false;
   if (!b.isGhost && V_MASK_ON && v.maskKey !== (v.stl || 'param')) waterMask(v, MASK_Y[CLS.id] || 0.5);
