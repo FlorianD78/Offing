@@ -1876,13 +1876,32 @@ const WAVES = [ // houle : spectre étroit (110 → 330 m, ±15°) → séries d
   { ang: 0.58, len: 190, amp: 0.20, ph: 5.9, type: 0, S: 0.12 },
 ];
 WAVES.forEach(w => { w.dx = Math.cos(w.ang); w.dz = Math.sin(w.ang); w.k = 2 * Math.PI / w.len; w.om = Math.sqrt(9.81 * w.k); w.Q = w.S / w.k; });
+/* Houle dynamique : les 6 premières composantes forment le train principal, les 3 dernières le train croisé. Chacune garde son écart
+   d'angle et de longueur par rapport à son train ; le train entier tourne vers la direction de la houle du moment et s'allonge ou se
+   raccourcit selon sa période (L ∝ T²). La phase de chaque vague est accumulée image par image (wavePh) : tourner ou changer de période
+   ne fait pas défiler la mer d'un coup. */
+WAVES.forEach((w, i) => { w.ang0 = w.ang; w.len0 = w.len; w.amp0 = w.amp; w.grp = i < 6 ? 0 : 1; });
+const SW_MEAN = [1.77, 0.70], SW_T0 = [0, 1].map(g => { let e = 0, t = 0; WAVES.forEach(w => { if (w.grp !== g) return; const a2 = w.amp0 * w.amp0; e += a2; t += a2 * Math.sqrt(2 * Math.PI * w.len0 / 9.81); }); return t / e; });
+const angToBrg = a => norm360(Math.atan2(Math.cos(a), -Math.sin(a)) * R2D), brgToAng = b => Math.atan2(-Math.cos(b * D2R), Math.sin(b * D2R));
+const SW_B0 = [angToBrg(SW_MEAN[0]), angToBrg(SW_MEAN[1])]; // directions de propagation d'origine (entraînement, avant le premier bulletin)
+let swellAmp2 = 0.8;
+function swellApply() {
+  const D = [SS.s1D ?? SW_B0[0], SS.s2D ?? SW_B0[1]], Tg = [SS.s1T || SW_T0[0], SS.s2T || SW_T0[1]], r2 = swellAmp2 / Math.max(swellAmp, 0.05);
+  let e = 0, tt = 0;
+  for (let i = 0; i < WAVES.length; i++) { const w = WAVES[i], g = w.grp;
+    w.ang = brgToAng(D[g]) + (w.ang0 - SW_MEAN[g]); w.len = clamp(w.len0 * (Tg[g] / SW_T0[g]) ** 2, 60, 800); w.k = 2 * Math.PI / w.len; w.om = Math.sqrt(9.81 * w.k); w.Q = w.S / w.k;
+    w.dx = Math.cos(w.ang); w.dz = Math.sin(w.ang); w.amp = g ? w.amp0 * clamp(r2, 0, 3) : w.amp0;
+    if (typeof oceanU !== 'undefined') { oceanU.uW.value[i].set(w.dx, w.dz, w.k, w.amp); oceanU.uWp.value[i].set(0, w.ph, w.type, w.Q); }
+    const a2 = (w.amp * (g ? 1 : 1)) ** 2; e += a2; tt += a2 * 2 * Math.PI / w.om; }
+  SWELL_T = tt / Math.max(e, 1e-6);
+}
 /* État de la mer ressenti : la hauteur seule ne suffit pas. Une houle de 3 m à 12 s (vagues espacées de 200 m) est confortable ;
    une mer du vent de 3 m à 6 s (55 m entre crêtes) est dure. On combine mer du vent (période de pic ≈ 0,73·U, Pierson-Moskowitz,
    un peu plus courte tant qu'elle se forme) et houle (période tirée du spectre de houle), pondérées par leur énergie, puis on module la
    hauteur de chaque système par sa cambrure H/L : la houle longue compte beaucoup moins que la mer du vent à hauteur égale. */
-const SWELL_T = (() => { let e = 0, t = 0; WAVES.forEach(w => { if (w.type) return; const T = 2 * Math.PI / w.om, a2 = w.amp * w.amp; e += a2; t += a2 * T; }); return t / e; })();
+let SWELL_T = (() => { let e = 0, t = 0; WAVES.forEach(w => { if (w.type) return; const T = 2 * Math.PI / w.om, a2 = w.amp * w.amp; e += a2; t += a2 * T; }); return t / e; })();
 function seaState() {
-  const U = Math.max(2, (SS.tws || 0) * 0.5144), hW = 1.5 * seaAmp, hS = 3.85 * swellAmp, H = Math.hypot(hW, hS);
+  const U = Math.max(2, (SS.tws || 0) * 0.5144), hW = 1.5 * seaAmp, hS = Math.hypot(3.85 * swellAmp, 1.4 * swellAmp2), H = Math.hypot(hW, hS);
   const Tw = clamp(0.73 * U * (0.8 + 0.2 * smooth(0.5, 3.5, hW)), 2.5, 13), eW = hW * hW, eS = hS * hS, Tm = (eW * Tw + eS * SWELL_T) / Math.max(1e-6, eW + eS);
   const L = 1.56 * Tm * Tm, steep = H / Math.max(1, L);
   // chaque système pondéré par sa propre cambrure : mer du vent ×1 vers 0,025 (jusqu'à ×1,35 quand elle est courte et creuse),
@@ -1895,26 +1914,82 @@ let realT = 0, GX = 0, GZ = 0, seaAmp = 0.8, swellAmp = 0.8;
    est relevé toutes les 90 s réelles, comme un bulletin, puis la mer passe en douceur au nouvel état en 25 s ; entre deux bulletins elle reste stable.
    Les vagues, leur défilement et leur période restent en temps réel. Purement visuel : la physique (vitesse, matossage, plantages) suit le vent réel. */
 const SEA_PER = 90, SEA_TR = 25, SS = { tws: 10, twd: 0, pres: 1013, n: 0, nextR: 0, tr0: -99, from: null, to: null };
-function seaSnap() { const mm = MODE === 'race' ? medMask(player.lat, player.lon) : 0; return { tws: player.tws || 10, twd: player.twd || 0, pres: player.pres || 1013, mm, fetch: mm > 0 ? fetchKm(player.lat, player.lon, player.twd || 0) : 0 }; }
+/* ----- État de mer « météo » (course) : calculé à chaque bulletin, sans état (même résultat après un rechargement, en temps accéléré, en vidéo) -----
+   Mer du vent avec mémoire : le vent réel à la position du bateau sur les 16 dernières heures de course (un relevé toutes les 2 h) nourrit une
+   énergie par secteur de 30° (direction de propagation). Chaque secteur tend vers la mer formée du vent du moment (Hs ≈ 0,16 U²/g, réduite
+   par le fetch en Méditerranée), en 3 à 6 h quand elle se forme (plus vite par vent fort) et en ≈ 7 h quand elle tombe. Une bascule du vent
+   (front, renverse) laisse donc l'ancienne mer décroître dans son secteur pendant que la nouvelle se lève : mer croisée pendant quelques heures.
+   Houle des dépressions : pour chaque dépression du modèle, la houle part de la dépression telle qu'elle était au moment de l'émission
+   (retard = distance / vitesse de groupe), avec une période qui s'allonge avec la distance (9 → 18 s) et une hauteur liée au creusement,
+   plus forte du côté où soufflent ses vents d'ouest, qui décroît avec la distance et s'éteint derrière une côte. Les deux plus fortes
+   donnent le train principal et le train croisé ; sans dépression assez proche, une houle de fond résiduelle suit l'ancienne mer du vent.
+   Purement visuel : le moteur de course a son propre indice de mer, tiré du vent (balTargets). */
+const SEA_DT = 7200, SEA_NH = 8;
+function hsEq(tws, mm, fetch) { const U = tws * 0.5144, HsF = 0.16 * U * U / 9.81 * (1 + 0.25 * smooth(18, 35, tws)); if (!(mm > 0)) return HsF;
+  return HsF + (Math.min(HsF, 1.6e-3 * U * Math.sqrt(Math.max(fetch || 0, 8) * 1000 / 9.81)) - HsF) * mm; }
+function windSeaMem(lat, lon, t, mm) {
+  const E = new Float64Array(12), Et = new Float64Array(12);
+  for (let i = SEA_NH; i >= 0; i--) { const w = wind(lat, lon, t - i * SEA_DT), tr = norm360((w.twd || 0) + 180), H = hsEq(w.tws || 0, mm, mm > 0 ? fetchKm(lat, lon, w.twd || 0) : 0);
+    let S = 0; for (let b = 0; b < 12; b++) { const c = Math.cos(norm180(b * 30 - tr) * D2R); Et[b] = c > 0 ? c * c : 0; S += Et[b]; }
+    const tg = 3600 * clamp(2 + 0.1 * (w.tws || 0), 2.5, 6), td = 3600 * 7;
+    for (let b = 0; b < 12; b++) { const tgt = H * H * Et[b] / S; if (i === SEA_NH) E[b] = tgt; else E[b] += (tgt - E[b]) * (1 - Math.exp(-SEA_DT / (tgt > E[b] ? tg : td))); } }
+  let tot = 0, bm = 0; for (let b = 0; b < 12; b++) { tot += E[b]; if (E[b] > E[bm]) bm = b; }
+  const lobe = (c, half) => { let x = 0, y = 0, e = 0; for (let b = 0; b < 12; b++) if (Math.abs(norm180(b * 30 - c)) <= half) { x += E[b] * Math.sin(b * 30 * D2R); y += E[b] * Math.cos(b * 30 * D2R); e += E[b]; } return [norm360(Math.atan2(x, y) * R2D), e]; };
+  // lobe principal : ±75° autour du secteur le plus chargé (l'étalement d'une mer formée y tient entièrement) ; ancienne mer : au-delà
+  const [d1, e1] = lobe(bm * 30, 75); let b2 = -1; for (let b = 0; b < 12; b++) if (Math.abs(norm180(b * 30 - bm * 30)) > 75 && (b2 < 0 || E[b] > E[b2])) b2 = b;
+  let d2 = d1, e2 = 0; if (b2 >= 0) { let x = 0, y = 0; for (let b = 0; b < 12; b++) if (Math.abs(norm180(b * 30 - bm * 30)) > 75 && Math.abs(norm180(b * 30 - b2 * 30)) <= 30) { x += E[b] * Math.sin(b * 30 * D2R); y += E[b] * Math.cos(b * 30 * D2R); e2 += E[b]; } d2 = norm360(Math.atan2(x, y) * R2D); }
+  const w2 = e2 / Math.max(1e-9, e1 + e2);
+  return { hs: Math.sqrt(tot), d1, d2: w2 > 0.1 ? d2 : d1, w2: w2 > 0.1 ? w2 : 0 };
+}
+function swellFromLows(lat, lon, t, mm, seaD) {
+  // arrivées : pour chaque instant des 5 derniers jours (pas de 3 h), chaque dépression émet ; on garde l'énergie dont le temps de trajet
+  // (distance / vitesse de groupe de sa période) tombe sur maintenant (fenêtre gaussienne de 3 h), répartie par direction de propagation
+  const E = new Float64Array(12), ET = new Float64Array(12);
+  if (!(mm > 0.5)) for (let j = 1; j <= 40; j++) { const te = t - j * 10800, L0 = wxSystems(te).lows || [];
+    for (const L of L0) { if (!(L.depth > 3)) continue; const d = gcDist(lat, lon, L.lat, L.lon); if (d > 4500 || d < 120) continue;
+      const T = clamp(9 + 0.12 * L.depth + 2.2 * Math.log2(1 + d / 300), 9, 18), cgKn = 9.81 * T / (4 * Math.PI) * 1.944, x = (j * 10800 - d / cgKn * 3600) / 10800; if (Math.abs(x) > 2) continue;
+      const toP = gcBrg(L.lat, L.lon, lat, lon), pref = L.lat < 0 ? 70 : 110, dirF = 0.35 + 0.65 * Math.max(0, Math.cos(norm180(toP - pref) * D2R));
+      let H = 0.3 * L.depth * Math.pow(1 + d / 250, -0.5) * dirF * smooth(120, 450, d);
+      if (typeof landFast === 'function') { const brg = gcBrg(lat, lon, L.lat, L.lon); let n = 0; for (let k = 1; k <= 8; k++) { const q = llAt(lat, lon, brg, 30 + (d - 30) * k / 8); if (landFast(q[0], q[1])) n++; } H *= Math.max(0.15, 1 - 2.5 * n / 8); }
+      const e = H * H * Math.exp(-x * x) * 0.564, D = norm360(gcBrg(lat, lon, L.lat, L.lon) + 180), fb = D / 30, b0 = Math.floor(fb) % 12, b1 = (b0 + 1) % 12, f = fb - Math.floor(fb);
+      E[b0] += e * (1 - f); E[b1] += e * f; ET[b0] += e * (1 - f) * T; ET[b1] += e * f * T; } }
+  let bm = 0; for (let b = 1; b < 12; b++) if (E[b] > E[bm]) bm = b;
+  const lobe = (c, half, ex) => { let x = 0, y = 0, e = 0, et = 0; for (let b = 0; b < 12; b++) if (Math.abs(norm180(b * 30 - c)) <= half && !(ex !== undefined && Math.abs(norm180(b * 30 - ex)) <= 45)) { x += E[b] * Math.sin(b * 30 * D2R); y += E[b] * Math.cos(b * 30 * D2R); e += E[b]; et += ET[b]; }
+    return { H: Math.sqrt(e), T: e > 0 ? et / e : 10, D: norm360(Math.atan2(x, y) * R2D) }; };
+  const p = lobe(bm * 30, 45); let b2 = -1; for (let b = 0; b < 12; b++) if (Math.abs(norm180(b * 30 - bm * 30)) > 60 && (b2 < 0 || E[b] > E[b2])) b2 = b;
+  const q = b2 >= 0 ? lobe(b2 * 30, 30, bm * 30) : { H: 0, T: 9, D: norm360(p.D + 60) };
+  // houle de fond (l'ancienne mer du vent qui s'allonge) quand aucune dépression n'envoie assez : fondu, sans saut
+  const bgH = 1.0, kp = smooth(0.6, 1.2, p.H / bgH);
+  const s1 = { H: Math.hypot(p.H, bgH * (1 - kp)), T: p.T * kp + 10 * (1 - kp), D: kp > 0.5 ? p.D : seaD };
+  const s2 = q.H > 0.35 ? q : { H: 0.35, T: 9, D: norm360(s1.D + 60) };
+  return [s1, s2];
+}
+function seaSnap() { const mm = MODE === 'race' ? medMask(player.lat, player.lon) : 0, q = { tws: player.tws || 10, twd: player.twd || 0, pres: player.pres || 1013, mm, fetch: mm > 0 ? fetchKm(player.lat, player.lon, player.twd || 0) : 0 };
+  if (MODE === 'race' && running) { const W = windSeaMem(player.lat, player.lon, gameT, mm), S = swellFromLows(player.lat, player.lon, gameT, mm, W.d1);
+    Object.assign(q, { hsW: W.hs, sd1: W.d1, sd2: W.d2, sw2: W.w2, s1H: S[0].H, s1T: S[0].T, s1D: S[0].D, s2H: S[1].H, s2T: S[1].T, s2D: S[1].D }); }
+  return q; }
+const SEA_LIN = ['tws', 'pres', 'hsW', 'sw2', 's1H', 's1T', 's2H', 's2T'], SEA_ANG = ['twd', 'sd1', 'sd2', 's1D', 's2D'];
 function seaReset() { const q = seaSnap(); Object.assign(SS, q, { from: q, to: q, tr0: -99, nextR: realT + SEA_PER, n: SS.n + 1 }); }
 function seaTick() {
-  if (MODE !== 'race' || !running) { Object.assign(SS, seaSnap()); SS.to = null; return; } // entraînement, chargement, compte à rebours : la mer suit directement le vent
+  if (MODE !== 'race' || !running) { Object.assign(SS, seaSnap(), { hsW: undefined, sd1: undefined, sd2: undefined, sw2: undefined, s1H: undefined, s1T: undefined, s1D: undefined, s2H: undefined, s2T: undefined, s2D: undefined }); SS.to = null; return; } // entraînement, chargement, compte à rebours : la mer suit directement le vent
   if (!SS.to) { seaReset(); return; } // départ ou reprise de course : premier bulletin
-  if (realT >= SS.nextR) { SS.from = { tws: SS.tws, twd: SS.twd, pres: SS.pres }; SS.to = seaSnap(); SS.tr0 = realT; SS.nextR = realT + SEA_PER; SS.n++; }
+  if (realT >= SS.nextR) { SS.from = {}; SEA_LIN.concat(SEA_ANG).forEach(k => { SS.from[k] = SS[k]; }); SS.to = seaSnap(); SS.tr0 = realT; SS.nextR = realT + SEA_PER; SS.n++; }
   const u = smooth(0, 1, (realT - SS.tr0) / SEA_TR), F = SS.from, G = SS.to;
-  SS.mm = G.mm || 0; SS.fetch = G.fetch || 0; SS.tws = F.tws + (G.tws - F.tws) * u; SS.pres = F.pres + (G.pres - F.pres) * u; SS.twd = norm360(F.twd + norm180(G.twd - F.twd) * u);
+  SS.mm = G.mm || 0; SS.fetch = G.fetch || 0;
+  SEA_LIN.forEach(k => { SS[k] = G[k] === undefined ? undefined : F[k] === undefined ? G[k] : F[k] + (G[k] - F[k]) * u; });
+  SEA_ANG.forEach(k => { SS[k] = G[k] === undefined ? undefined : F[k] === undefined ? G[k] : norm360(F[k] + norm180(G[k] - F[k]) * u); });
 }
 const wavePh = WAVES.map(() => 0);
 function waveH(x, z) {
   const d = Math.hypot(x, z), att = 1 - smooth(1200, 6000, d), attS = 1 - smooth(150, 500, d);
   let h = 0;
-  for (let i = 0; i < WAVES.length; i++) { const w = WAVES[i], a = w.amp * (w.type ? 0 : swellAmp) * (w.type ? attS : 1); h += a * Math.sin((w.dx * x + w.dz * z) * w.k + w.om * realT + w.ph + wavePh[i]); }
+  for (let i = 0; i < WAVES.length; i++) { const w = WAVES[i], a = w.amp * (w.type ? 0 : swellAmp) * (w.type ? attS : 1); h += a * Math.sin((w.dx * x + w.dz * z) * w.k + w.ph + wavePh[i]); }
   h += fftH(0, x, z) + fftH(1, x, z) * attS; // mer du vent (FFT)
   return h * att;
 }
 function seaLow(x, z) {
   const att = 1 - smooth(1200, 6000, Math.hypot(x, z)); let h = 0;
-  for (let i = 0; i < WAVES.length; i++) { const w = WAVES[i]; if (w.type) continue; h += w.amp * swellAmp * Math.sin((w.dx * x + w.dz * z) * w.k + w.om * realT + w.ph + wavePh[i]); }
+  for (let i = 0; i < WAVES.length; i++) { const w = WAVES[i]; if (w.type) continue; h += w.amp * swellAmp * Math.sin((w.dx * x + w.dz * z) * w.k + w.ph + wavePh[i]); }
   return (h + fftH(0, x, z)) * att;
 }
 function makeOceanGeo(A = 288, K = 1.032) {
@@ -1963,18 +2038,18 @@ const OCN_RE = new Float32Array(FFT_N * FFT_N), OCN_IM = new Float32Array(FFT_N 
       t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true; return t; };
     OCN.tex[c] = mk(); (OCN.stex || (OCN.stex = []))[c] = mk(); } })();
 // spectre de Phillips (vent U m/s vers la direction dir, radians, repère du monde x/z), normalisé sur la hauteur significative visée
-function oceanSpectrum(U, dir, hs) {
-  const N = FFT_N, Lw = Math.max(0.5, U * U / FFT_G), wx = Math.sin(dir), wz = -Math.cos(dir), l = Lw / 900, kcut = Math.PI * N / OCN.L[0], wp = 0.855 * FFT_G / U;
+function oceanSpectrum(U, dir, hs, dir2 = 0, w2 = 0) { // w2 > 0 : deuxième lobe de direction (ancienne mer qui décroît après une bascule du vent)
+  const N = FFT_N, Lw = Math.max(0.5, U * U / FFT_G), wx = Math.sin(dir), wz = -Math.cos(dir), wx2 = Math.sin(dir2), wz2 = -Math.cos(dir2), l = Lw / 900, kcut = Math.PI * N / OCN.L[0], wp = 0.855 * FFT_G / U;
   let varSum = 0;
   for (let c = 0; c < 2; c++) { const dk = 2 * Math.PI / OCN.L[c], kx = OCN.kx[c], kz = OCN.kz[c], kk = OCN.kk[c], hr = OCN.h0r[c], hi = OCN.h0i[c];
     for (let o = 0; o < N * N; o++) { const k = kk[o];
       if (k < 1e-6 || (c === 1 && k <= kcut * 0.98)) { hr[o] = hi[o] = 0; continue; }
-      const d = (kx[o] * wx + kz[o] * wz) / k, dirF = d * d * (d < 0 ? 0.12 : 1), om = Math.sqrt(FFT_G * k), sg = om <= wp ? 0.07 : 0.09, jw = Math.pow(3.3, Math.exp(-((om - wp) ** 2) / (2 * sg * sg * wp * wp)));
+      const d = (kx[o] * wx + kz[o] * wz) / k, e2 = (kx[o] * wx2 + kz[o] * wz2) / k, dirF = (1 - w2) * d * d * (d < 0 ? 0.12 : 1) + w2 * e2 * e2 * (e2 < 0 ? 0.12 : 1), om = Math.sqrt(FFT_G * k), sg = om <= wp ? 0.07 : 0.09, jw = Math.pow(3.3, Math.exp(-((om - wp) ** 2) / (2 * sg * sg * wp * wp)));
       const P = Math.exp(-1 / (k * Lw * k * Lw)) / (k * k * k * k) * dirF * Math.exp(-k * k * l * l) * jw; // + renfort du pic (JONSWAP) : vagues dominantes plus nettes
       const a = Math.sqrt(P / 2) * dk, g = oGauss(c * 9000 + o); hr[o] = g[0] * a; hi[o] = g[1] * a; varSum += 2 * a * a * (g[0] * g[0] + g[1] * g[1]); } }
   const s = varSum > 0 ? (hs / 4) / Math.sqrt(varSum) : 0;
   for (let c = 0; c < 2; c++) { const hr = OCN.h0r[c], hi = OCN.h0i[c]; for (let o = 0; o < N * N; o++) { hr[o] *= s; hi[o] *= s; } }
-  OCN.U = U; OCN.dir = dir; OCN.hs = hs;
+  OCN.U = U; OCN.dir = dir; OCN.hs = hs; OCN.d2 = dir2; OCN.w2 = w2;
 }
 /* La FFT de la mer tourne dans un petit worker à part (le code ci-dessous, transmis tel quel) : sur certaines machines elle coûtait
    ~50 ms par image sur le fil principal. Le fil principal envoie l'état (temps, vent, mer) et reçoit hauteurs, déplacements, écume
@@ -2026,7 +2101,7 @@ ${toHalf}
 ${oceanSpectrum}
 ${fftCompute}
 onmessage = e => { const m = e.data; try {
-  if (m.spec) oceanSpectrum(m.spec[0], m.spec[1], m.spec[2]);
+  if (m.spec) oceanSpectrum(m.spec[0], m.spec[1], m.spec[2], m.spec[3] || 0, m.spec[4] || 0);
   fftCompute(m.t, m.dtF, m.lam, m.tws, m.nC);
   const o = { type: 'fft', nC: m.nC, H: [], DX: [], DZ: [], img: [], simg: [], foam: OCN.foam.slice() }, tr = [o.foam.buffer];
   for (let c = 0; c < m.nC; c++) { for (const [k, a] of [['H', OCN.H[c]], ['DX', OCN.DX[c]], ['DZ', OCN.DZ[c]], ['img', OCN.tex[c].image.data], ['simg', OCN.stex[c].image.data]]) { const b = a.slice(); o[k][c] = b; tr.push(b.buffer); } }
@@ -2036,16 +2111,16 @@ postMessage({ type: 'ready' });`;
   try { FW.w = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' }))); } catch (e) { FW.failed = true; return; }
   FW.w.onerror = () => { FW.failed = true; FW.ok = false; FW.busy = false; OCN.U = -1; try { FW.w.terminate(); } catch (e) {} };
   FW.w.onmessage = e => { const m = e.data || {};
-    if (m.type === 'ready') { FW.ok = true; FW.spec = [OCN.U, OCN.dir, OCN.hs]; return; }
+    if (m.type === 'ready') { FW.ok = true; FW.spec = [OCN.U, OCN.dir, OCN.hs, OCN.d2 || 0, OCN.w2 || 0]; return; }
     if (m.type === 'err') { console.warn('FFT worker :', m.msg); FW.failed = true; FW.ok = false; FW.busy = false; OCN.U = -1; return; }
     if (m.type !== 'fft') return; FW.busy = false; OCN.foam.set(m.foam);
     for (let c = 0; c < m.nC; c++) { OCN.H[c].set(m.H[c]); OCN.DX[c].set(m.DX[c]); OCN.DZ[c].set(m.DZ[c]); OCN.tex[c].image.data.set(m.img[c]); OCN.stex[c].image.data.set(m.simg[c]); OCN.tex[c].needsUpdate = true; OCN.stex[c].needsUpdate = true; } };
 }
 function oceanFFTUpdate(rdt, force) {
-  const N = FFT_N, tws = SS.tws, U = Math.max(2, tws * 0.5144), dir = (SS.twd + 180) * D2R, hs = 1.5 * seaAmp;
+  const N = FFT_N, tws = SS.tws, hs = 1.5 * seaAmp, U = Math.max(2, tws * 0.5144, SS.hsW !== undefined ? 0.92 * Math.sqrt(hs * 9.81 / 0.16) : 0), dir = (SS.sd1 !== undefined ? SS.sd1 : SS.twd + 180) * D2R, d2 = (SS.sd2 !== undefined ? SS.sd2 : 0) * D2R, w2 = SS.sw2 || 0;
   OCN.rb = (OCN.rb || 0) + (rdt || 0); // petits pas (≤ 1,5°, 0,25 m/s, 3 cm) au plus 4 fois par seconde : la mer se transforme sans à-coup
-  if (force || (OCN.rb > 0.25 && (Math.abs(U - OCN.U) > 0.25 || Math.abs(norm180((dir - OCN.dir) * R2D)) > 1.5 || Math.abs(hs - OCN.hs) > 0.03))) {
-    if (!FW.ok || force) oceanSpectrum(U, dir, hs); else { OCN.U = U; OCN.dir = dir; OCN.hs = hs; } FW.spec = [U, dir, hs]; OCN.rb = 0; }
+  if (force || (OCN.rb > 0.25 && (Math.abs(U - OCN.U) > 0.25 || Math.abs(norm180((dir - OCN.dir) * R2D)) > 1.5 || Math.abs(hs - OCN.hs) > 0.03 || Math.abs(w2 - (OCN.w2 || 0)) > 0.02 || (w2 > 0 && Math.abs(norm180((d2 - (OCN.d2 || 0)) * R2D)) > 2)))) {
+    if (!FW.ok || force) oceanSpectrum(U, dir, hs, d2, w2); else { OCN.U = U; OCN.dir = dir; OCN.hs = hs; OCN.d2 = d2; OCN.w2 = w2; } FW.spec = [U, dir, hs, d2, w2]; OCN.rb = 0; }
   OCN.acc = (OCN.acc || 0) + (rdt || 0); if (!force && (OCN.acc < 1 / 30 || (FW.ok && FW.busy))) return; const dtF = OCN.acc; OCN.acc = 0;
   // crêtes plus pointues et creux plus plats quand le vent forcit (déplacement horizontal « choppy » : 1,0 par petit temps → 1,5 en force 8)
   OCN.lambda = 1.0 + 0.5 * smooth(10, 34, tws); OCN.t += dtF; const nC = GFX.level === 'low' ? 1 : 2;
@@ -2090,13 +2165,13 @@ function seaSurf(x, z, short = 0) {
   let px = x, pz = z;
   for (let it = 0; it < 3; it++) {
     let Dx = 0, Dz = 0;
-    for (let i = 0; i < WAVES.length; i++) { const w = WAVES[i]; if (w.type) continue; const c = w.S * w.amp * sw * 6 * Math.cos((w.dx * px + w.dz * pz) * w.k + w.om * realT + w.ph + wavePh[i]); Dx += c * w.dx; Dz += c * w.dz; }
+    for (let i = 0; i < WAVES.length; i++) { const w = WAVES[i]; if (w.type) continue; const c = w.S * w.amp * sw * 6 * Math.cos((w.dx * px + w.dz * pz) * w.k + w.ph + wavePh[i]); Dx += c * w.dx; Dz += c * w.dz; }
     fftS(0, px, pz, _fs); Dx += _fs[0] * aF; Dz += _fs[2] * aF;
     if (aB > 0) { fftS(1, px, pz, _fs); Dx += _fs[0] * aB; Dz += _fs[2] * aB; }
     px = x - Dx; pz = z - Dz;
   }
   let h = 0;
-  for (let i = 0; i < WAVES.length; i++) { const w = WAVES[i]; if (w.type) continue; h += w.amp * sw * Math.sin((w.dx * px + w.dz * pz) * w.k + w.om * realT + w.ph + wavePh[i]); }
+  for (let i = 0; i < WAVES.length; i++) { const w = WAVES[i]; if (w.type) continue; h += w.amp * sw * Math.sin((w.dx * px + w.dz * pz) * w.k + w.ph + wavePh[i]); }
   h += fftS(0, px, pz, _fs)[1] * aF; if (aB > 0) h += fftS(1, px, pz, _fs)[1] * aB;
   return h;
 }
@@ -2183,7 +2258,7 @@ function updateHullContact() {
 const NW = WAVES.length;
 const oceanU = {
   uTime: { value: 0 }, uAmp: { value: 1 }, uSwell: { value: 1 }, uPh: { value: WAVES.map(() => 0) }, uG: { value: new THREE.Vector2() },
-  uW: { value: WAVES.map(w => new THREE.Vector4(w.dx, w.dz, w.k, w.amp)) }, uWp: { value: WAVES.map(w => new THREE.Vector4(w.om, w.ph, w.type, w.Q)) },
+  uW: { value: WAVES.map(w => new THREE.Vector4(w.dx, w.dz, w.k, w.amp)) }, uWp: { value: WAVES.map(w => new THREE.Vector4(0, w.ph, w.type, w.Q)) }, // x (ω) à 0 : la phase temporelle est dans uPh
   uWind: { value: new THREE.Vector3(0, 1, 10) },
   uFog: { value: 0.000095 }, uRain: { value: 0 }, uGustT: { value: 0 },
   uSdf: { value: null }, uSdfC: { value: new THREE.Vector2() }, uSdfS: { value: 9000 }, uSdfOn: { value: 0 },
@@ -9276,10 +9351,14 @@ function frame(now) {
   // → 1 m à 15 nd, 4 m à 28 nd, 7 m à 36 nd ; seaAmp = Hs / 1,5
   // Méditerranée : mer limitée par le fetch (Hs ≈ 1,6·10⁻³ U √(F/g)) → mer courte, 2-3 m dans un bon mistral, 5-6 m au large du golfe du Lion dans la tempête
   const Uw = tws * 0.5144, mmS = SS.mm || 0, HsF = 0.16 * Uw * Uw / 9.81 * (1 + 0.25 * smooth(18, 35, tws)), HsL = mmS > 0 ? Math.min(HsF, 1.6e-3 * Uw * Math.sqrt(Math.max(SS.fetch || 0, 8) * 1000 / 9.81)) : HsF;
-  seaAmp += (clamp((HsF + (HsL - HsF) * mmS) / 1.5 * SEA, 0.25, 4.6 * SEA) - seaAmp) * Math.min(1, rdt * 0.25);
+  seaAmp += (clamp((SS.hsW !== undefined ? SS.hsW : HsF + (HsL - HsF) * mmS) / 1.5 * SEA, 0.25, 4.6 * SEA) - seaAmp) * Math.min(1, rdt * 0.25);
   const lowB = MODE === 'race' ? (SOUTH() ? smooth(1000, 965, SS.pres) : smooth(1010, 984, SS.pres)) : 0;
-  swellAmp += (clamp(Math.max(MODE === 'race' ? COURSE.swellMin || 0 : 0, (0.45 + tws / 26) * (1 + 0.55 * lowB) * SEA) * (1 - 0.55 * mmS), 0.5 - 0.25 * mmS, 2.6 * SEA) - swellAmp) * Math.min(1, rdt * 0.08);
-  for (let i = 0; i < NW; i++) { const w = WAVES[i]; wavePh[i] = ((w.dx * GX + w.dz * GZ) * w.k) % (Math.PI * 2); oceanU.uPh.value[i] = wavePh[i]; }
+  if (SS.s1H !== undefined) { // houle des dépressions (train principal / croisé) ; plancher de houle propre à la course
+    swellAmp += (clamp(Math.max(COURSE.swellMin || 0, SS.s1H / 3.85 * SEA) * (1 - 0.55 * mmS), 0.2, 2.6 * SEA) - swellAmp) * Math.min(1, rdt * 0.08);
+    swellAmp2 += (clamp(SS.s2H / 1.4 * SEA * (1 - 0.55 * mmS), 0.1, 1.8 * SEA) - swellAmp2) * Math.min(1, rdt * 0.08); }
+  else { swellAmp += (clamp(Math.max(MODE === 'race' ? COURSE.swellMin || 0 : 0, (0.45 + tws / 26) * (1 + 0.55 * lowB) * SEA) * (1 - 0.55 * mmS), 0.5 - 0.25 * mmS, 2.6 * SEA) - swellAmp) * Math.min(1, rdt * 0.08); swellAmp2 = swellAmp; }
+  swellApply();
+  for (let i = 0; i < NW; i++) { const w = WAVES[i]; wavePh[i] = (wavePh[i] + (w.dx * bvx + w.dz * bvz) * rdt * w.k + w.om * rdt) % (Math.PI * 2); oceanU.uPh.value[i] = wavePh[i]; }
   pfSea(0); updateEnv(rdt); pfSea(1);
   oceanU.uTime.value = realT; oceanU.uAmp.value = seaAmp; oceanU.uSwell.value = swellAmp; oceanU.uG.value.set(GX % 2048, GZ % 2048);
   pfSea(2); oceanFFTUpdate(rdt); pfSea(3); const md = (a, L) => ((a % L) + L) % L; oceanU.uFG.value.set(md(GX, OCN.L[0]), md(GZ, OCN.L[0]), md(GX, OCN.L[1]), md(GZ, OCN.L[1])); oceanU.uHs.value = OCN.hs; updateHullContact();
