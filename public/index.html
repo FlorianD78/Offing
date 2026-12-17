@@ -1642,7 +1642,7 @@ function wetBoat(V, pairs, hullGeo) {
   if (hullGeo) { if (!hullGeo.boundingBox) hullGeo.computeBoundingBox(); WETU.uWetZ.value.set(hullGeo.boundingBox.min.z, hullGeo.boundingBox.max.z); }
   WETU.uWetU.value = V.root.scale.x || 1;
 }
-const wetImpact = p => { WET.w = Math.min(1, WET.w + 0.45 * p); WET.f = Math.min(1, WET.f + 0.8 * p); if (p > 0.5) { setTimeout(() => sfxDeckWash(Math.min(1, p * 0.75)), 180); if (WET.shp <= 0 || WET.sh > 0.8) { WET.sh = 0; WET.shp = Math.min(1, p); } } };
+const wetImpact = p => { WET.w = Math.min(1, WET.w + 0.45 * p); WET.f = Math.min(1, WET.f + 0.8 * p); if (p > 0.75) { setTimeout(() => sfxDeckWash(Math.min(1, p * 0.55)), 180); if (WET.shp <= 0 || WET.sh > 0.8) { WET.sh = 0; WET.shp = Math.min(1, p); } } };
 function wetTick(rdt) {
   const b = player, on = MODE === 'race' ? running : true;
   if (!b || !b.vis || !on || GFX.level === 'low') { WETU.uWet.value = 0; return; }
@@ -4440,11 +4440,15 @@ function sailShock(b, p) { if (p > (b.shock || 0) * 0.7) b.shockPh = 0; b.shock 
 function boatSpray(b, px, pz, fx, fz, rx, rz, hb, rdt) {
   const k = b.vis.cd.k, sz = 0.55 + 0.45 * k, sp0 = b.dspd || b.spd, bv = sp0 * KN, side = (b.twa || 0) >= 0 ? 1 : -1, P = sprayP(b, px, pz, fx, fz, rx, rz, k);
   // étrave : gerbe continue des deux bords
-  const air = b.airK || 0, wash = b.bowWash || 0, rate = (Math.max(0, sp0 - 4 * k - 1) * 6 * (k < 1 ? 1.4 : 1) * (0.6 + seaAmp * 0.5) * (1 - air) ** 2 + wash * 40 * sz) * (1 + 2.5 * wash) * (1 - Math.min(0.7, b.lift * 0.5) * (1 - air));
+  const air = b.airK || 0, wash = b.bowWash || 0;
   const hiV = Math.max(0, sp0 - 13 * k - 2), seaK = 1 + 0.45 * Math.min(2.5, seaAmp), dry = (1 - air) ** 2;
-  let n = Math.floor((rate + Math.pow(hiV, 1.5) * 4.5 * seaK * dry) * rdt + Math.random());
+  // la gerbe d'étrave n'est pas un jet continu : elle part quand l'étrave descend vers l'eau (face de vague, creux), et retombe presque à rien
+  // quand l'étrave est haute. Dégagement de l'étrave lu par bowImpact (bateaux proches) ; à défaut, gerbe moyenne.
+  const fresh = b.bowFb > 0 && realT - (b.bowClT || -9) < 0.5, pulse = fresh ? 0.2 + 0.8 * Math.max(smooth(b.bowClA + 0.02 * b.bowFb, b.bowClA - 0.16 * b.bowFb, b.bowClear), smooth(0.6 * b.bowFb, 0.2 * b.bowFb, b.bowClear)) : 0.5;
+  const rateP = (Math.max(0, sp0 - 4 * k - 1) * 6 * (k < 1 ? 1.4 : 1) * (0.6 + seaAmp * 0.5) * (1 - air) ** 2 * pulse + wash * 40 * sz) * (1 + 2.5 * wash) * (1 - Math.min(0.7, b.lift * 0.5) * (1 - air));
+  let n = Math.floor((rateP + Math.pow(hiV, 1.5) * 4.5 * seaK * dry * (0.3 + 0.7 * pulse)) * rdt + Math.random());
   // « moustache » : nappe continue arrachée à l'épaule sous le vent quand le bateau déboule (plus haute dans la mer formée)
-  let nm = Math.floor(hiV * 13 * seaK * dry * rdt + Math.random());
+  let nm = Math.floor(hiV * 13 * seaK * dry * (0.35 + 0.65 * pulse) * rdt + Math.random());
   while (nm-- > 0) { const s = Math.random() < 0.8 ? -side : side, u = Math.random(), p = P(s * rnd(1.3, 2.0), 0, -rnd(5.0, 7.6)), out = (3 + 6 * Math.random()) * sz * (0.6 + 0.03 * sp0) * (1.2 - 0.4 * u);
     spawn(p[0], waveH(p[0], p[2]) + 0.1, p[2], fx * bv * rnd(0.55, 0.8) + rx * s * out, rnd(3.0, 6.5) * sz * (0.7 + 0.2 * seaK), fz * bv * rnd(0.55, 0.8) + rz * s * out, rnd(0.7, 1.4), (Math.random() < 0.6 ? rnd(0.18, 0.4) : rnd(0.4, 0.9)) * sz); }
   // la moustache laisse un voile de brume sous le vent
@@ -4824,11 +4828,16 @@ function initAudio() {
 }
 function setSound(on) { AUD.on = on; try { localStorage.setItem('gl3d_snd', on ? '1' : '0'); } catch (e) {} $('sndBtn').textContent = on ? '🔊' : '🔇';
   if (on) { initAudio(); volApply(0.1); } else if (AUD.ctx) { volApply(0.1); setTimeout(() => { if (!AUD.on && AUD.ctx) AUD.ctx.suspend().catch(() => {}); }, 500); } } // coupé : le contexte est suspendu (plus de calcul)
+/* chocs : pas plus d'un toutes les 1,4 s (sauf un choc nettement plus fort), les petits chocs passent souvent sous silence, volume réduit */
 function sfxSplash(power) {
+  const now = performance.now() / 1000, dt0 = now - (AUD.splT || -9);
+  if (dt0 < 1.4 && power < (AUD.splP || 0) * 1.6) return;
+  if (power < 0.6 && Math.random() < 0.55) return;
+  AUD.splT = now; AUD.splP = power; power *= 0.6;
   cabImpact(power);
   if (!AUD.ctx || !AUD.on || !vOK(2, 1.3)) return; const ctx = AUD.ctx, t = ctx.currentTime, src = ctx.createBufferSource(); src.buffer = AUD.noise;
   const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 600 + Math.random() * 600; f.Q.value = 0.5; const g = ctx.createGain();
-  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.55 * power, t + 0.025); g.gain.exponentialRampToValueAtTime(0.001, t + 0.5 + power * 0.5);
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.4 * power, t + 0.025); g.gain.exponentialRampToValueAtTime(0.001, t + 0.45 + power * 0.5);
   src.connect(f); f.connect(g); g.connect(AUD.sfx); src.start(t, Math.random() * 2); src.stop(t + 1.3);
 }
 function sfxThunder(p) {
@@ -8298,7 +8307,7 @@ function bowImpact(b, v, M, fp, px, pz, fx, fz, rx, rz, rdt) {
   const R = v.root, sc = R.scale.x, fb = v.stl && isFinite(v.stl.meta.bowY) ? v.stl.meta.bowY : v.stl && isFinite(v.stl.meta.deckY) ? v.stl.meta.deckY * sc * 0.85 : 0.85 * v.cd.k, sp = b.dspd || b.spd, bv = sp * KN, k = v.cd.k, sz = 0.55 + 0.45 * k;
   R.updateMatrixWorld(); _bw.set(0, fb / sc, -fp.bow * 0.88 / sc); R.localToWorld(_bw);
   const wh = waveH(_bw.x, _bw.z), clear = _bw.y - wh, vrel = b.bowClear === undefined ? 0 : (clear - b.bowClear) / Math.max(rdt, 1e-3);
-  const wasHigh = (b.bowMax || 0) > 0.55 * k; b.bowClear = clear; b.bowMax = clear > 0 ? Math.max((b.bowMax || 0) * Math.exp(-rdt * 0.8), clear) : 0;
+  const wasHigh = (b.bowMax || 0) > 0.55 * k; b.bowClear = clear; b.bowFb = fb; b.bowClT = realT; b.bowClA = b.bowClA === undefined ? clear : b.bowClA + (clear - b.bowClA) * Math.min(1, rdt / 4); b.bowMax = clear > 0 ? Math.max((b.bowMax || 0) * Math.exp(-rdt * 0.8), clear) : 0;
   b.impCd = (b.impCd || 0) - rdt; b.bowWash = Math.max(0, (b.bowWash || 0) - rdt * 0.9); const P = sprayP(b, px, pz, fx, fz, rx, rz, k);
   const imm = 0.3 * k - clear; // eau au-dessus du pont d'étrave (l'étrave « ouvre » ≈ 30 cm de vague)
   // étrave qui fend une face de vague (eau qui monte vite contre la coque, étrave basse) : l'eau blanchit et s'empile à l'étrave
@@ -8338,17 +8347,17 @@ const _fc = new THREE.Vector3();
 function flightContact(b, v, fp, px, pz, fx, fz, rx, rz, rdt, M) {
   const HB = hullBottom(v, fp), R = v.root, sc = R.scale.x, k = v.cd.k, sz = 0.55 + 0.45 * k, sp = b.dspd || b.spd, bv = sp * KN, air = b.airK || 0;
   if (!b.fcD) b.fcD = new Float32Array(21); R.updateMatrixWorld();
-  let wetMax = 0, hit = 0, hx = 0, hz = 0, hy = 0, hs = 0, hpow = 0;
+  let wetMax = 0, wetF = 0, hit = 0, hx = 0, hz = 0, hy = 0, hs = 0, hpow = 0;
   for (let q = 0; q < 7; q++) { const j = 1 + q * 2, lz = (-fp.bow + j / 15 * fp.L) / sc, front = 1 - j / 15;
     for (let c = 0; c < 3; c++) { const lx = c === 0 ? 0 : (c === 1 ? 1 : -1) * HB.xo[j], ly = c === 0 ? HB.bc[j] : HB.bo[j];
       _fc.set(lx / sc, ly / sc, lz); R.localToWorld(_fc); const d = seaSurf(_fc.x, _fc.z) - _fc.y, id = q * 3 + c, d0 = b.fcD[id], ve = rdt > 0 ? (d - d0) / rdt : 0; b.fcD[id] = d;
-      if (d <= 0) continue; wetMax = Math.max(wetMax, d);
+      if (d <= 0) continue; wetMax = Math.max(wetMax, d); if (front > 0.6) wetF = Math.max(wetF, d);
       // entrée dans l'eau : gerbe d'impact (plus forte à l'avant et à pleine vitesse)
       const pw = 0.2 + Math.max(0, ve) * 0.25 + d * 0.8;
       if (pw * (0.6 + 0.6 * front) > hpow) { hpow = pw * (0.6 + 0.6 * front); hx = _fc.x; hz = _fc.z; hy = _fc.y + d; hs = c === 0 ? (Math.random() < 0.5 ? 1 : -1) : (c === 1 ? 1 : -1); hit = ve > 0.9 && d > 0.05; } } }
   b.fcWet = wetMax; if (wetMax <= 0) return;
   const spK = smooth(6, 26, sp), big = 1 + 0.35 * clamp(seaAmp - 1, 0, 2.5);
-  const wk = smooth(0.03, 0.3, wetMax); b.bowWash = Math.max(b.bowWash || 0, (0.2 + 0.7 * wk) * wk * spK);
+  const wk = smooth(0.03, 0.3, wetMax), wf = smooth(0.05, 0.35, wetF); if (wf > 0) b.bowWash = Math.max(b.bowWash || 0, (0.2 + 0.6 * wf) * wf * spK); // écume d'étrave : seulement si c'est l'avant qui touche
   // nappe continue tant que la coque fend la crête
   let n = Math.floor((40 + 190 * spK) * wk * sz * rdt + Math.random());
   while (n-- > 0) { const s = Math.random() < 0.5 ? 1 : -1, out = rnd(2.5, 7) * sz * (0.5 + spK);
