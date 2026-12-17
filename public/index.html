@@ -446,6 +446,79 @@ body.mobile .card.rx{height:auto;max-height:calc(100dvh - 32px);overflow:auto;di
 #overlay .cosB.on{background:rgba(255,122,61,.22);border-color:var(--acc)}
 /* progression */
 #overlay .pgHead{border-color:var(--ln2);border-top:3px solid var(--acc);background:rgba(6,26,41,.7)}#overlay .pgHead b{font-size:26px}#overlay .pgGrid section{border-color:var(--ln2);border-radius:14px}#overlay .pgGrid h3{margin-top:0}#overlay .achG{font:700 19px 'Barlow Condensed',system-ui,sans-serif;color:#e7f2fa}
+
+/* ===== Interface « Course » (ordinateur) : bandeau en haut, instruments en ligne, écoute, barre de commandes, menu ⋯ ===== */
+#hstrip,#rChip,#rkMini,#sheetP,#moreM,#manW,.h2only,.ckOnly{display:none}body:not(.hud2) #bc .h2only,body:not(.hud2) #bc .ckOnly{display:none!important}
+body.hud2 #hstrip{display:flex;position:fixed;left:0;right:0;top:0;height:36px;z-index:6;align-items:center;padding:0 6px 0 2px;background:linear-gradient(rgba(6,16,25,.88),rgba(6,16,25,.7));border-bottom:1px solid rgba(127,163,189,.25);font-size:13px;color:#e8f4ff}
+#hsL{display:flex;align-items:center;height:100%;overflow:hidden;min-width:0;cursor:pointer;flex:0 1 auto}
+#hsL .it{display:flex;align-items:center;gap:6px;padding:0 11px;height:100%;border-right:1px solid rgba(127,163,189,.18);white-space:nowrap}
+#hsL .it b{color:#fff;font-weight:700}#hsL .k{color:#8fb3cc;font-size:11px;text-transform:uppercase;letter-spacing:.06em}#hsL .m{color:#9fc0d6}
+#hsL:hover .it{background:rgba(127,163,189,.05)}
+#hstrip .sp{flex:1}
+#hsR{display:flex;align-items:center;gap:4px;height:100%;flex:none}
+#hsR .accel{margin:0 6px 0 0;width:auto;gap:3px;position:relative}#hsR .accel>span{display:none}#hsR .accel button{flex:none;padding:3px 8px}#hsR .accel:not(:hover) button:not(.on){display:none}#hsR .accel button.on:after{content:' ▾';font-size:9px}#hsR .accel:hover button.on:after{content:''}
+#hsR>button{padding:3px 8px;font-size:13px}
+body.hud2 #tl{display:none;top:46px;width:300px;max-height:calc(100vh - 250px);overflow:auto}
+body.hud2.tlOpen #tl,body.hud2.rtOpen #tl{display:block}
+body.hud2.rtOpen:not(.tlOpen) #tl>.title,body.hud2.rtOpen:not(.tlOpen) #tlBody,body.hud2.rtOpen:not(.tlOpen) #tl>#board,body.hud2.rtOpen:not(.tlOpen) #trainBox{display:none}
+body.hud2.rtOpen:not(.tlOpen) #tl{top:94px}
+body.hud2 #rChip{display:flex;position:fixed;top:46px;left:12px;align-items:center;gap:9px;padding:6px 10px;font-size:13px;max-width:min(620px,calc(100vw - 360px));z-index:3;white-space:nowrap;overflow:hidden}
+#rChip .m{color:#9fc0d6;overflow:hidden;text-overflow:ellipsis}#rChip button{padding:3px 9px}#rChip .x{cursor:pointer;color:#8fb3cc;padding:0 4px}
+body.hud2.tlOpen #rChip{display:none}
+body.hud2 #tr{top:46px;width:300px}
+body.hud2 #tr:not(.big) #map{height:180px}
+body.hud2 #tr:not(.big) #legend,body.hud2 #tr:not(.big) .maptools label.fc{display:none}
+body.hud2 #bl{left:50%;transform:translateX(-50%);bottom:124px;width:auto;padding:5px}
+body.hud2 #bl .sub{display:none}
+body.hud2 #bl .inst{display:flex;gap:5px}
+body.hud2 #bl .inst>div{min-width:96px;padding:4px 12px 5px;border-radius:9px;background:rgba(127,163,189,.09)}
+body.hud2 #bl .inst span{font-size:27px;font-weight:800;line-height:1.05}
+body.hud2 #bl .inst>div.twd{display:none}
+#iPolC{display:none}body.hud2 #iPolC{display:block}#iPolC i{display:block;height:4px;border-radius:3px;background:#24384a;margin-top:3px;overflow:hidden}#iPolC i b{display:block;height:100%;border-radius:3px;background:#3dff9a}
+body.hud2 #bc{width:auto;max-width:calc(100vw - 24px);display:flex;align-items:center;gap:6px;padding:7px 10px;bottom:12px;flex-wrap:nowrap}
+body.hud2 #bc>.line,body.hud2 #frWrap>.line{margin:0;flex-wrap:nowrap}body.hud2 #bc button{white-space:nowrap}body.hud2 #mcBtn{top:46px;left:auto;right:324px;transform:none}
+body.hud2 #bc>.line.h2only{display:flex}
+body.hud2 #bc .lbl{margin:0 2px 0 6px}
+body.hud2 #frWrap{display:flex;gap:10px;align-items:center}
+body.hud2 #dSails .sails{display:flex;gap:4px;margin:0}body.hud2 #dSails .sails button{padding:5px 9px;white-space:nowrap}
+body.hud2 #steerBtns,body.hud2 #dSails,body.hud2 #frWrap{padding-right:8px;border-right:1px solid rgba(127,163,189,.25)}
+body.hud2 #camLine,body.hud2 #steerLine,body.hud2 #mquick,body.hud2 #msails,body.hud2 #balLine,body.hud2 #bc .mtabs{display:none!important}
+body.hud2.balp #balP #balLine{display:grid!important}
+body.hud2 #foilHint{margin:0;padding:6px 14px;border-radius:18px;font-size:12.5px;background:rgba(8,22,36,.78);border:1px solid rgba(127,163,189,.3);color:#cfe3f2;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+body.hud2 #foilHint.warn{background:rgba(60,40,8,.85);border-color:#ffd166;color:#ffe3a1}
+body.hud2 #manW{display:flex;flex-direction:column;align-items:center;gap:5px;position:fixed;top:46px;left:50%;transform:translateX(-50%);width:min(720px,calc(100vw - 720px));min-width:380px;z-index:3;text-align:center;pointer-events:none}body.hud2 #manW>*{pointer-events:auto}body.hud2 #manW #man{width:380px;margin:0}
+body.hud2 #manW #man{display:none;background:rgba(8,22,36,.8);border:1px solid rgba(127,163,189,.3)}body.hud2 #manW #man.act{display:block}
+body.hud2 #rnext{width:420px;margin:0}
+body.hud2 #sheetP{display:flex;position:fixed;left:50%;transform:translateX(-50%);bottom:74px;align-items:center;gap:10px;padding:5px 12px;width:min(780px,calc(100vw - 24px))}
+#sheetP #trimLine{display:flex;flex:1;align-items:center;gap:7px;margin:0}#sheetP .trimwrap{flex:1}#sheetP #trim{margin:0}#sheetP #trimOpt{top:-8px}
+#sheetP #loadLine{display:flex;align-items:center;gap:6px;margin:0;flex:0 0 190px}#sheetP #gLd{flex:1}
+#sheetP #aTrim{padding:4px 9px;white-space:nowrap}
+body.hud2 #br{display:none;top:258px;bottom:auto;right:12px}
+body.hud2.polOpen #br,body.hud2.trainM #br{display:block}
+body.hud2 #boardP{display:none!important;left:12px!important;bottom:178px;width:280px!important;z-index:4}
+body.hud2.bdOpen #boardP{display:block!important}
+body.hud2.raceM #rkMini{display:block;position:fixed;left:12px;bottom:124px;width:210px;padding:7px 11px;font-size:13px;cursor:pointer}
+#rkMini .k{font-size:10.5px;color:#8fb3cc;letter-spacing:.06em;margin-bottom:2px}#rkMini div.r{display:flex;justify-content:space-between;gap:8px}#rkMini div.r.me b{color:#fff}#rkMini div.r:not(.me){color:#9fc0d6}
+body.hud2.balp #balP{display:block;left:auto!important;right:12px;bottom:124px;width:290px!important}
+body.hud2.moreOpen #moreM{display:block;position:fixed;bottom:74px;right:12px;width:320px;z-index:7;padding:10px 12px}
+#moreM h4{font-size:10.5px;letter-spacing:.09em;color:#8fb3cc;text-transform:uppercase;margin:9px 0 5px}#moreM h4:first-child{margin-top:0}
+#moreM .row2{display:flex;gap:5px;flex-wrap:wrap}#moreM .row2 button{flex:1 1 auto;padding:5px 8px}
+#moreM .tg{display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-bottom:1px solid rgba(127,163,189,.12);cursor:pointer}
+#moreM .tg kbd{font-size:10px;border:1px solid rgba(255,255,255,.35);border-radius:4px;padding:0 4px;margin-left:5px;color:#cfe3f2}
+#moreM .sw{width:34px;height:18px;border-radius:9px;background:#33495c;position:relative;flex:none}#moreM .sw:after{content:"";position:absolute;left:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:left .15s}
+#moreM .tg.on .sw{background:#2b8ee8}#moreM .tg.on .sw:after{left:18px}
+#moreM .row2 button.on{background:#2b8ee8;color:#fff}
+#moreB{padding:5px 12px;font-weight:800}body.moreOpen #moreB{background:#2b8ee8;color:#fff}
+#ckHint{font-size:11px;color:#8fb3cc;white-space:nowrap;margin-left:4px}
+/* immersion : bandeau et alertes seulement (Tab pour tout afficher) */
+body.hud2.imm #bl,body.hud2.imm #tr,body.hud2.imm #rkMini,body.hud2.imm #rChip,body.hud2.imm #sheetP,body.hud2.imm #bc,body.hud2.imm #balP{display:none!important}
+/* caméra cockpit : on retire ce que les écrans de bord affichent déjà (vitesse, vent, angles, polaire, carte) */
+body.hud2.ckp #tr:not(.big){opacity:0;pointer-events:none}
+body.hud2.ckp #bl,body.hud2.ckp #rkMini,body.hud2.ckp #rChip,body.hud2.ckp #br{display:none!important}
+body.hud2:not(.ckp) #ckBtns{display:none!important}body.hud2.ckp #bc .ckOnly{display:flex}body.hud2.ckp #ckHint{display:inline}
+body.hud2.ckp:not(.ckS) #dSails,body.hud2.ckp:not(.ckF) #foilLine,body.hud2.ckp:not(.ckR) #reefLine{display:none!important}
+body.hud2.ckp.ckS #ckS,body.hud2.ckp.ckF #ckF,body.hud2.ckp.ckR #ckR{background:#2b8ee8;color:#fff}
+body.hud2.ckp #balP{bottom:124px}
 </style>
 </head>
 <body>
@@ -486,8 +559,9 @@ body.mobile .card.rx{height:auto;max-height:calc(100dvh - 32px);overflow:auto;di
     <div><small>CAP</small><span id="iHdg">0°</span></div>
     <div><small>TWA</small><span id="iTwa">0°</span></div>
     <div><small>VENT (TWS)</small><span id="iTws">0.0</span><em>nd</em></div>
-    <div><small>DIR. VENT (TWD)</small><span id="iTwd">0°</span></div>
+    <div class="twd"><small>DIR. VENT (TWD)</small><span id="iTwd">0°</span></div>
     <div><small id="iVLbl">VMG</small><span id="iVmg">0.0</span><em>nd</em></div>
+    <div id="iPolC"><small>POLAIRE</small><span id="iPol">–</span><i><b id="iPolB"></b></i></div>
   </div>
   <div class="sub"><span>Allure : <b id="iAll">–</b></span><span>Perf. : <b id="iPerf">–</b></span></div>
   <div class="sub"><span>Gîte : <b id="iHeel">–</b></span><span>Pression : <b id="iBaro">–</b></span></div>
@@ -506,6 +580,8 @@ body.mobile .card.rx{height:auto;max-height:calc(100dvh - 32px);overflow:auto;di
   </div>
   <div class="line mob" id="mquick"><button id="qAdv">🧭 –</button><button id="qPilot">🤖 Pilote</button><button id="qAcc">⏩ –</button></div>
   <div class="line mob" id="msails"></div>
+  <div class="line h2only" id="dSails"><span class="lbl">VOILE</span></div>
+  <div class="line h2only ckOnly" id="ckBtns"><button id="ckS">⛵ Voiles ▴</button><button id="ckF">Foils ▴</button><button id="ckR">Ris ▴</button></div>
   <div id="frWrap"><div class="line" id="foilLine">
     <span class="lbl">FOILS</span>
     <button class="foil" id="foilP" title="Foil bâbord (B)">Bâbord ▲</button>
@@ -549,6 +625,7 @@ body.mobile .card.rx{height:auto;max-height:calc(100dvh - 32px);overflow:auto;di
   <div id="rnext"></div>
   <div id="man"><div id="manbar"></div><span id="mantxt">Aucune manœuvre en cours</span></div>
   <div id="manq"></div><button id="manCancel" style="display:none;font-size:10.5px;padding:2px 8px;margin-top:3px">Annuler la dernière en file</button>
+  <div class="line h2only" id="moreLine"><button id="moreB" title="Réglages, assistances et affichage">⋯</button><span id="ckHint" class="ckOnly">Tab : tout afficher</span></div>
   <div class="line mob mtabs">
     <button id="tabFold" title="Réduire / agrandir les commandes">▾<small>Réduire</small></button><button id="tabCourse">📋<small>Course</small></button><button id="tabSails">⛵<small>Réglages</small></button><button id="tabMap">🗺<small>Carte</small></button><button id="tabCam">🎥<small>Caméra</small></button><button id="tabPause">⏯<small>Pause</small></button><button id="tabMenu">☰<small>Menu</small></button><button id="tabDesk">🖥<small>PC</small></button>
   </div>
@@ -574,6 +651,9 @@ body.mobile .card.rx{height:auto;max-height:calc(100dvh - 32px);overflow:auto;di
 </div>
 
 <div id="mstrip"></div>
+<div id="hstrip"><div id="hsL" title="Détail de la course"></div><div class="sp"></div><div id="hsR"></div></div>
+<div id="rChip" class="panel"></div><div id="rkMini" class="panel" title="Classement complet"></div>
+<div id="sheetP" class="panel"></div><div id="manW"></div><div id="moreM" class="panel"></div>
 <div id="shoreWarn"></div><div id="toast"></div>
 <div id="pause">PAUSE</div>
 <button id="mcBtn" style="display:none" title="Caméra de mât en grand (Maj+C)">📡 Caméra de mât</button>
@@ -1490,22 +1570,26 @@ const NOISE_TEX = (() => {
    flaques dans les creux du pont (côté sous le vent à la gîte), filets qui descendent la ligne de plus grande pente (rouf, vitres, bordé)
    ou qui filent sous le vent sur le pont quand le bateau gîte, gouttes en relief sur le gelcoat et les vitres. Purement visuel. */
 const WET = { w: 0, f: 0, t: 0, sh: 0, shp: 0 };
-const WETU = { uWet: { value: 0 }, uWetF: { value: 0 }, uWetT: { value: 0 }, uWetU: { value: 1 }, uWetZ: { value: new THREE.Vector2(-9, 9) }, uWetN: { value: NOISE_TEX.tex }, uSheet: { value: new THREE.Vector3(-1, 0, 0) } };
+const WETU = { uWL: { value: new THREE.Vector4(0, 0, 0, 0) }, uWLb: { value: 0 }, uWet: { value: 0 }, uWetF: { value: 0 }, uWetT: { value: 0 }, uWetU: { value: 1 }, uWetZ: { value: new THREE.Vector2(-9, 9) }, uWetN: { value: NOISE_TEX.tex }, uSheet: { value: new THREE.Vector3(-1, 0, 0) } };
 // sorte de surface : assombrissement (porosité), rugosité du film d'eau, gouttes posées
 const WET_KIND = { deck: { dk: 0.5, r: 0.18, rv: 0.1, bead: 0 }, gel: { dk: 0.07, r: 0.08, rv: 0.16, bead: 1 }, glass: { dk: 0, r: 0.03, rv: 0, bead: 1 }, hull: { dk: 0.05, r: 0.08, rv: 0.1, bead: 1 } };
 function wetShader(sh, kind) {
-  const K = WET_KIND[kind]; Object.assign(sh.uniforms, WETU);
-  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP; varying vec3 vWN; varying vec3 vWG;')
-    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP = position; vWN = normal; vWG = transpose(mat3(modelMatrix)) * vec3(0.0, -1.0, 0.0);');
+  const K = WET_KIND[kind], HB = kind === 'hull'; Object.assign(sh.uniforms, WETU);
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP; varying vec3 vWN; varying vec3 vWG;' + (HB ? ' varying vec3 vWW;' : ''))
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP = position; vWN = normal; vWG = transpose(mat3(modelMatrix)) * vec3(0.0, -1.0, 0.0);' + (HB ? ' vWW = (modelMatrix * vec4(transformed, 1.0)).xyz;' : ''));
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-    uniform float uWet; uniform float uWetF; uniform float uWetT; uniform float uWetU; uniform vec2 uWetZ; uniform sampler2D uWetN; uniform vec3 uSheet;
-    varying vec3 vWP; varying vec3 vWN; varying vec3 vWG;
+    uniform float uWet; uniform float uWetF; uniform float uWetT; uniform float uWetU; uniform vec2 uWetZ; uniform sampler2D uWetN; uniform vec3 uSheet; uniform vec4 uWL; uniform float uWLb;
+    varying vec3 vWP; varying vec3 vWN; varying vec3 vWG;${HB ? ' varying vec3 vWW;' : ''}
     float wH1(float x){ return fract(sin(x * 127.1) * 43758.5453); }
     float wH2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
     vec3 wetBump(vec3 sp, vec3 sn, float h, float fd){ vec3 sx = dFdx(sp), sy = dFdy(sp), r1 = cross(sy, sn), r2 = cross(sn, sx); float det = dot(sx, r1) * fd;
       vec2 dh = vec2(dFdx(h), dFdy(h)); return normalize(abs(det) * sn - sign(det) * (dh.x * r1 + dh.y * r2)); }`)
   .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-    float wetM = 0.0, wetP = 0.0, wetR = 0.0, wetB = 0.0, wetHt = 0.0, wetS = 0.0;
+    float wetM = 0.0, wetP = 0.0, wetR = 0.0, wetB = 0.0, wetHt = 0.0, wetS = 0.0, wetL = 0.0;
+    ${HB ? `if (uWL.w > 0.5) { // bande mouillée à la flottaison : la vague lèche la coque (plus haut à l'étrave, où l'eau monte sur la vague d'étrave)
+      float zbL = clamp((vWP.z - uWetZ.x) / max(uWetZ.y - uWetZ.x, 0.01), 0.0, 1.0), wl = vWW.y - (uWL.x + uWL.y * vWW.x + uWL.z * vWW.z) - uWLb * (1.0 - smoothstep(0.0, 0.35, zbL));
+      float nzL = texture2D(uWetN, vec2(vWW.x + vWW.z, vWW.y * 3.0) * 0.06 + uWetT * 0.02).r, top = 0.22 + 0.32 * nzL;
+      wetL = (1.0 - smoothstep(top * 0.55, top, wl)) * step(-1.5, wl); wetM = max(wetM, wetL * 0.8); }` : ''}
     if (uWet > 0.002) {
       vec3 wp = vWP * uWetU, n = normalize(vWN), g = normalize(vWG);
       // pente propre de la surface (ligne de plus grande pente, fixe dans le repère du bateau) ; surfaces planes tournées vers le haut :
@@ -1539,9 +1623,9 @@ function wetShader(sh, kind) {
       wetHt = wetB * 0.002 + wetR * 0.001 + shF * 0.004;
     }`)
   .replace('#include <color_fragment>', `#include <color_fragment>
-    diffuseColor.rgb *= (1.0 - ${K.dk.toFixed(2)} * max(wetM, wetP)) * (1.0 - ${K.rv.toFixed(2)} * wetR); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.96, 0.98), clamp(wetS, 0.0, 1.0) * 0.9);`)
+    diffuseColor.rgb *= (1.0 - ${K.dk.toFixed(2)} * max(wetM, wetP)) * (1.0 - ${K.rv.toFixed(2)} * wetR) * (1.0 - 0.22 * wetL); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.96, 0.98), clamp(wetS, 0.0, 1.0) * 0.9);`)
   .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-    roughnessFactor = mix(roughnessFactor, min(roughnessFactor, ${K.r.toFixed(2)}), wetM); roughnessFactor = mix(roughnessFactor, 0.04, clamp(max(wetP, max(wetR, wetB) * 0.9), 0.0, 1.0));`)
+    roughnessFactor = mix(roughnessFactor, min(roughnessFactor, ${K.r.toFixed(2)}), wetM); roughnessFactor = mix(roughnessFactor, 0.05, wetL * 0.85); roughnessFactor = mix(roughnessFactor, 0.04, clamp(max(wetP, max(wetR, wetB) * 0.9), 0.0, 1.0));`)
   .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
     if (uWet > 0.002) normal = wetBump(-vViewPosition, normal, wetHt, faceDirection);`);
 }
@@ -1558,7 +1642,7 @@ function wetBoat(V, pairs, hullGeo) {
   if (hullGeo) { if (!hullGeo.boundingBox) hullGeo.computeBoundingBox(); WETU.uWetZ.value.set(hullGeo.boundingBox.min.z, hullGeo.boundingBox.max.z); }
   WETU.uWetU.value = V.root.scale.x || 1;
 }
-const wetImpact = p => { WET.w = Math.min(1, WET.w + 0.45 * p); WET.f = Math.min(1, WET.f + 0.8 * p); if (p > 0.5) { setTimeout(() => sfxDeckWash(Math.min(1, p * 0.75)), 180); if (WET.shp <= 0 || WET.sh > 0.8) { WET.sh = 0; WET.shp = Math.min(1, p); } } };
+const wetImpact = p => { WET.w = Math.min(1, WET.w + 0.45 * p); WET.f = Math.min(1, WET.f + 0.8 * p); if (p > 0.75) { setTimeout(() => sfxDeckWash(Math.min(1, p * 0.55)), 180); if (WET.shp <= 0 || WET.sh > 0.8) { WET.sh = 0; WET.shp = Math.min(1, p); } } };
 function wetTick(rdt) {
   const b = player, on = MODE === 'race' ? running : true;
   if (!b || !b.vis || !on || GFX.level === 'low') { WETU.uWet.value = 0; return; }
@@ -1779,6 +1863,10 @@ const WAVES = [ // houle : spectre étroit (110 → 330 m, ±15°) → séries d
   { ang: 2.00, len: 176, amp: 0.45, ph: 1.3, type: 0, S: 0.18 },
   { ang: 1.79, len: 141, amp: 0.33, ph: 5.2, type: 0, S: 0.17 },
   { ang: 1.55, len: 112, amp: 0.22, ph: 3.3, type: 0, S: 0.15 },
+  // houle croisée, plus faible, venue d'environ 60° à côté (une autre dépression, plus lointaine) : la mer « croise », les bateaux tossent
+  { ang: 0.70, len: 300, amp: 0.36, ph: 0.9, type: 0, S: 0.12 },
+  { ang: 0.82, len: 238, amp: 0.29, ph: 3.7, type: 0, S: 0.12 },
+  { ang: 0.58, len: 190, amp: 0.20, ph: 5.9, type: 0, S: 0.12 },
 ];
 WAVES.forEach(w => { w.dx = Math.cos(w.ang); w.dz = Math.sin(w.ang); w.k = 2 * Math.PI / w.len; w.om = Math.sqrt(9.81 * w.k); w.Q = w.S / w.k; });
 /* État de la mer ressenti : la hauteur seule ne suffit pas. Une houle de 3 m à 12 s (vagues espacées de 200 m) est confortable ;
@@ -2042,6 +2130,39 @@ function hullFootprint(V) {
   for (let j = 1; j < 16; j++) if (!hb[j]) hb[j] = hb[j - 1]; hb[0] = Math.min(hb[0], hb[1] * 0.4);
   return (V.fp = { bow: -z0, L: z1 - z0, hb });
 }
+/* Tranches de carène pour la poussée d'Archimède (mises en cache par bateau et par nombre de tranches) : position le long du bateau s
+   (m, vers l'avant), demi-écartement des points de lecture t, part du poids W (∝ largeur), tirant d'eau et franc-bord relatifs (×g/ω²),
+   centre de carène sb (= centre de gravité au repos), rayons de giration réduits pour le tangage et le roulis. */
+function hullStations(V, fp, n) {
+  const C = V.stC || (V.stC = {}); if (C[n] && C[n].fp === fp) return C[n];
+  const L = fp ? fp.L : 18 * V.cd.k, bow = fp ? fp.bow : 9 * V.cd.k, hbA = fp ? fp.hb : new Array(16).fill(2 * V.cd.k), tri = !!V.cd.tri;
+  const S = { n, fp, s: [], t: [], W: [], dr: [], fb: [], u: [] }; let sw = 0;
+  for (let i = 0; i < n; i++) { const u = (i + 0.5) / n, x = u * 15, j0 = Math.floor(x), hbj = hbA[Math.min(15, j0)] + (hbA[Math.min(15, j0 + 1)] - hbA[Math.min(15, j0)]) * (x - j0);
+    const wI = tri ? 1 : Math.max(0.15, hbj); S.u.push(u); S.s.push(bow - u * L); S.t.push(tri ? O50_X * 0.8 : Math.max(0.3, hbj * 0.62)); S.W.push(wI); sw += wI;
+    S.dr.push(0.3 + 0.7 * smooth(0, 0.45, u) * (1 - 0.3 * smooth(0.78, 1, u))); S.fb.push(1.25 + 0.6 * (1 - u)); }
+  for (let i = 0; i < n; i++) S.W[i] /= sw;
+  let dm = 0; for (let i = 0; i < n; i++) dm += S.W[i] * S.dr[i]; for (let i = 0; i < n; i++) S.dr[i] /= dm; // tirant d'eau moyen = 1 (× g/ω²)
+  let sb = 0; for (let i = 0; i < n; i++) sb += S.W[i] * S.dr[i] * S.s[i]; S.sb = sb;
+  let ip = 0, ir = 0; for (let i = 0; i < n; i++) { ip += S.W[i] * (S.s[i] - sb) ** 2; ir += S.W[i] * S.t[i] ** 2; } S.Rp2 = ip; S.Rr2 = ir;
+  return (C[n] = S);
+}
+/* Fond de coque (repère bateau, m) : 16 tranches de l'étrave au tableau, point bas au centre (bc) et au bouchain (bo, à ±xo).
+   Calculé une fois par modèle à partir des sommets (quille, foils, safrans, gréement exclus) ; sert au contact coque/vague en vol. */
+function hullBottom(V, fp) {
+  if (V.hbot && V.hbot.fp === fp) return V.hbot;
+  const root = V.root, excl = new Set();
+  [V.foilS, V.foilP, V.keel, V.mast, V.mastOuter, V.rig, V.boomPivot, V.bowWave, V.hd, V.vane, V.tri].forEach(o => o && o.traverse(c => excl.add(c)));
+  const qp = root.position.clone(), qq = root.quaternion.clone(); root.position.set(0, 0, 0); root.quaternion.identity(); root.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), m = new THREE.Matrix4(), v3 = new THREE.Vector3(), sc = root.scale.x, z0 = -fp.bow, L = fp.L;
+  const bc = new Array(16).fill(0), bo = new Array(16).fill(0), xo = fp.hb.map(h => h * 0.72);
+  root.traverseVisible(o => { if (!o.isMesh || excl.has(o) || o.isSprite) return; const pos = o.geometry && o.geometry.attributes.position; if (!pos) return; m.multiplyMatrices(inv, o.matrixWorld);
+    for (let i = 0; i < pos.count; i++) { v3.fromBufferAttribute(pos, i).applyMatrix4(m); const x = Math.abs(v3.x * sc), y = v3.y * sc, j = Math.round((v3.z * sc - z0) / L * 15);
+      if (j < 0 || j > 15 || y > 0.4 || y < -3) continue; const hb = fp.hb[j];
+      if (x < 0.3 * hb) bc[j] = Math.min(bc[j], y); else if (x > 0.55 * hb && x < 1.05 * hb) bo[j] = Math.min(bo[j], y); } });
+  root.position.copy(qp); root.quaternion.copy(qq); root.updateMatrixWorld(true);
+  for (let j = 0; j < 16; j++) bo[j] = Math.max(bo[j], bc[j]); // le bouchain n'est jamais plus bas que la quille
+  return (V.hbot = { fp, bc, bo, xo });
+}
 const _fw = new THREE.Vector3();
 function updateHullContact() {
   const list = [player].concat(active.filter(b => b !== player && b.vis && b.vis.root.visible).map(b => [b, b.vis.root.position.lengthSq()]).filter(x => x[1] < 1500 * 1500).sort((a, b) => a[1] - b[1]).slice(0, 3).map(x => x[0]));
@@ -2214,8 +2335,10 @@ const oceanMat = new THREE.ShaderMaterial({
       vec3 water = mix(deep, shallow, hh * 0.55) * (0.45 + 0.55 * nl) * light * (1.0 - gust * 0.15) * (1.0 - 0.3 * trough * vAtt);
       // lumière qui traverse les crêtes fines (vert d'eau), surtout à contre-jour et sur les faces tournées vers la caméra
       vec3 sh2 = normalize(vec3(uSun.x, 0.0, uSun.z)); float back = pow(max(dot(-normalize(vec3(v.x, 0.0, v.z)), sh2), 0.0), 2.0);
-      float thin = clamp(max(vCrest, (hh - 0.58) * 2.4), 0.0, 1.0) * (0.35 + 0.65 * (1.0 - nv));
-      water += vec3(0.03, 0.34, 0.3) * thin * (0.25 + 0.75 * back) * 0.6 * vAtt * uDay * (1.0 - 0.6 * uCloud);
+      float thin = clamp(max(vCrest, (hh - 0.52) * 2.1), 0.0, 1.0) * (0.35 + 0.65 * (1.0 - nv)), sunLow = 1.0 - 0.55 * smoothstep(0.25, 0.85, uSun.y);
+      water += vec3(0.03, 0.36, 0.31) * thin * (0.25 + 0.75 * back) * (0.6 + 0.45 * back * sunLow) * vAtt * uDay * (1.0 - 0.6 * uCloud);
+      // absorption : vue plongeante → eau plus profonde et plus sombre ; vue rasante → on ne voit que les premiers mètres, plus verts
+      water *= mix(1.08, 0.82, smoothstep(0.35, 0.95, nv));
       // eau aérée du sillage : bulles en suspension, turquoise laiteux
       water = mix(water, vec3(0.1, 0.42, 0.45) * light * (0.6 + 0.4 * nl), aer * 0.55);
       // reflet du ciel tenant compte de la couverture : sous un ciel couvert la mer ne renvoie plus le bleu du ciel mais la base grise des
@@ -4317,11 +4440,17 @@ function sailShock(b, p) { if (p > (b.shock || 0) * 0.7) b.shockPh = 0; b.shock 
 function boatSpray(b, px, pz, fx, fz, rx, rz, hb, rdt) {
   const k = b.vis.cd.k, sz = 0.55 + 0.45 * k, sp0 = b.dspd || b.spd, bv = sp0 * KN, side = (b.twa || 0) >= 0 ? 1 : -1, P = sprayP(b, px, pz, fx, fz, rx, rz, k);
   // étrave : gerbe continue des deux bords
-  const air = b.airK || 0, wash = b.bowWash || 0, rate = (Math.max(0, sp0 - 4 * k - 1) * 6 * (k < 1 ? 1.4 : 1) * (0.6 + seaAmp * 0.5) * (1 - air) ** 2 + wash * 40 * sz) * (1 + 2.5 * wash) * (1 - Math.min(0.7, b.lift * 0.5) * (1 - air));
+  const air = b.airK || 0, wash = b.bowWash || 0;
   const hiV = Math.max(0, sp0 - 13 * k - 2), seaK = 1 + 0.45 * Math.min(2.5, seaAmp), dry = (1 - air) ** 2;
-  let n = Math.floor((rate + Math.pow(hiV, 1.5) * 4.5 * seaK * dry) * rdt + Math.random());
+  // la gerbe d'étrave n'est pas un jet continu : elle part quand l'étrave descend vers l'eau (face de vague, creux), et retombe presque à rien
+  // quand l'étrave est haute. Dégagement de l'étrave lu par bowImpact (bateaux proches) ; à défaut, gerbe moyenne.
+  const fresh = b.bowFb > 0 && realT - (b.bowClT || -9) < 0.5, pulse = fresh ? 0.2 + 0.8 * Math.max(smooth(b.bowClA + 0.02 * b.bowFb, b.bowClA - 0.16 * b.bowFb, b.bowClear), smooth(0.6 * b.bowFb, 0.2 * b.bowFb, b.bowClear)) : 0.5;
+  const rateP = (Math.max(0, sp0 - 4 * k - 1) * 6 * (k < 1 ? 1.4 : 1) * (0.6 + seaAmp * 0.5) * (1 - air) ** 2 * pulse + wash * 40 * sz) * (1 + 2.5 * wash) * (1 - Math.min(0.7, b.lift * 0.5) * (1 - air));
+  // en vol l'étrave est hors de l'eau : pas de gerbe d'étrave, sauf si l'avant de la coque touche vraiment une crête
+  const bowG = (1 - air) + air * (b.fcBow || 0);
+  let n = Math.floor((rateP + Math.pow(hiV, 1.5) * 4.5 * seaK * dry * (0.3 + 0.7 * pulse)) * bowG * rdt + Math.random() * Math.min(1, bowG * 4));
   // « moustache » : nappe continue arrachée à l'épaule sous le vent quand le bateau déboule (plus haute dans la mer formée)
-  let nm = Math.floor(hiV * 13 * seaK * dry * rdt + Math.random());
+  let nm = Math.floor(hiV * 13 * seaK * dry * (0.35 + 0.65 * pulse) * rdt + Math.random());
   while (nm-- > 0) { const s = Math.random() < 0.8 ? -side : side, u = Math.random(), p = P(s * rnd(1.3, 2.0), 0, -rnd(5.0, 7.6)), out = (3 + 6 * Math.random()) * sz * (0.6 + 0.03 * sp0) * (1.2 - 0.4 * u);
     spawn(p[0], waveH(p[0], p[2]) + 0.1, p[2], fx * bv * rnd(0.55, 0.8) + rx * s * out, rnd(3.0, 6.5) * sz * (0.7 + 0.2 * seaK), fz * bv * rnd(0.55, 0.8) + rz * s * out, rnd(0.7, 1.4), (Math.random() < 0.6 ? rnd(0.18, 0.4) : rnd(0.4, 0.9)) * sz); }
   // la moustache laisse un voile de brume sous le vent
@@ -4340,12 +4469,14 @@ function boatSpray(b, px, pz, fx, fz, rx, rz, hb, rdt) {
   // foil qui perce la surface : panache fin et haut (« queue de coq ») qui retombe derrière, et voile de bruine
   const fk = Math.max(air, b.lift > 0.25 ? b.lift * 0.6 : 0);
   if (fk > 0.05 && sp0 > 8) { const ap = appendWater(b, px, pz, fx, fz, rx, rz), sv = smooth(8, 30, sp0), out = Math.sign((ap.foil[0] - px) * rx + (ap.foil[1] - pz) * rz) || -side;
-    let n3 = Math.floor((90 + 260 * sv) * fk * (1 + 0.35 * Math.min(2.5, seaAmp)) * rdt + Math.random());
+    let n3 = Math.floor((150 + 430 * sv) * fk * (1 + 0.35 * Math.min(2.5, seaAmp)) * rdt + Math.random());
     while (n3-- > 0) { const x = ap.foil[0] + rnd(-0.25, 0.25) * k, z = ap.foil[1] + rnd(-0.3, 0.3) * k, mist = Math.random() < 0.2;
-      spawn(x, waveH(x, z) + 0.05, z, fx * bv * rnd(0.12, 0.3) + rx * out * rnd(0.2, 1.2), (mist ? rnd(1.5, 3) : rnd(4, 7.5)) * (0.6 + 0.6 * sv), fz * bv * rnd(0.12, 0.3) + rz * out * rnd(0.2, 1.2), mist ? rnd(0.7, 1.3) : rnd(0.7, 1.3), (mist ? rnd(0.3, 0.6) : rnd(0.12, 0.3)) * sz); }
+      spawn(x, waveH(x, z) + 0.05, z, fx * bv * rnd(0.12, 0.3) + rx * out * rnd(0.2, 1.6), (mist ? rnd(1.5, 3) : rnd(4, 8.5)) * (0.6 + 0.6 * sv), fz * bv * rnd(0.12, 0.3) + rz * out * rnd(0.2, 1.6), mist ? rnd(0.8, 1.5) : rnd(0.7, 1.4), (mist ? rnd(0.3, 0.7) : rnd(0.12, 0.34)) * sz); }
+    // voile de bruine qui file derrière le foil
+    if (Math.random() < rdt * 4 * fk * sv) mist(ap.foil[0], waveH(ap.foil[0], ap.foil[1]) + 0.5 * k, ap.foil[1], fx * bv * 0.35, fz * bv * 0.35, 1, sz * 0.8);
     // safran : petite gerbe fendue, continue tant que le bateau vole vite
-    let n4 = Math.floor(50 * sv * air * rdt + Math.random());
-    while (n4-- > 0) { const x = ap.rud[0] + rnd(-0.15, 0.15) * k, z = ap.rud[1]; spawn(x, waveH(x, z) + 0.05, z, fx * bv * rnd(0.1, 0.25) + rnd(-0.4, 0.4), rnd(1.5, 3.2) * (0.6 + 0.6 * sv), fz * bv * rnd(0.1, 0.25) + rnd(-0.4, 0.4), rnd(0.5, 0.9), rnd(0.18, 0.4) * sz); }
+    let n4 = Math.floor(100 * sv * air * rdt + Math.random());
+    while (n4-- > 0) { const x = ap.rud[0] + rnd(-0.15, 0.15) * k, z = ap.rud[1]; spawn(x, waveH(x, z) + 0.05, z, fx * bv * rnd(0.1, 0.25) + rnd(-0.7, 0.7), rnd(2, 4.5) * (0.6 + 0.6 * sv), fz * bv * rnd(0.1, 0.25) + rnd(-0.7, 0.7), rnd(0.5, 1.0), rnd(0.18, 0.45) * sz); }
   }
   // retombée d'un foiler (la coque reprend l'eau à pleine vitesse) : nappe le long des deux bords
   b.airHi = Math.max(air, (b.airHi || 0) * Math.exp(-rdt / 1.5));
@@ -4699,11 +4830,16 @@ function initAudio() {
 }
 function setSound(on) { AUD.on = on; try { localStorage.setItem('gl3d_snd', on ? '1' : '0'); } catch (e) {} $('sndBtn').textContent = on ? '🔊' : '🔇';
   if (on) { initAudio(); volApply(0.1); } else if (AUD.ctx) { volApply(0.1); setTimeout(() => { if (!AUD.on && AUD.ctx) AUD.ctx.suspend().catch(() => {}); }, 500); } } // coupé : le contexte est suspendu (plus de calcul)
+/* chocs : pas plus d'un toutes les 1,4 s (sauf un choc nettement plus fort), les petits chocs passent souvent sous silence, volume réduit */
 function sfxSplash(power) {
+  const now = performance.now() / 1000, dt0 = now - (AUD.splT || -9);
+  if (dt0 < 1.4 && power < (AUD.splP || 0) * 1.6) return;
+  if (power < 0.6 && Math.random() < 0.55) return;
+  AUD.splT = now; AUD.splP = power; power *= 0.6;
   cabImpact(power);
   if (!AUD.ctx || !AUD.on || !vOK(2, 1.3)) return; const ctx = AUD.ctx, t = ctx.currentTime, src = ctx.createBufferSource(); src.buffer = AUD.noise;
   const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 600 + Math.random() * 600; f.Q.value = 0.5; const g = ctx.createGain();
-  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.55 * power, t + 0.025); g.gain.exponentialRampToValueAtTime(0.001, t + 0.5 + power * 0.5);
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.4 * power, t + 0.025); g.gain.exponentialRampToValueAtTime(0.001, t + 0.45 + power * 0.5);
   src.connect(f); f.connect(g); g.connect(AUD.sfx); src.start(t, Math.random() * 2); src.stop(t + 1.3);
 }
 function sfxThunder(p) {
@@ -5942,7 +6078,7 @@ addEventListener('keydown', e => {
   if (e.key === 'F8') { e.preventDefault(); pfToggle(); return; }
   if (e.target.tagName === 'INPUT' && e.target.type === 'range' && e.key.startsWith('Arrow')) e.target.blur();
   const k = e.key.toLowerCase();
-  if (['arrowleft', 'arrowright', 'arrowup', 'arrowdown', ' '].includes(k)) e.preventDefault();
+  if (['arrowleft', 'arrowright', 'arrowup', 'arrowdown', ' ', 'tab'].includes(k)) e.preventDefault();
   keys[k] = true; keys.shift = e.shiftKey;
   if (e.repeat) return;
   if (AUD.on) initAudio();
@@ -5960,6 +6096,7 @@ addEventListener('keydown', e => {
     case 'k': if (ROUTE.nodes) applyAdvice(); break;
     case 'x': setSound(!AUD.on); break; case 'j': setCycle(!ENV.cycle); break;
     case 'c': if (e.shiftKey && mcAvail()) setMcFull(!MCF.on); else toggleCam(); break; case 'm': toggleMapBig(); break; case 'p': togglePause(); break;
+    case 'tab': hud2Tab(); break;
     case 'h': case '?': showHelp(); break; case 'escape': if (ROUTE.pick || ROUTE.pickVia) { ROUTE.pick = false; ROUTE.pickVia = false; } else if (MENU_VIEW === 'pause' && running && !$('overlay').classList.contains('hide')) { $('overlay').classList.add('hide'); paused = false; } else showMenu(); break;
     case '+': case '=': setAccel(ACCELS[Math.min(ACCELS.length - 1, ACCELS.indexOf(accel) + 1)]); break;
     case '-': case '_': setAccel(ACCELS[Math.max(0, ACCELS.indexOf(accel) - 1)]); break;
@@ -6001,6 +6138,79 @@ $('qAcc').onclick = () => { buzz(12); const i = ACCELS.indexOf(accel); setAccel(
 $('rnext').onclick = () => { if (!isMobile()) return; buzz(15); if (RALERT.nowState) doTack(); else applyAdvice(); };
 $('tabCam').onclick = () => toggleCam(); $('tabPause').onclick = () => togglePause(); $('tabMenu').onclick = () => showMenu();
 $('helpBtn').onclick = () => showHelp(); $('menuBtn').onclick = () => showMenu(); $('sndBtn').onclick = () => setSound(!AUD.on); $('dnBtn').onclick = () => setCycle(!ENV.cycle); $('dnBtn').style.opacity = ENV.cycle ? 1 : 0.5; $('sndBtn').textContent = AUD.on ? '🔊' : '🔇';
+/* ===== Interface « Course » sur ordinateur =====
+   Trois vues (menu ⋯) : Course (par défaut), Complet (l'ancienne disposition), Immersion (bandeau et alertes). Tab affiche tout / revient.
+   En caméra cockpit, on retire ce que les écrans de bord montrent déjà. Les éléments existants sont déplacés (mêmes boutons, mêmes réglages)
+   et remis à leur place d'origine en vue Complet ou sur téléphone. */
+const H2 = { v: 'course', tab: false, on: false, sig: '', homes: null };
+try { const v = localStorage.getItem('gl3d_hudv'); if (['course', 'full', 'imm'].includes(v)) H2.v = v; } catch (e) {}
+const H2_MOVES = [['accel', 'hsR'], ['mobBtn', 'hsR'], ['dnBtn', 'hsR'], ['sndBtn', 'hsR'], ['menuBtn', 'hsR'], ['helpBtn', 'hsR'], ['sails', 'dSails'], ['trimLine', 'sheetP'], ['loadLine', 'sheetP'], ['aTrim', 'sheetP'], ['foilHint', 'manW'], ['man', 'manW'], ['manq', 'manW'], ['manCancel', 'manW'], ['rnext', 'manW']];
+function hud2Move(on) {
+  if (!H2.homes) H2.homes = H2_MOVES.map(([id]) => { const el = $(id); return { el, p: el.parentNode, n: el.nextSibling }; });
+  if (on) H2_MOVES.forEach(([id, to]) => { const el = $(id); if (el.parentNode !== $(to)) $(to).appendChild(el); });
+  else for (let i = H2.homes.length - 1; i >= 0; i--) { const h = H2.homes[i]; if (h.el.parentNode !== h.p) h.p.insertBefore(h.el, h.n && h.n.parentNode === h.p ? h.n : null); }
+}
+function hud2Apply() {
+  const B = document.body, mob = isMobile(), ck = cam.mode === 'cabin', run = typeof running !== 'undefined' && running;
+  let v = H2.v; if (H2.tab && !ck) v = v === 'full' ? 'course' : 'full';
+  const on = !mob && v !== 'full', sig = [on, v, ck, H2.tab, MODE, CLS.id].join('|'); if (sig === H2.sig) return; H2.sig = sig;
+  if (on !== H2.on) { hud2Move(on); H2.on = on; }
+  B.classList.toggle('hud2', on); B.classList.toggle('imm', on && v === 'imm'); B.classList.toggle('ckp', on && ck && !H2.tab); B.classList.toggle('raceM', MODE === 'race'); B.classList.toggle('trainM', MODE !== 'race');
+  if (!on) B.classList.remove('tlOpen', 'rtOpen', 'polOpen', 'bdOpen', 'moreOpen');
+  $('ckHint').textContent = T('Tab : tout afficher', 'Tab: show all');
+  if (run) setTimeout(() => dispatchEvent(new Event('resize')), 0); // la carte et les panneaux se replacent
+}
+function hud2Tab() { if (isMobile()) return; H2.tab = !H2.tab; H2.sig = ''; hud2Apply(); toast(H2.tab ? T('Interface complète (Tab pour revenir)', 'Full interface (Tab to go back)') : T('Interface réduite', 'Compact interface'), 1100); }
+function hud2SetView(v) { H2.v = v; H2.tab = false; H2.sig = ''; try { localStorage.setItem('gl3d_hudv', v); } catch (e) {} hud2Apply(); hud2Menu(); }
+function hud2Menu() {
+  const M = $('moreM'), tg = (id, lbl, key, on) => `<div class="tg${on ? ' on' : ''}" data-h2="${id}"><span>${lbl}${key ? `<kbd>${key}</kbd>` : ''}</span><span class="sw"></span></div>`;
+  M.innerHTML = `<h4>${T('Assistances', 'Assists')}</h4>` + tg('aSail', T('Voile auto', 'Auto sail'), 'A', player.autoSail) + (noFoil() ? '' : tg('aFoil', T('Foils auto', 'Auto foils'), 'G', player.autoFoil))
+    + (CLS.foils ? tg('balAuto', T('Matossage auto', 'Auto stacking'), 'U', player.autoBal) : '') + tg('rFollow', T('Pilote routeur', 'Router autopilot'), 'L', !!ROUTE.follow)
+    + `<h4>${T('Caméra', 'Camera')}</h4><div class="row2"><button data-h2="camBtn">🎥 ${$('camBtn').textContent.replace(/^🎥\s*/, '')}</button><button data-h2="zIn">＋</button><button data-h2="zOut">－</button></div>`
+    + `<h4>${T('Afficher', 'Show')}</h4><div class="row2"><button data-h2t="polOpen">📈 ${T('Polaire', 'Polar')}</button>${MODE === 'race' ? `<button data-h2t="bdOpen">🏆 ${T('Classement', 'Standings')}</button>` : ''}<button data-h2="mapBig">🗺 ${T('Grande carte', 'Big map')}</button><button data-h2t="tlOpen">📋 ${T('Détail course', 'Race details')}</button></div>`
+    + `<h4>${T('Vue', 'View')}</h4><div class="row2">${[['course', T('Course', 'Race')], ['full', T('Complet', 'Full')], ['imm', T('Immersion', 'Immersion')]].map(([k, l]) => `<button data-h2v="${k}" class="${H2.v === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  M.querySelectorAll('[data-h2t]').forEach(b => b.classList.toggle('on', document.body.classList.contains(b.dataset.h2t)));
+}
+$('moreM').addEventListener('click', e => { const t = e.target.closest('[data-h2],[data-h2t],[data-h2v]'); if (!t) return;
+  if (t.dataset.h2) $(t.dataset.h2).click(); else if (t.dataset.h2t) document.body.classList.toggle(t.dataset.h2t); else if (t.dataset.h2v) { hud2SetView(t.dataset.h2v); return; }
+  if (t.dataset.h2t === 'polOpen' || t.dataset.h2t === 'tlOpen') setTimeout(() => dispatchEvent(new Event('resize')), 0);
+  setTimeout(hud2Menu, 30); });
+$('moreB').onclick = e => { e.stopPropagation(); document.body.classList.toggle('moreOpen'); hud2Menu(); };
+addEventListener('pointerdown', e => { if (document.body.classList.contains('moreOpen') && !e.target.closest('#moreM,#moreB')) document.body.classList.remove('moreOpen'); }, true);
+$('hsL').onclick = () => { document.body.classList.toggle('tlOpen'); document.body.classList.remove('rtOpen'); };
+$('rkMini').onclick = () => document.body.classList.toggle('bdOpen');
+$('rChip').onclick = e => { if (e.target.closest('#rcApply')) { if (ROUTE.nodes) applyAdvice(); else $('rFinish').click(); return; } document.body.classList.toggle('rtOpen'); };
+['ckS', 'ckF', 'ckR'].forEach(id => $(id).onclick = () => { const B = document.body, on = !B.classList.contains(id); B.classList.remove('ckS', 'ckF', 'ckR'); B.classList.toggle(id, on); });
+function hud2Update(w, twa, a, adv) {
+  hud2Apply(); if (!H2.on) return;
+  $('ckF').style.display = noFoil() ? 'none' : ''; $('ckR').style.display = CLS.reef ? '' : 'none';
+  const it = (h, cls) => `<div class="it${cls ? ' ' + cls : ''}">${h}</div>`, title = $('tlTitle').textContent || '';
+  let h = it(`<span class="k">${CLS.name}</span><b>${title.length > 38 ? title.slice(0, 37) + '…' : title}</b>`);
+  if (MODE === 'race') {
+    const st = standings(), r = st.indexOf(player) + 1, d = dtf(player), nmk = curMarks()[player.mi];
+    const nb = r > 1 ? st[r - 2] : st[r], gap = nb ? Math.abs(dtf(nb) - d) : 0;
+    h += it(`⏱ <b>${fmtRace(player.finished ? player.finishT : gameT)}</b>`) + it(`🏆 <b>${ord(r)} / ${active.length}</b>${nb ? ` <span class="m">${nb.name} ${r > 1 ? '−' : '+'}${gap.toFixed(1)} nm</span>` : ''}`)
+      + (nmk ? it(`🏁 <b>${mN(nmk).split(' · ')[0]} · ${gcDist(player.lat, player.lon, nmk.lat, nmk.lon).toFixed(nmk.finish && d < 100 ? 1 : 0)} nm</b> <span class="m">· ${T('total', 'total')} ${player.finished ? '✓' : d.toFixed(0) + ' nm'}</span>`) : it(`🏁 <b>${T('Arrivé ✓', 'Finished ✓')}</b>`));
+    const S = seaState(); h += it(`<b>${weatherTxt()}</b>`) + it(`🌊 <b>${S.H.toFixed(1)} m · ${S.T.toFixed(0)} s</b>`);
+    const sLeft = Math.max(0, FC.nextReal - realRaceT); h += it(`<span class="m">📡 run n°${FC.n} · ${DAILY.on ? fmtRace(FC.nextGame) : Math.floor(sLeft / 60) + ':' + String(Math.floor(sLeft % 60)).padStart(2, '0')}</span>`);
+    const me = st[r - 1]; $('rkMini').innerHTML = `<div class="k">${T('CLASSEMENT', 'STANDINGS')} ▸</div>` + [st[0] === me ? null : st[0], st[r - 2] && st[r - 2] !== st[0] ? st[r - 2] : null, me, st[r]].filter(Boolean).slice(0, 3)
+      .map(b => `<div class="r${b.isPlayer ? ' me' : ''}"><span>${st.indexOf(b) + 1}. ${b.isPlayer ? `<b>${T('Vous', 'You')}</b>` : b.name}</span><span>${b.finished ? '✓' : b === st[0] ? dtf(b).toFixed(0) + ' nm' : '+' + (dtf(b) - dtf(st[0])).toFixed(1)}</span></div>`).join('');
+  } else { const left = TRAIN_BUOYS.filter(b => !b.done); h += it(`⏱ <b>${fmtClock(gameT)}</b>`) + it(`🟠 <b>${TRAIN_BUOYS.length - left.length} / ${TRAIN_BUOYS.length}</b> <span class="m">${T('bouées', 'buoys')}</span>`) + it(`<b>${weatherTxt()}</b>`); }
+  $('hsL').innerHTML = h;
+  // routeur replié
+  let rc = `🧭 <b>${T('Routeur', 'Router')}</b>`;
+  if (ROUTE.busy && !ROUTE.nodes) rc += ` <span class="m">${T('calcul…', 'computing…')}</span>`;
+  else if (ROUTE.nodes && adv) rc += ` <span class="m">${T('cap', 'hdg')} ${Math.round(adv.hdg)}° · TWA ${twaTxt(adv.twa)} · ${T('écart', 'off')} ${adv.xtrack.toFixed(MODE === 'race' ? 1 : 2)} nm${ROUTE.follow ? ' · 🤖' : ''}</span><button id="rcApply">${T('Appliquer', 'Apply')}</button>`;
+  else rc += ` <span class="m">${T('aucune route', 'no route')}</span><button id="rcApply">🏁 ${T('Calculer', 'Compute')}</button>`;
+  $('rChip').innerHTML = rc + `<span class="x">${document.body.classList.contains('rtOpen') ? '▾' : '▸'}</span>`;
+  // instruments : polaire
+  const pot = bestFull(a, w.tws), pc = pot > 0.5 ? Math.round(player.spd / pot * 100) : 0, pcC = pc >= 97 ? '#3dff9a' : pc >= 90 ? '#ffd166' : '#ff6b8a';
+  $('iPol').textContent = pc ? pc + ' %' : '–'; $('iPol').style.color = pc ? pcC : ''; $('iPolB').style.width = Math.min(100, pc) + '%'; $('iPolB').style.background = pcC;
+  // alertes : conseil foils / ris / charge en bulle au centre, en orange quand il y a quelque chose à faire
+  const fh = $('foilHint'), ht = fh.textContent || ''; fh.classList.toggle('warn', /⚠|Trop de charge|Too much load|conseillé :|Suggested|limite|limit/.test(ht)); fh.style.display = !ht || ht === '–' ? 'none' : '';
+  $('man').classList.toggle('act', !!(player.man || player.penT > 0 || player.grounded || (player.queue && player.queue.length)));
+  if (document.body.classList.contains('moreOpen') && !(H2.mt > realT - 0.5)) { H2.mt = realT; hud2Menu(); }
+}
 function cancelLastMan(b) { const r = b.queue.pop(); if (r && r.type === 'foil') { b.tgtP = b.foilP > 0.5 ? 1 : 0; b.tgtS = b.foilS > 0.5 ? 1 : 0; b.queue.forEach(q => { if (q.type === 'foil') { b.tgtP = q.P; b.tgtS = q.S; } }); } }
 $('manCancel').onclick = () => { if (player.queue.length) { cancelLastMan(player); if (DAILY.on && DAILY.log) DAILY.log.ev.push([DAILY.K, 'x']); toast('Dernière manœuvre en file annulée', 1500); } };
 $('rFinish').onclick = () => {
@@ -6445,6 +6655,7 @@ function updateRouteBanner() {
 // Classement : panneau à part, centré entre le panneau d'instruments (bas gauche) et la barre de commandes (bas centre)
 // quand l’écart fait au moins 160 px ; sinon (écran étroit, interface téléphone) il reste dans le panneau du haut.
 function placeBoard() {
+  if (document.body.classList.contains('hud2')) { const bd = $('board'), P = $('boardP'); if (bd.parentNode !== P) P.appendChild(bd); P.style.left = ''; P.style.width = ''; P.style.display = ''; P.style.maxHeight = '50vh'; P.style.overflow = 'auto'; $('boardT').textContent = T('CLASSEMENT', 'STANDINGS'); return; }
   const bd = $('board'), P = $('boardP'), bl = $('bl').getBoundingClientRect(), bc = $('bc').getBoundingClientRect();
   const gap = bc.left - bl.right - 24, fits = !document.body.classList.contains('mobile') && MODE === 'race' && bl.width > 0 && gap >= 160;
   if (fits) {
@@ -6459,6 +6670,7 @@ function placeBoard() {
 // matossage : point sur le carré, jauges d'assiette et de gîte (zone verte = réglage idéal du moment), état de vol
 // Panneau VOL entre la barre de commandes (centre) et le panneau polaire (droite) quand la place le permet (≥ 165 px)
 function placeBalP() {
+  if (document.body.classList.contains('hud2')) { const P = $('balP'), L = $('balLine'); if (L.parentNode !== P) P.appendChild(L); P.style.left = ''; P.style.width = ''; P.style.display = ''; document.body.classList.toggle('balp', !!CLS.foils); L.querySelector('.lbl').textContent = T('VOL · MATOSSAGE', 'FLIGHT · STACKING'); return !!CLS.foils; }
   const P = $('balP'), L = $('balLine'), bc = $('bc').getBoundingClientRect(), br = $('br').getBoundingClientRect(), inP = L.parentNode === P;
   if (document.body.classList.contains('mobile')) { if (L.parentNode !== $('br')) $('br').appendChild(L); document.body.classList.remove('balp'); P.style.display = 'none'; L.querySelector('.lbl').textContent = T('VOL · MATOSSAGE', 'FLIGHT · STACKING'); return false; }
   if (L.parentNode === $('br')) $('bc').insertBefore(L, $('trimLine'));
@@ -6554,6 +6766,7 @@ function updateHUD() {
   } else rt = `<span class="muted">${T('Aucune route. Calcule un routage vers la prochaine marque ou un point de la carte.', 'No route. Compute a route to the next mark or a point on the map.')}</span>`;
   $('rInfo').innerHTML = rt;
   updateRouteBanner();
+  hud2Update(w, twa, a, adv);
   $('rFollow').classList.toggle('on', ROUTE.follow); $('rApply').disabled = !ROUTE.nodes; $('rFollow').disabled = !ROUTE.nodes; $('rPick').classList.toggle('on', ROUTE.pick); $('rVia').classList.toggle('on', !!(ROUTE.pickVia || ROUTE.via));
   $('mode').textContent = player.mode === 'twa' ? `TWA ${Math.round(Math.abs(player.lockTwa))}° 🔒` : `CAP ${Math.round(player.hdg)}° 🔒`; $('mode').classList.toggle('on', player.mode === 'twa');
   $('tackBtn').textContent = a > 90 ? T('⟲ Empanner', '⟲ Gybe') : T('⟲ Virer', '⟲ Tack');
@@ -8092,18 +8305,18 @@ function crashSplash(b, px, pz, fx, fz, rx, rz) {
   sailShock(b, 1.3); if (b.isPlayer) { sfxSplash(1.5); camKick = Math.min(1.2, camKick + 1); wetImpact(1.3); }
 }
 function bowImpact(b, v, M, fp, px, pz, fx, fz, rx, rz, rdt) {
-  if (!fp || b.lift > 0.9) return;
+  if (!fp || b.lift > 0.9 || (b.airK || 0) > 0.5) { b.bowClear = undefined; b.impCd = (b.impCd || 0) - rdt; b.bowWash = Math.max(0, (b.bowWash || 0) - rdt * 1.5); return; } // en vol : contacts lus par flightContact
   const R = v.root, sc = R.scale.x, fb = v.stl && isFinite(v.stl.meta.bowY) ? v.stl.meta.bowY : v.stl && isFinite(v.stl.meta.deckY) ? v.stl.meta.deckY * sc * 0.85 : 0.85 * v.cd.k, sp = b.dspd || b.spd, bv = sp * KN, k = v.cd.k, sz = 0.55 + 0.45 * k;
   R.updateMatrixWorld(); _bw.set(0, fb / sc, -fp.bow * 0.88 / sc); R.localToWorld(_bw);
   const wh = waveH(_bw.x, _bw.z), clear = _bw.y - wh, vrel = b.bowClear === undefined ? 0 : (clear - b.bowClear) / Math.max(rdt, 1e-3);
-  const wasHigh = (b.bowMax || 0) > 0.55 * k; b.bowClear = clear; b.bowMax = clear > 0 ? Math.max((b.bowMax || 0) * Math.exp(-rdt * 0.8), clear) : 0;
+  const wasHigh = (b.bowMax || 0) > 0.55 * k; b.bowClear = clear; b.bowFb = fb; b.bowClT = realT; b.bowClA = b.bowClA === undefined ? clear : b.bowClA + (clear - b.bowClA) * Math.min(1, rdt / 4); b.bowMax = clear > 0 ? Math.max((b.bowMax || 0) * Math.exp(-rdt * 0.8), clear) : 0;
   b.impCd = (b.impCd || 0) - rdt; b.bowWash = Math.max(0, (b.bowWash || 0) - rdt * 0.9); const P = sprayP(b, px, pz, fx, fz, rx, rz, k);
   const imm = 0.3 * k - clear; // eau au-dessus du pont d'étrave (l'étrave « ouvre » ≈ 30 cm de vague)
   // étrave qui fend une face de vague (eau qui monte vite contre la coque, étrave basse) : l'eau blanchit et s'empile à l'étrave
   if (vrel < -0.6 && clear < 0.9 * fb) b.bowWash = Math.max(b.bowWash, Math.min(0.75, -vrel * 0.18) * smooth(2, 8 * k + 2, sp) * (1 - clamp(clear / fb, 0, 1) * 0.6));
   if (imm > 0) {
     const e = Math.min(imm, 2.5 * k) / k; b.bowWash = Math.max(b.bowWash, Math.min(1, e * 0.9 + 0.15) * smooth(2, 8 * k + 2, sp));
-    M.vp += e * (1.4 + sp * 0.04) * rdt * 5; M.vy += e * 2.2 * rdt * 5;            // la flottabilité de l'avant relève le nez et soulage le bateau
+    // (la flottabilité de l'avant qui relève le nez vient maintenant des tranches d'Archimède)
     b.surfF = (b.surfF || 1) * (1 - Math.min(0.3, e * 0.16) * Math.min(1, rdt * 3)); // il « bute » dans la vague
     if (b.impCd <= 0 && sp > 3 * k + 1 && e > 0.12) {
       const power = clamp(e * 0.7 + sp / (25 * k + 5), 0.35, 1.6), cnt = Math.round((50 + 90 * power) * sz); b.impCd = 1.1 + Math.random() * 0.6; b.bowWash = Math.max(b.bowWash, Math.min(1, 0.5 + power * 0.4));
@@ -8129,6 +8342,38 @@ function hullSlam(b, power, px, pz, fx, fz, rx, rz, M) {
   sideSheet(P, wh, fx, fz, rx, rz, bv, power * 1.3 * big, sz, Math.round((70 + 90 * power) * sz * big * big), 1, 8.5, 3.2); bowPlume(P, wh, fx, fz, rx, rz, bv, power * big, sz, k);
   sailShock(b, 0.5 + 0.6 * power); if (b.isPlayer) { sfxSplash(Math.min(1.5, power * 1.1)); camKick = Math.min(1.2, camKick + power * 0.7); wetImpact(power); }
 }
+/* Foiler en vol : la coque peut toucher une crête (mer formée, vol bas, grosse gîte). On lit la vraie surface sous 7 tranches de coque
+   (quille et deux bouchains) avec la position réelle du bateau ; chaque tranche qui entre dans l'eau fait une gerbe (plus forte si elle
+   rentre vite), la coque qui reste dans l'eau laisse filer une nappe continue et de l'écume, le gréement vibre. */
+const _fc = new THREE.Vector3();
+function flightContact(b, v, fp, px, pz, fx, fz, rx, rz, rdt, M) {
+  const HB = hullBottom(v, fp), R = v.root, sc = R.scale.x, k = v.cd.k, sz = 0.55 + 0.45 * k, sp = b.dspd || b.spd, bv = sp * KN, air = b.airK || 0;
+  if (!b.fcD) b.fcD = new Float32Array(21); R.updateMatrixWorld();
+  let wetMax = 0, wetF = 0, hit = 0, hx = 0, hz = 0, hy = 0, hs = 0, hpow = 0;
+  for (let q = 0; q < 7; q++) { const j = 1 + q * 2, lz = (-fp.bow + j / 15 * fp.L) / sc, front = 1 - j / 15;
+    for (let c = 0; c < 3; c++) { const lx = c === 0 ? 0 : (c === 1 ? 1 : -1) * HB.xo[j], ly = c === 0 ? HB.bc[j] : HB.bo[j];
+      _fc.set(lx / sc, ly / sc, lz); R.localToWorld(_fc); const d = seaSurf(_fc.x, _fc.z) - _fc.y, id = q * 3 + c, d0 = b.fcD[id], ve = rdt > 0 ? (d - d0) / rdt : 0; b.fcD[id] = d;
+      if (d <= 0) continue; wetMax = Math.max(wetMax, d); if (front > 0.6) wetF = Math.max(wetF, d);
+      // entrée dans l'eau : gerbe d'impact (plus forte à l'avant et à pleine vitesse)
+      const pw = 0.2 + Math.max(0, ve) * 0.25 + d * 0.8;
+      if (pw * (0.6 + 0.6 * front) > hpow) { hpow = pw * (0.6 + 0.6 * front); hx = _fc.x; hz = _fc.z; hy = _fc.y + d; hs = c === 0 ? (Math.random() < 0.5 ? 1 : -1) : (c === 1 ? 1 : -1); hit = ve > 0.9 && d > 0.05; } } }
+  b.fcWet = wetMax; b.fcBow = smooth(0.05, 0.3, wetF); if (wetMax <= 0) return;
+  const spK = smooth(6, 26, sp), big = 1 + 0.35 * clamp(seaAmp - 1, 0, 2.5);
+  const wk = smooth(0.03, 0.3, wetMax), wf = smooth(0.05, 0.35, wetF); if (wf > 0) b.bowWash = Math.max(b.bowWash || 0, (0.2 + 0.6 * wf) * wf * spK); // écume d'étrave : seulement si c'est l'avant qui touche
+  // nappe continue tant que la coque fend la crête
+  let n = Math.floor((40 + 190 * spK) * wk * sz * rdt + Math.random());
+  while (n-- > 0) { const s = Math.random() < 0.5 ? 1 : -1, out = rnd(2.5, 7) * sz * (0.5 + spK);
+    spawn(hx + rnd(-0.6, 0.6) * k, hy + 0.05, hz + rnd(-0.6, 0.6) * k, fx * bv * rnd(0.45, 0.75) + rx * s * out, rnd(1.5, 4.5) * sz * (0.6 + spK), fz * bv * rnd(0.45, 0.75) + rz * s * out, rnd(0.6, 1.3), rnd(0.2, 0.6) * sz); }
+  if (Math.random() < rdt * 1.6 * spK * wk) mist(hx, hy + 0.4 * k, hz, fx * bv * 0.6, fz * bv * 0.6, 1, sz);
+  // impact : nappe des deux bords + panache, si la coque tape (pas à chaque image)
+  b.fcCd = (b.fcCd || 0) - rdt;
+  if (hit && b.fcCd <= 0 && sp > 6) { const power = clamp(hpow * (0.5 + spK) * big, 0.35, 1.6), cnt = Math.round((50 + 110 * power) * sz * big); b.fcCd = 0.35 + Math.random() * 0.3;
+    for (let i = 0; i < cnt; i++) { const s = i & 1 ? 1 : -1, sd = Math.random() < 0.7 ? hs || s : s, u = Math.random(), out = (4 + 7 * Math.random()) * power * sz * (1.15 - 0.45 * u), up = (1.5 + 3.2 * Math.random()) * power * sz;
+      spawn(hx + fx * rnd(-1.2, 1.2) * k + rx * sd * rnd(0, 0.8) * k, hy + 0.1, hz + fz * rnd(-1.2, 1.2) * k + rz * sd * rnd(0, 0.8) * k, fx * bv * rnd(0.5, 0.8) + rx * sd * out, up, fz * bv * rnd(0.5, 0.8) + rz * sd * out, rnd(0.7, 1.5), (0.3 + 0.9 * Math.random() * (0.4 + Math.random())) * sz); }
+    mist(hx + rx * (hs || 1) * 1.5 * k, hy + 0.6 * k, hz + rz * (hs || 1) * 1.5 * k, fx * bv * 0.7, fz * bv * 0.7, Math.round(2 + 3 * power), sz);
+    M.shu = Math.min(1.2, M.shu + power * 0.7); sailShock(b, 0.35 + 0.5 * power);
+    if (b.isPlayer) { sfxSplash(Math.min(1.3, power)); camKick = Math.min(0.9, camKick + power * 0.4); wetImpact(power * 0.8); } }
+}
 function updateBoatVisual(b, rdt) {
   const dh = norm180(b.hdg - b.dispHdg); b.dispHdg = norm360(b.dispHdg + dh * Math.min(1, rdt * 3));
   b.odo += (b.dspd || b.spd) * KN * rdt * VF;
@@ -8137,12 +8382,16 @@ function updateBoatVisual(b, rdt) {
     // au-delà de 2 km : mise à jour 1 image sur 4 avec le temps cumulé (invisible à cette distance, ≈ −50 % de coût pour la flotte)
     if (Math.hypot(px, pz) > 2000 && b.vis.root.position.lengthSq() > 0) { b.vAcc = (b.vAcc || 0) + rdt; if (((b.vTick = (b.vTick || 0) + 1) & 3) !== 0) return; rdt = b.vAcc; b.vAcc = 0; } else b.vAcc = 0; }
   const h = b.dispHdg * D2R, fx = Math.sin(h), fz = -Math.cos(h), rx = Math.cos(h), rz = Math.sin(h);
-  // mer « vue par la coque » : houle + grandes vagues seulement, moyennée sur 3×3 points de la carène (le clapot ne fait pas bouger plusieurs tonnes)
+  // mer « vue par la coque » : la carène est découpée en tranches (8 près de la caméra, 4 au loin) des deux bords ; chacune lit la surface
+  // réellement dessinée (crêtes pincées comprises). Sert à la poussée d'Archimède tranche par tranche (plus bas) et aux moyennes bow/tableau.
   const fp = v.fp || (v.root.visible ? hullFootprint(v) : null), l = (fp ? fp.L : 18 * v.cd.k) * 0.38, w = v.cd.tri ? O50_X * 0.8 : (fp ? Math.max(...fp.hb) : 2.6 * v.cd.k) * 0.75;
-  let hb = 0, hs = 0, hr = 0, hl = 0, hm = 0, yb = 0, ys = 0;
-  // hauteur de la surface réellement dessinée (crêtes pincées comprises), pas celle de la grille au même point
-  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const q = seaSurf(px + fx * l * i + rx * w * j, pz + fz * l * i + rz * w * j); hm += q / 9; if (i > 0) hb += q / 3; if (i < 0) hs += q / 3; if (j > 0) hr += q / 3; if (j < 0) hl += q / 3;
-    if (i > 0) yb += j * q; if (i < 0) ys += j * q; } // pente transversale à l'étrave et au tableau : moment de lacet
+  const nearC = b.isPlayer || Math.hypot(px - camera.position.x, pz - camera.position.z) < 600, ST = hullStations(v, fp, nearC ? 8 : 4), NP = ST.n * 2;
+  const M0 = b.mz; if (M0 && (!M0.E || M0.E.length !== NP)) { M0.E = null; }
+  const E = new Float32Array(NP); let hb = 0, hs = 0, hr = 0, hl = 0, hm = 0, yb = 0, ys = 0, nb = 0, ns = 0;
+  for (let i = 0; i < ST.n; i++) for (let k2 = 0; k2 < 2; k2++) { const q = seaSurf(px + fx * ST.s[i] + rx * ST.t[i] * (k2 ? 1 : -1), pz + fz * ST.s[i] + rz * ST.t[i] * (k2 ? 1 : -1)), u = ST.u[i];
+    E[i * 2 + k2] = q; hm += q * ST.W[i] / 2; if (k2) hr += q / ST.n; else hl += q / ST.n;
+    if (u < 0.34) { hb += q; nb++; yb += (k2 ? q : -q); } else if (u > 0.66) { hs += q; ns++; ys += (k2 ? q : -q); } }
+  hb /= Math.max(1, nb); hs /= Math.max(1, ns); yb /= Math.max(1, nb / 2); ys /= Math.max(1, ns / 2); // pente transversale à l'étrave et au tableau : moment de lacet
   const twa = norm180((b.twd || 0) - b.dispHdg), a = Math.abs(twa), side = twa >= 0 ? 1 : -1;
   // décollage vu en temps réel quelle que soit l'accélération du temps : ≥ 6 s pour sortir la coque, retombée immédiate au plantage
   if (CLS.foils && b.fly !== undefined) { const fv = b.flyV || 0; b.flyV = b.fly < fv ? (b.crashT > 0 ? b.fly : Math.max(b.fly, fv - rdt / 2.5)) : Math.min(b.fly, fv + rdt / 6); }
@@ -8187,40 +8436,71 @@ function updateBoatVisual(b, rdt) {
   const M = b.mz || (b.mz = { y: hm, vy: 0, p: 0, vp: 0, r: 0, vr: 0, yw: 0, vyw: 0, shu: 0 }), Tn = 1.6 * Math.sqrt((fp ? fp.L : 18) / 9), om = 2 * Math.PI / Tn;
   const dw = smooth(130, 170, a), sea = smooth(12, 30, b.tws || 0), up = svi(b) > 0 ? 1 : 0.4;
   const omR = om / (cd.imoca ? 1.9 : cd.tri ? 1.15 : 1.6), zR = (0.22 + 0.25 * up) * (1 - 0.35 * dw), omY = om / 2.2;
-  const tP = Math.atan2(hb - hs, 2 * l) * (cd.imoca ? 1 : 0.85), tR = Math.atan2(hr - hl, 2 * w) * 0.65 * (1 + 0.6 * dw * sea), tY = clamp(Math.atan2(yb - ys, 4 * w) * (1 + 1.5 * smooth(110, 165, a)) + (b.surfF - 1) * side * 0.25, -0.07, 0.07);
-  // pilonnement : flottabilité proportionnelle à l'enfoncement (plus raide quand la coque s'enfonce), nulle hors de l'eau → gravité seule.
-  // L'amortissement se fait par rapport à l'eau (avant : par rapport au repère fixe, le bateau « freinait » contre une houle qui monte
-  // et la crête passait par-dessus). Vite contre une grosse mer, la surface se dérobe sous la coque : le bateau décolle de la crête,
-  // vole, puis tape l'eau (claquement, gerbes) avant de repartir avec la vague suivante.
-  const vw = M.hmP === undefined || rdt <= 0 ? 0 : clamp((hm - M.hmP) / rdt, -12, 12), vwP = M.tPP === undefined || rdt <= 0 ? 0 : clamp((tP - M.tPP) / rdt, -1.5, 1.5); M.hmP = hm; M.tPP = tP;
-  const wasAir = !!M.air; let vImp = 0;
+  const tY = clamp(Math.atan2(yb - ys, 4 * w) * (1 + 1.5 * smooth(110, 165, a)) + (b.surfF - 1) * side * 0.25, -0.07, 0.07);
+  /* Poussée d'Archimède tranche par tranche. Chaque tranche (des deux bords) porte une part W du bateau proportionnelle à sa largeur ;
+     sa poussée suit son enfoncement d = eau − coque, bornée par son tirant d'eau (tranche sortie : elle ne porte plus rien, la gravité la
+     tire) et par son franc-bord (pont sous l'eau : la poussée plafonne). Raideur réglée pour garder les périodes propres de chaque classe
+     (pilonnement ≈ 1,4 s Mini / 2,3 s IMOCA, roulis plus lent) ; le tirant d'eau moyen vaut g/ω² (bateau sorti de l'eau → chute libre).
+     Amortissement par rapport à l'eau qui bouge (vitesse de la surface à chaque tranche), seulement là où la coque est dans l'eau.
+     L'étrave plonge dans la crête et ressort, le tableau décroche dans le creux, la coque se pose de travers sur une pente de vague.
+     Vague propre : à la vitesse de carène l'étrave monte sur sa vague et l'arrière s'assied dans le creux ; au-delà, l'eau porte le fond
+     arrière (planing) et le bateau se soulève et se remet à plat. Claquements : une tranche avant qui rentre vite dans l'eau. */
+  const Ed = M.E && M.E.length === NP && rdt > 0 ? M.E.map((q, i) => clamp((E[i] - q) / rdt, -12, 12)) : new Float32Array(NP); M.E = E; M.hmP = hm;
+  if (!M.out || M.out.length !== ST.n) M.out = new Uint8Array(ST.n);
+  const Vb = (b.dspd || 0) * 0.5144, Lw = fp ? fp.L : 18 * v.cd.k, Fn = Vb / Math.sqrt(9.81 * Lw), hump = smooth(0.24, 0.42, Fn) * (1 - smooth(0.55, 0.9, Fn)) * (1 - hullUp);
+  const ownA = hump * 0.1 * Vb * Vb / (2 * 9.81), plan = (cd.tri ? 0.08 : cd.imoca ? 0.18 : 0.32) * smooth(0.5, 1.15, Fn) * (1 - hullUp);
+  let vImp = 0;
   for (let k = 0, n = Math.ceil(rdt / 0.01), dt = rdt / Math.max(1, n); k < n; k++) {
-    const omH = om * (1 - 0.3 * Math.min(1, b.lift / 1.2)), G = 9.81, h0 = G / (omH * omH), hmk = hm + vw * (dt * (k + 1) - rdt), d = hmk - M.y; // d > 0 : coque enfoncée sous sa flottaison
-    const air = -d > h0; if (M.air && !air && M.vy - vw < vImp) vImp = M.vy - vw; M.air = air;
-    if (air) M.vy -= G * dt; else M.vy += (omH * omH * d * (d > 0 ? Math.min(3, 1 + 2.5 * d / h0) : 1) - 2 * 0.6 * omH * (M.vy - vw)) * dt; // raideur plafonnée (stabilité), amortissement ζ 0,6 (réglé au banc : enfoncement ÷ 2,5, vols et claquements seulement vite contre la mer)
-    M.y += M.vy * dt;
-    if (air) M.vp += (-0.05 - 0.6 * M.vp) * dt; else M.vp += (om * om * 1.1 * (tP - M.p) - 2 * 0.28 * om * (M.vp - vwP)) * dt; M.p += M.vp * dt;
-    M.vr += (omR * omR * (tR - M.r) - 2 * zR * omR * M.vr) * dt; M.r += M.vr * dt;
+    const omH = om * (1 - 0.3 * Math.min(1, b.lift / 1.2)), om2 = omH * omH, h0 = 9.81 / om2, tau = dt * (k + 1) - rdt, omP = omH * 1.05, omRr = omR;
+    let Fh = 0, Mp = 0, Mr = 0, wet = 0;
+    for (let i = 0; i < ST.n; i++) { const sI = ST.s[i] - ST.sb, dr = ST.dr[i] * h0, fb = ST.fb[i] * h0, Wi = ST.W[i] / 2, u = ST.u[i];
+      const own = ownA * (u < 0.2 ? 1 - u / 0.2 * 0.6 : u > 0.62 ? -smooth(0.62, 0.95, u) : 0.4 * (1 - (u - 0.2) / 0.42));
+      let inAny = 0;
+      for (let k2 = 0; k2 < 2; k2++) { const sg = k2 ? 1 : -1, tI = ST.t[i] * sg, e = E[i * 2 + k2] + Ed[i * 2 + k2] * tau + own;
+        const z = M.y + sI * M.p + tI * M.r, d = e - z, rel = M.vy + sI * M.vp + tI * M.vr - Ed[i * 2 + k2], c = d > -dr;
+        const f = Wi * om2 * clamp(d, -dr, fb) * (d > 0 ? Math.min(2.5, 1 + 1.5 * d / h0) : 1) + (c ? Wi * 9.81 * plan * smooth(0.25, 0.55, u) * 1.6 : 0);
+        Fh += f; Mp += f * sI; Mr += f * tI;
+        if (c) { inAny = 1; wet += Wi; Fh -= Wi * 2 * 0.6 * omH * rel; Mp -= Wi * 2 * 0.3 * (om2 / omP) * rel * sI; Mr -= Wi * 2 * zR * (om2 / omRr) * rel * tI;
+          if (M.out[i] && sI > 0 && rel < vImp && b.lift < 0.6) vImp = rel; } }
+      M.out[i] = inAny ? 0 : 1; }
+    M.air = wet <= 0;
+    M.vy += Fh * dt; M.y += M.vy * dt;
+    M.vp += (Mp / ST.Rp2 * (omP * omP) / om2 - (wet > 0 ? 0 : 0.6 * M.vp)) * dt; M.p += M.vp * dt;
+    M.vr += (Mr / ST.Rr2 * (omRr * omRr) / om2 - 2 * 0.12 * omRr * M.vr) * dt; M.r += M.vr * dt;
     M.vyw += (omY * omY * (tY - M.yw) - 2 * 0.6 * omY * M.vyw) * dt; M.yw += M.vyw * dt; }
+  M.p = clamp(M.p, -0.35, 0.35); M.r = clamp(M.r, -0.45, 0.45);
   b.airT = M.air ? (b.airT || 0) + rdt : 0;
-  if (vImp < -2.2 && v.root.visible) hullSlam(b, clamp((-vImp - 1.5) / 4, 0.3, 1.6), px, pz, fx, fz, rx, rz, M);
-  // assiette avec la vitesse : l'étrave se lève à l'approche de la vitesse de carène (≈ 2° en Mini, 1° en IMOCA), puis le bateau se met à plat en planant
-  const vh = 2.43 * Math.sqrt((fp ? fp.L : 18) * 0.92), sq = (b.dspd || 0) / vh, trimS = (cd.imoca || cd.tri ? 0.016 : 0.035) * (smooth(0.55, 1.1, sq) - 0.5 * smooth(1.3, 2.0, sq)) * (1 - hullUp);
+  if (vImp < -2.4 && v.root.visible && (b.airK || 0) < 0.5) hullSlam(b, clamp((-vImp - 1.8) / 4, 0.3, 1.6), px, pz, fx, fz, rx, rz, M);
+  // bateaux à foils en vol : petits mouvements de gauche à droite — le skipper (ou le pilote) rattrape sans cesse la gîte et le cap sur le foil,
+  // le bateau se dandine un peu (roulis 1,5-3°, lacet ≈ 0,6°, glissement latéral de quelques centimètres), plus vite et plus fort dans la mer
+  // formée et quand le matossage est loin de l'idéal ; disparaît dès que la coque retouche l'eau
+  let flyR = 0, flyY = 0, flyS = 0;
+  if (hullUp > 0.05 && !b.isGhost) { const tt = realT, A = 0.8 * hullUp * (0.026 + 0.012 * Math.min(2, seaAmp) + 0.05 * Math.min(1, Math.abs(b.balDH || 0))) * (1 + 0.3 * smooth(18, 30, b.dspd || 0)),
+      ph = tt * (1.15 + 0.25 * Math.min(2, seaAmp));
+    flyR = A * (0.62 * Math.sin(ph + sd0) + 0.28 * Math.sin(ph * 2.37 + sd0 * 1.7) + 0.18 * Math.sin(ph * 0.53 + sd0 * 3.1));
+    flyY = A * 0.32 * (0.7 * Math.sin(ph - 0.9 + sd0) + 0.3 * Math.sin(ph * 1.71 + sd0 * 2.2));
+    flyS = A * 4.5 * (v.cd.k || 1) * Math.sin(ph - 0.5 + sd0); }
+  // plan d'eau sous la coque du joueur (moyenne, pente avant/arrière et transversale) : bande mouillée à la flottaison
+  if (b.isPlayer) { let sF = 0, nF = 0, tA = 0; for (let i = 0; i < ST.n; i++) { if (ST.u[i] < 0.34) { sF += ST.s[i]; nF++; } } const sBow = sF / Math.max(1, nF); sF = 0; nF = 0;
+    for (let i = 0; i < ST.n; i++) { if (ST.u[i] > 0.66) { sF += ST.s[i]; nF++; } tA += ST.t[i] / ST.n; } const sSt = sF / Math.max(1, nF), gF = (hb - hs) / Math.max(1, sBow - sSt), gR = (hr - hl) / Math.max(0.5, 2 * tA);
+    const gx = fx * gF + rx * gR, gz = fz * gF + rz * gR, on = hullUp < 0.6 && !M.air ? 1 : 0;
+    WETU.uWL.value.set(hm - px * gx - pz * gz - 0.04, gx, gz, on); }
   // en vol : légère respiration de la hauteur et de l'assiette (réglage du foil et du safran)
-  const flyW = b.lift > 0.3 ? Math.sin(realT * 2.4 + sd0) * (0.04 * b.lift) : 0, flyP = b.lift > 0.3 ? Math.sin(realT * 2.4 + sd0 + 1.2) * 0.004 * Math.min(1, b.lift) : 0;
+  const flyW = b.lift > 0.3 ? Math.sin(realT * 2.4 + sd0) * (0.033 * b.lift) : 0, flyP = b.lift > 0.3 ? Math.sin(realT * 2.4 + sd0 + 1.2) * 0.004 * Math.min(1, b.lift) : 0;
   // vibration du coup de bélier (déclenchée par boatSpray), 9 Hz, amortie en 0,4 s
   M.shu = Math.max(0, M.shu - rdt * 2.5); const shake = M.shu > 0 ? Math.sin(realT * 57) * 0.006 * M.shu * M.shu : 0;
   // trimaran : le bateau gîte autour du flotteur sous le vent (qui porte), pas autour de la coque centrale — on relève le tout juste assez
   // pour que le fond du flotteur sous le vent reste au plus ≈ 0,55 m sous sa vague ; la coque centrale décolle (comme sur les photos), la gîte est inchangée
-  const y0 = M.y * dampY + b.lift + flyW - 0.1;
+  const y0 = (M.y - ST.sb * M.p) * dampY + b.lift + flyW - 0.1;
   if (cd.tri) { const roll = M.r * damp + b.heel * D2R, xl = -Math.sign(roll || 1) * O50_X, hf = seaSurf(px + rx * xl, pz + rz * xl),
       bot = y0 - O50_X * Math.abs(Math.sin(roll)) - 0.3 * Math.cos(roll), tgt = Math.max(0, hf - 0.55 - bot);
     b.triL = (b.triL || 0) + (tgt - (b.triL || 0)) * Math.min(1, rdt * (tgt > (b.triL || 0) ? 6 : 2)); } else b.triL = 0;
-  v.root.position.set(px, y0 + b.triL, pz);
-  v.root.rotation.set(M.p * damp + b.lift * 0.025 - (b.surfF - 1) * 0.12 + (b.pitchV || 0) + trimS + flyP + shake, -h + M.yw * (1 - 0.6 * hullUp), M.r * damp + b.heel * D2R + shake * 0.5);
+  v.root.position.set(px + rx * flyS, y0 + b.triL, pz + rz * flyS);
+  v.root.rotation.set(M.p * damp + b.lift * 0.025 - (b.surfF - 1) * 0.12 + (b.pitchV || 0) + flyP + shake, -h + M.yw * (1 - 0.6 * hullUp) + flyY, M.r * damp + b.heel * D2R + flyR + shake * 0.5);
   if (b.crashFx > 0.98 && !b.crashShown) { b.crashShown = true; crashSplash(b, px, pz, fx, fz, rx, rz); } else if (b.crashFx < 0.5) b.crashShown = false;
   if (!b.isGhost && V_MASK_ON && v.maskKey !== (v.stl || 'param')) waterMask(v, MASK_Y[CLS.id] || 0.5);
   if (!b.isGhost && Math.hypot(px - camera.position.x, pz - camera.position.z) < 900) bowImpact(b, v, M, fp, px, pz, fx, fz, rx, rz, rdt);
+  if (fp && !b.isGhost && hullUp > 0.25 && v.root.visible && (b.isPlayer || Math.hypot(px - camera.position.x, pz - camera.position.z) < 400)) flightContact(b, v, fp, px, pz, fx, fz, rx, rz, rdt, M); else { b.fcWet = 0; b.fcBow = 0; }
   v.keel.rotation.z = b.cant;
   // réglages : faseyement si trop choqué, face au vent, pendant un virement ou un changement de voile
   const tr = b.trim, ease = tr - topt(a), turning = isTurnMan(b.man) && b.man.t / b.man.dur < 0.3;
@@ -8257,7 +8537,7 @@ function updateBoatVisual(b, rdt) {
     v.mainMesh.material.emissiveIntensity = bl * 0.6; v.heads.forEach(h => { if (h.visible) h.material.emissiveIntensity = bl; });
   }
   // vague d'étrave le long de la coque
-  const bw = v.bowWave.material.uniforms; const air = b.airK || 0; bw.uH.value = clamp((b.dspd - 3 * cd.k) * 0.075, 0, 1.7) * cd.bw * (1 - Math.min(0.65, b.lift * 0.7)) * (1 - air); bw.uStr.value = clamp((b.dspd - 2 * cd.k) / (9 * cd.k + 2), 0, 1) * (1 - air) ** 2; v.bowWave.visible = air < 0.97; bw.uOdo.value = b.odo; bw.uTime.value = realT;
+  const bw = v.bowWave.material.uniforms; const air = b.airK || 0; bw.uH.value = clamp((b.dspd - 3 * cd.k) * 0.075, 0, 1.7) * cd.bw * (1 - Math.min(0.65, b.lift * 0.7)) * (1 - air); bw.uStr.value = clamp((b.dspd - 2 * cd.k) / (9 * cd.k + 2), 0, 1) * (1 - air) ** 2; v.bowWave.visible = air < 0.97; bw.uOdo.value = b.odo; bw.uTime.value = realT; if (b.isPlayer) WETU.uWLb.value = bw.uH.value * 0.45;
   if (v.foilRetry) v.foilRetry(); // R30 : foils IMOCA posés dès que le modèle arrive
   if (v.foilPos) { const F = v.foilPos; v.foilS.position.set(F[0] - F[3] * (1 - b.foilS), F[1] + F[4] * (1 - b.foilS), F[2]); v.foilP.position.set(-(F[0] - F[3] * (1 - b.foilP)), F[1] + F[4] * (1 - b.foilP), F[2]); }
   else if (cd.foils) { const k = cd.k; v.foilS.position.set((2.3 - 2.1 * (1 - b.foilS)) * k, (0.3 + 2.0 * (1 - b.foilS)) * k, -1.7 * k); v.foilP.position.set((-2.3 + 2.1 * (1 - b.foilP)) * k, (0.3 + 2.0 * (1 - b.foilP)) * k, -1.7 * k); }
