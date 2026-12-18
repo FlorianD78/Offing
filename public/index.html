@@ -527,7 +527,12 @@ body.hud2.ckp #balP{bottom:124px}
 #rtFilt{gap:3px}#rtFilt button{font-size:11px;padding:2px 6px}#rtFilt button.on{background:#3d9bff;color:#fff}
 #rtCount{position:fixed;left:50%;top:22%;transform:translateX(-50%);z-index:30;pointer-events:none;text-align:center;font:700 44px 'Barlow Condensed',sans-serif;color:#fff;text-shadow:0 2px 12px rgba(0,0,0,.6);display:none}
 #rtCount small{display:block;font:500 14px Inter,sans-serif;color:#cfe3f1}body.rtOn.rtPre #rtCount{display:block}
-#board .rtSep{justify-content:center;color:#6f8ea5}#board .rtSync{color:#7fa3bd;font-size:11px}
+#board .rtSep{justify-content:center;color:#6f8ea5}
+#rtJr{position:fixed;right:12px;top:64px;width:min(560px,calc(100vw - 24px));max-height:calc(100vh - 150px);overflow:auto;z-index:25;display:none;padding:10px 12px}
+#rtJr .title{display:flex;justify-content:space-between;align-items:center}#rtJr .jrSt{font-size:12px;color:#a9c3d6;margin:4px 0 8px}#rtJr .jrB{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}#rtJr .jrB #jrSave{margin-left:auto}
+#rtJr table{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}#rtJr td{padding:5px 4px;border-top:1px solid rgba(255,255,255,.08)}#rtJr tr[data-jr]{cursor:pointer}#rtJr tr[data-jr]:hover{background:rgba(255,255,255,.05)}
+#rtJr .jrHd td{color:#7fa3bd;border-top:0}#rtJr .jrH{color:#7fc3ff}#rtJr .jrR{color:#a9c3d6}#rtJr .jrF{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}#rtJr .jrF input[type=number]{width:62px}#rtJr .jrHint{font-size:11px;color:#a9c3d6}
+#rtJr .jrC{color:#ff6b6b;font-size:12px;margin:8px 0 0}#rtJr .jrN{color:#7fa3bd;font-size:11px;margin:8px 0 0}#board .rtSync{color:#7fa3bd;font-size:11px}
 </style>
 </head>
 <body>
@@ -556,7 +561,7 @@ body.hud2.ckp #balP{bottom:124px}
     <button id="mapBoat" title="Centrer sur le bateau">⌖</button>
     <button id="mapFit" title="Vue d'ensemble">◱</button>
     <button id="mapIso" class="on" title="Afficher les isochrones">≋ Isochrones</button>
-    <span id="rtFilt" class="rtOnly" title="Flotte affichée sur la carte"><button data-rtf="none">Aucun</button><button data-rtf="top" class="on">Top 10</button><button data-rtf="near">Autour de moi</button><button data-rtf="all">Tous</button><button id="rtSolo" title="Course solo : masque les autres bateaux en 3D">Solo</button></span>
+    <span id="rtFilt" class="rtOnly" title="Flotte affichée sur la carte"><button data-rtf="none">Aucun</button><button data-rtf="top" class="on">Top 10</button><button data-rtf="near">Autour de moi</button><button data-rtf="all">Tous</button><button id="rtSolo" title="Course solo : masque les autres bateaux en 3D">Solo</button><button id="rtJrB" title="Journal de pilote : programme ta route (touche J)">📒 Journal</button></span>
     <label class="fc">Prévision <input type="range" id="fcst" min="0" max="120" step="3" value="0"><b id="fcstL">+0 h</b></label>
   </div>
   <canvas id="map" title="Glisser pour déplacer, molette pour zoomer"></canvas>
@@ -6285,7 +6290,7 @@ addEventListener('keydown', e => {
     case 'u': if (CLS.foils) { player.autoBal = !player.autoBal; updateBalUI(); } break;
     case 'l': if (ROUTE.nodes) { ROUTE.follow = !ROUTE.follow; toast(`Pilote routeur ${ROUTE.follow ? 'activé' : 'désactivé'}`, 1500); } break;
     case 'k': if (ROUTE.nodes) applyAdvice(); break;
-    case 'x': setSound(!AUD.on); break; case 'j': setCycle(!ENV.cycle); break;
+    case 'x': setSound(!AUD.on); break; case 'j': if (RTC.on) rtJToggle(); else setCycle(!ENV.cycle); break;
     case 'c': toggleCam(); break; case 'm': toggleMapBig(); break; case 'p': togglePause(); break;
     case 'tab': hud2Tab(); break;
     case 'h': case '?': showHelp(); break; case 'escape': if (ROUTE.pick || ROUTE.pickVia) { ROUTE.pick = false; ROUTE.pickVia = false; } else if (MENU_VIEW === 'pause' && running && !$('overlay').classList.contains('hide')) { $('overlay').classList.add('hide'); paused = false; } else showMenu(); break;
@@ -8227,7 +8232,7 @@ async function rtPrep() {
   let me = RTC.me; try { me = RTC.me = await rtPost({ a: 'me' }); } catch (e) { /* réseau : on part de l'état lu au menu */ }
   if (!me || !me.entered || me.status !== 'in') { RTC.on = false; setTimeout(() => showMenu('rt'), 50); return T('Course indisponible : réessaie depuis le menu.', 'Race unavailable: try again from the menu.'); }
   RTC.start = rtStart(RTC.id, me.kit || undefined); // état officiel au départ (même calcul que le serveur), pris avant tout pas de jeu
-  RTC.sorders = (me.orders || []).map(o => [o.t, o.kind, o.data]);
+  RTC.sorders = (me.orders || []).map(o => [o.t, o.kind, o.data]); rtJLoad(me);
   rtResync(me.state);
   if (!$('rtCount')) { const d = document.createElement('div'); d.id = 'rtCount'; document.body.appendChild(d); }
   document.body.classList.add('rtOn'); document.body.classList.toggle('rtPre', rtNow() < 0); rtFleetPoll();
@@ -8257,7 +8262,7 @@ function rtFrame() {
   if (pre) { // avant le départ : le bateau attend sur la ligne, ses réglages partent comme ordres du départ
     const c = JSON.stringify(ctlOf(player)); if (c !== DAILY.lastCtl) { DAILY.log.ev.push([0, 'c', ctlOf(player)]); DAILY.lastCtl = c; }
     const el = $('rtCount'); if (el) el.innerHTML = `${rtLeft(-rtNow())}<small>${T('avant le départ · choisis ton angle et tes réglages', 'to the start · set your angle and trim')}</small>`;
-  } else { let n = 0; const t0 = performance.now(); while (DAILY.K < tK && n++ < 4000) { dailyStep(); if ((n & 63) === 0 && performance.now() - t0 > 15) break; } }
+  } else { let n = 0; const t0 = performance.now(); while (DAILY.K < tK && n++ < 4000) { rtJApply(DAILY.K); dailyStep(); if ((n & 63) === 0 && performance.now() - t0 > 15) break; } }
   rtDrain();
   const now = performance.now(); if (now - RTC.fleetAt > 30000) { RTC.fleetAt = now; rtFleetPoll(); }
 }
@@ -8284,7 +8289,7 @@ function rtFinished() {
   if (RTC.fin) return; RTC.fin = true; finishedShown = true; sfxChime();
   toast(T(`🏁 Arrivée à La Corogne en ${fmtDur(player.finishT)} ! Temps officiel au prochain calcul du serveur.`, `🏁 Finished in A Coruña in ${fmtDur(player.finishT)}! Official time at the next server update.`), 8000);
 }
-function rtLeaveGame() { if (!RTC.on) return; RTC.on = false; rtSend(); document.body.classList.remove('rtOn', 'rtPre'); rtHideFleet(); DAILY.log = null; }
+function rtLeaveGame() { if (!RTC.on) return; if (RTJ.open) rtJToggle(false); RTC.on = false; rtSend(); document.body.classList.remove('rtOn', 'rtPre'); rtHideFleet(); DAILY.log = null; }
 
 // ---- la flotte : dernier point du serveur, prolongé à cap et vitesse constants, recalé en douceur ----
 async function rtFleetPoll() {
@@ -8294,7 +8299,7 @@ async function rtFleetPoll() {
     RTC.fleetT = f.t; RTC.med = f.med || [];
     RTC.fb = (f.boats || []).filter(x => x.n !== myN).map(x => { const o = old.get(x.n) || { name: x.n, color: rtCol(x.n), isPlayer: false, legT: [], atStop: false, mi: 0, lat: x.lat, lon: x.lon, hdg: x.h };
       return Object.assign(o, { src: x, t0: f.t, finished: x.T != null, finishT: x.T, tl: x.tl || [], from: [o.lat, o.lon], blend: now }); });
-    if (changed && f.t != null) { const me = await rtPost({ a: 'me' }); if (RTC.on && me.entered) { RTC.sorders = (me.orders || []).map(o => [o.t, o.kind, o.data]); if (me.state) rtResync(me.state); } }
+    if (changed && f.t != null) { const me = await rtPost({ a: 'me' }); if (RTC.on && me.entered) { RTC.sorders = (me.orders || []).map(o => [o.t, o.kind, o.data]); RTC.jorders = (me.orders || []).filter(o => o.source === 'journal').map(o => [o.t, o.kind, o.data]); if (me.state) rtResync(me.state); } }
     drawMap();
   } catch (e) { /* hors ligne : on garde la dernière flotte */ }
 }
@@ -8371,7 +8376,9 @@ function rtDrawMap(g) {
   g.font = '600 11px Inter,sans-serif'; g.fillStyle = '#fff';
   show.forEach(b => { const r = st.indexOf(b) + 1; if (r <= 3 || b.name === RTC.sel) g.fillText(`${r}. ${b.name}`, MX(b.lon) + 6, MY(b.lat) - 5); });
   RTC.shown = show;
+  rtJDrawMap(g);
 }
+if ($('rtJrB')) $('rtJrB').onclick = () => rtJToggle();
 if ($('rtSolo')) $('rtSolo').onclick = () => { RTC.solo = !RTC.solo; $('rtSolo').classList.toggle('on', RTC.solo); toast(RTC.solo ? T('Course solo : les autres bateaux sont masqués en 3D', 'Solo: other boats hidden in 3D') : T('Flotte affichée en 3D', 'Fleet shown in 3D'), 2000); };
 document.querySelectorAll('#rtFilt [data-rtf]').forEach(b => b.onclick = () => { RTC.filter = b.dataset.rtf; document.querySelectorAll('#rtFilt [data-rtf]').forEach(x => x.classList.toggle('on', x === b)); drawMap(); });
 { let pd = null;
@@ -8386,6 +8393,133 @@ document.querySelectorAll('#rtFilt [data-rtf]').forEach(b => b.onclick = () => {
     api(`race?a=trace&race=${RTC.id}&n=${encodeURIComponent(best.name)}`).then(t => { if (RTC.sel === t.n) { RTC.selTr = t; drawMap(); } }).catch(() => {});
     drawMap();
   }); }
+/* ---- journal de pilote : points programmés (heure, angle au vent ou cap, voile, perf visée), compilés en ordres datés pour le serveur ----
+   Un point = { t (s de course), mode 'twa' | 'cap', v, sail 'auto' | id de voile, perf (0,80…1,05), src 'route' | 'hand' }.
+   Un changement de bord en angle au vent devient un virement ou un empannage (manœuvre du moteur), une voile choisie une manœuvre de voile. */
+const RTJ = { pts: [], dirty: false, open: false, edit: -1, prev: null, coast: null, job: 0, max: 60 };
+const rtClock = t => { const d = new Date(Date.parse(RTC.info.startAt) + t * 1000), s0 = new Date(RTC.info.startAt); s0.setHours(0, 0, 0, 0); const dd = new Date(d); dd.setHours(0, 0, 0, 0);
+  return `J+${Math.round((dd - s0) / 86400000)} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+const rtPerfRange = tws => tws > 25 ? [0.85, 0.92] : tws < 8 ? [0.92, 0.98] : [0.9, 0.96];
+function rtJCompile(pts) {
+  const out = [], kit = onb(player); let side = Math.sign(norm180(wind(player.lat, player.lon, Math.max(0, gameT)).twd - player.hdg)) || 1;
+  pts.slice().sort((a, b) => a.t - b.t).forEach(p => {
+    const auto = p.sail === 'auto' || !kit.includes(p.sail), turn = p.mode === 'twa' && Math.sign(p.v) !== side && Math.abs(p.v) > 0;
+    const c = (mode, v) => [mode, v, 0.25, auto ? 1 : 0, 1, 1, 0, 0, 0, -0.1, 0.5, 1, 0];
+    if (turn) { out.push([p.t, 'c', c('twa', -p.v)]); out.push([p.t, 'm', { type: 'turn', toTwa: p.v }]); }
+    else out.push([p.t, 'c', c(p.mode, p.v)]);
+    if (!auto) out.push([p.t, 'm', { type: 'sail', toSail: kit.indexOf(p.sail) }]);
+    if (p.mode === 'twa') side = Math.sign(p.v) || side;
+  });
+  return out;
+}
+const rtJFrom = () => Math.max(0, Math.ceil(rtNow()));
+function rtJLoad(me) {
+  const doc = me && me.journal; RTJ.pts = doc && Array.isArray(doc.pts) ? doc.pts.filter(p => p && Number.isFinite(p.t)) : []; RTJ.dirty = false;
+  RTC.jorders = (me && me.orders || []).filter(o => o.source === 'journal').map(o => [o.t, o.kind, o.data]); RTC.jk = 0;
+}
+// en jeu ouvert, les points du journal s'appliquent à leur heure (le serveur fait de même) sans repartir comme ordres « en direct »
+function rtJApply(K) {
+  const J = RTC.jorders || []; let any = false;
+  for (const o of J) { if (Math.max(0, Math.ceil(o[0] / RT_STEP)) !== K) continue; any = true; IN_STEP = true;
+    try { if (o[1] === 'c') applyCtl(player, o[2]); else if (o[1] === 'm') requestMan(player, JSON.parse(JSON.stringify(o[2]))); else if (o[1] === 'x') cancelLastMan(player); } finally { IN_STEP = false; } }
+  if (any) { DAILY.lastCtl = JSON.stringify(ctlOf(player)); ROUTE.follow = false; }
+}
+async function rtJSave() {
+  const from = rtJFrom(); RTJ.pts = RTJ.pts.filter(p => p.t >= from).sort((a, b) => a.t - b.t);
+  const pts = rtJCompile(RTJ.pts);
+  if (pts.length > 200) { toast(T('Journal trop long : 200 ordres au plus (≈ 60 points)', 'Journal too long: 200 orders max (≈ 60 points)'), 4000); return false; }
+  try { const r = await rtPost({ a: 'journal', pts, doc: { v: 1, pts: RTJ.pts } }); RTJ.dirty = false;
+    RTC.jorders = (RTC.jorders || []).filter(o => o[0] < r.from).concat(pts.filter(o => o[0] >= r.from));
+    try { const me = await rtPost({ a: 'me' }); if (me.entered) RTC.sorders = (me.orders || []).map(o => [o.t, o.kind, o.data]); } catch (e) { /* recalé au prochain calcul */ }
+    toast(T('📒 Journal enregistré : ton bateau le suivra même jeu fermé', '📒 Journal saved: your boat follows it even when the game is closed'), 3000); rtJRender(); return true;
+  } catch (e) { toast(e.message, 4000); return false; }
+}
+// aperçu : le moteur fait avancer une copie du bateau avec le journal (par tranches de 3 h, sans bloquer l'image) ; alerte si la côte est à moins de 2 nm
+function rtJPreview() {
+  const job = ++RTJ.job, from = Math.max(0, Math.floor(rtNow() / RT_STEP) * RT_STEP);
+  let st = rtNow() < 0 ? RTC.start : { v: RT_VER, race: RTC.id, t: gameT, K: DAILY.K, b: rtSnap(player) };
+  const ords = rtJCompile(RTJ.pts.filter(p => p.t >= st.t)), last = RTJ.pts.length ? Math.max(...RTJ.pts.map(p => p.t)) : st.t, end = Math.min(last + 6 * 3600, st.t + 48 * 3600);
+  const tr = [[st.t, st.b.lat, st.b.lon]]; RTJ.coast = null; RTJ.prev = tr;
+  const near = (la, lo) => { for (let a = 0; a < 360; a += 45) { const p = moveLL(la, lo, a, 2); if (isLand(p[0], p[1])) return true; } return false; };
+  const chunk = () => {
+    if (job !== RTJ.job || !RTC.on) return;
+    const to = Math.min(end, st.t + 3 * 3600); if (to <= st.t) { drawMap(); rtJRender(); return; }
+    const r = rtAdvance(RTC.id, st, ords.filter(o => o[0] >= st.t), to); st = r.state;
+    r.trace.forEach(p => { tr.push([p[0], p[1], p[2]]); if (!RTJ.coast && near(p[1], p[2])) RTJ.coast = [p[0], p[1], p[2]]; });
+    tr.push([st.t, st.b.lat, st.b.lon]); if (!RTJ.coast && st.b.grounded) RTJ.coast = [st.t, st.b.lat, st.b.lon];
+    if (r.finished || st.t >= end) { drawMap(); rtJRender(); } else { drawMap(); setTimeout(chunk, 30); }
+  };
+  setTimeout(chunk, 0);
+}
+const rtJPos = t => { const P = RTJ.prev; if (!P || !P.length) return null; for (let i = 1; i < P.length; i++) if (P[i][0] >= t) { const a = P[i - 1], b = P[i], f = (t - a[0]) / Math.max(1, b[0] - a[0]); return [a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f]; } return null; };
+function rtJDrawMap(g) {
+  if (!RTJ.prev || RTJ.prev.length < 2 || (!RTJ.open && !RTJ.pts.length)) return;
+  g.setLineDash([6, 4]); g.strokeStyle = '#ffb02e'; g.lineWidth = 2; g.beginPath(); RTJ.prev.forEach((p, i) => i ? g.lineTo(MX(p[2]), MY(p[1])) : g.moveTo(MX(p[2]), MY(p[1]))); g.stroke(); g.setLineDash([]);
+  g.font = '600 11px Inter,sans-serif';
+  RTJ.pts.forEach((p, i) => { const q = rtJPos(p.t); if (!q) return; g.fillStyle = i === RTJ.edit ? '#fff' : '#ffb02e'; g.beginPath(); g.arc(MX(q[1]), MY(q[0]), 4.5, 0, 7); g.fill(); g.fillStyle = '#ffe2a8'; g.fillText(String(i + 1), MX(q[1]) + 6, MY(q[0]) + 4); });
+  if (RTJ.coast) { g.fillStyle = '#ff4d4d'; g.beginPath(); g.arc(MX(RTJ.coast[2]), MY(RTJ.coast[1]), 6, 0, 7); g.fill(); }
+}
+// routage → points : un point à chaque nœud de la route où l'angle change de plus de 4° (ou de bord), voile auto, perf 93 %
+function rtJFromRoute() {
+  const R = ROUTE.nodes, now = Math.max(0, gameT); if (!R || R.length < 2) { toast(T('Pas encore de routage : lance le routeur (carte → destination)', 'No route yet: run the router first'), 3500); return; }
+  const out = []; let th = 4;
+  do { out.length = 0; let last = null;
+    for (let i = 0; i < R.length - 1; i++) { const n = R[i], tw = Math.round(R[i + 1].twa); if (n.t < now - 60 && R[i + 1].t < now) continue;
+      if (last !== null && Math.sign(tw) === Math.sign(last) && Math.abs(tw - last) < th) continue;
+      out.push({ t: Math.max(rtJFrom() + 60, Math.round(n.t / 60) * 60), mode: 'twa', v: tw, sail: 'auto', perf: 0.93, src: 'route' }); last = tw; }
+    th *= 1.5; } while (out.length > RTJ.max && th < 60);
+  const seen = new Set(); RTJ.pts = out.filter(p => !seen.has(p.t) && seen.add(p.t)); RTJ.dirty = true; RTJ.edit = -1;
+  toast(T(`Routage appliqué : ${RTJ.pts.length} points. Modifie-les puis enregistre.`, `Route applied: ${RTJ.pts.length} points. Edit them, then save.`), 3500);
+  rtJRender(); rtJPreview();
+}
+function rtJAdd() {
+  const last = RTJ.pts.length ? RTJ.pts[RTJ.pts.length - 1].t : Math.max(0, gameT), w = wind(player.lat, player.lon, gameT);
+  if (RTJ.pts.length >= RTJ.max) { toast(T(`${RTJ.max} points au plus`, `${RTJ.max} points max`), 2500); return; }
+  RTJ.pts.push({ t: Math.ceil((last + 3600) / 600) * 600, mode: 'twa', v: Math.round(norm180(w.twd - player.hdg)), sail: 'auto', perf: 0.95, src: 'hand' }); RTJ.edit = RTJ.pts.length - 1; RTJ.dirty = true; rtJRender(); rtJPreview();
+}
+function rtJToggle(open = !RTJ.open) {
+  RTJ.open = open; let el = $('rtJr');
+  if (!el) { el = document.createElement('div'); el.id = 'rtJr'; el.className = 'panel'; document.body.appendChild(el); }
+  el.style.display = open ? 'block' : 'none';
+  if (open) { RTJ.edit = -1; rtJRender(); rtJPreview(); } else if (RTJ.dirty) rtJSave();
+  drawMap();
+}
+function rtJRender() {
+  const el = $('rtJr'); if (!el || !RTJ.open) return;
+  const kit = onb(player), sails = kit.filter(k => k !== STORM), last = RTJ.pts.length ? RTJ.pts[RTJ.pts.length - 1].t : null;
+  const lab = id => { const C = CLS.cat[id]; return C ? T(C.name, C.en) : id; };
+  const row = (p, i) => {
+    const w = (() => { const q = rtJPos(p.t); return q ? wind(q[0], q[1], p.t) : null; })(), rg = rtPerfRange(w ? w.tws : 15), hi = p.perf > rg[1] + 1e-9;
+    const pil = p.mode === 'twa' ? `TWA ${twaTxt(p.v)}` : `${T('Cap', 'Hdg')} ${Math.round(p.v)}°`;
+    if (i !== RTJ.edit) return `<tr data-jr="${i}"><td>${i + 1}</td><td>${rtClock(p.t)}</td><td>${pil}</td><td>${p.sail === 'auto' ? 'Auto' : lab(p.sail)}</td><td style="color:${hi ? '#ffd166' : ''}">${Math.round(p.perf * 100)} %</td><td class="${p.src === 'hand' ? 'jrH' : 'jrR'}">${p.src === 'hand' ? T('Main', 'Hand') : T('Routage', 'Route')}</td></tr>`;
+    const d = new Date(Date.parse(RTC.info.startAt) + p.t * 1000), hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`, day = rtClock(p.t).split(' ')[0].slice(2);
+    return `<tr class="jrEd"><td>${i + 1}</td><td colspan="5"><div class="jrF">
+      <label>${T('Jour', 'Day')} <select id="jrD">${[0, 1, 2, 3].map(k => `<option value="${k}" ${+day === k ? 'selected' : ''}>J+${k}</option>`).join('')}</select></label>
+      <label>${T('Heure', 'Time')} <input id="jrT" type="time" value="${hm}"></label>
+      <label>${T('Pilote', 'Pilot')} <select id="jrM"><option value="twa" ${p.mode === 'twa' ? 'selected' : ''}>TWA</option><option value="cap" ${p.mode === 'cap' ? 'selected' : ''}>${T('Cap', 'Heading')}</option></select> <input id="jrV" type="number" step="1" value="${p.v}" title="${T('TWA : + tribord, − bâbord', 'TWA: + starboard, − port')}"></label>
+      <label>${T('Voile', 'Sail')} <select id="jrS"><option value="auto">Auto</option>${sails.map(k => `<option value="${k}" ${p.sail === k ? 'selected' : ''}>${lab(k)}</option>`).join('')}</select></label>
+      <label>${T('Perf visée', 'Target perf')} <input id="jrP" type="number" min="80" max="105" step="1" value="${Math.round(p.perf * 100)}"> %</label>
+      <span class="jrHint">${T(`conseillée ${Math.round(rg[0] * 100)} à ${Math.round(rg[1] * 100)} %, au-delà risque de pénalité`, `suggested ${Math.round(rg[0] * 100)}–${Math.round(rg[1] * 100)} %, above risks a penalty`)}</span>
+      <span><button id="jrOk">OK</button> <button id="jrDel" class="sec">${T('Supprimer', 'Delete')}</button></span></div></td></tr>`;
+  };
+  el.innerHTML = `<div class="title"><span>📒 ${T('Journal de pilote', 'Pilot journal')}</span><button id="jrX" class="sec">✕</button></div>
+    <p class="jrSt">${RTJ.pts.length ? T(`Programmé jusqu'à ${rtClock(last)}`, `Programmed until ${rtClock(last)}`) : T('Aucun point : le bateau garde ses derniers réglages.', 'No points: the boat keeps its last settings.')}${RTJ.dirty ? ` · <b style="color:#ffd166">${T('modifié, pas encore enregistré', 'changed, not saved yet')}</b>` : ''}</p>
+    <div class="jrB"><button id="jrRoute">🧭 ${T('Appliquer le routage', 'Apply the route')}</button><button id="jrAdd">+ ${T('Point', 'Point')}</button><button id="jrClr" class="sec">${T('Tout effacer', 'Clear all')}</button><button id="jrSave" data-default>${T('Enregistrer', 'Save')}</button></div>
+    <div class="jrT"><table><tr class="jrHd"><td>#</td><td>${T('Heure', 'Time')}</td><td>${T('Pilote', 'Pilot')}</td><td>${T('Voile', 'Sail')}</td><td>Perf</td><td>${T('Origine', 'Source')}</td></tr>${RTJ.pts.map(row).join('')}</table></div>
+    ${RTJ.coast ? `<p class="jrC">⚠ ${T(`Côte à moins de 2 nm vers ${rtClock(RTJ.coast[0])} avec ce programme`, `Coast within 2 nm around ${rtClock(RTJ.coast[0])} with this plan`)}</p>` : ''}
+    <p class="jrN">${T('Le bateau suit le journal même jeu fermé. Une ligne modifiée passe en « Main ». Virements et empannages : automatiques quand l\'angle change de bord.', 'The boat follows the journal even when the game is closed. An edited line becomes “Hand”. Tacks and gybes: automatic when the angle changes side.')}</p>`;
+  const on = (id, f) => { const b = el.querySelector('#' + id); if (b) b.onclick = f; };
+  on('jrX', () => rtJToggle(false)); on('jrRoute', rtJFromRoute); on('jrAdd', rtJAdd); on('jrSave', rtJSave);
+  on('jrClr', () => { if (!RTJ.pts.length || !confirm(T('Effacer tous les points du journal ?', 'Clear every journal point?'))) return; RTJ.pts = []; RTJ.dirty = true; RTJ.edit = -1; rtJRender(); rtJPreview(); });
+  el.querySelectorAll('[data-jr]').forEach(tr => tr.onclick = () => { RTJ.edit = +tr.dataset.jr; rtJRender(); drawMap(); });
+  on('jrDel', () => { RTJ.pts.splice(RTJ.edit, 1); RTJ.edit = -1; RTJ.dirty = true; rtJRender(); rtJPreview(); });
+  on('jrOk', () => { const p = RTJ.pts[RTJ.edit], [hh, mm] = (el.querySelector('#jrT').value || '0:0').split(':').map(Number), s0 = new Date(RTC.info.startAt); s0.setHours(0, 0, 0, 0);
+    const t = Math.round((s0.getTime() + (+el.querySelector('#jrD').value) * 86400000 + (hh * 60 + mm) * 60000 - Date.parse(RTC.info.startAt)) / 1000);
+    const mode = el.querySelector('#jrM').value, v = +el.querySelector('#jrV').value, perf = clamp(+el.querySelector('#jrP').value / 100, 0.8, 1.05);
+    if (t < rtJFrom()) { toast(T('Cette heure est déjà passée', 'That time has already passed'), 2500); return; }
+    if (!Number.isFinite(v) || (mode === 'twa' ? Math.abs(v) < 20 || Math.abs(v) > 180 : v < 0 || v >= 360)) { toast(mode === 'twa' ? T('TWA entre 20° et 180° : + tribord, − bâbord', 'TWA between 20° and 180°: + starboard, − port') : T('Cap entre 0° et 359°', 'Heading between 0° and 359°'), 3000); return; }
+    Object.assign(p, { t, mode, v: Math.round(v), sail: el.querySelector('#jrS').value, perf, src: 'hand' }); RTJ.pts.sort((a, b) => a.t - b.t); RTJ.edit = -1; RTJ.dirty = true; rtJRender(); rtJPreview(); });
+}
 /* ===================== TUTORIEL (facultatif, ≈ 4 min) =====================
    Proposé aux nouveaux joueurs sur l'accueil (Lancer / Non merci), relançable depuis l'aide et l'onglet Entraînement.
    Se joue dans l'archipel d'entraînement, vent fixe de 14 nd : allure, près, virement, spi, écoute, routeur, carte, temps.
