@@ -1,0 +1,110 @@
+'use strict';
+// Tests de la course en temps réel (/api/race) avec la base en mémoire : inscriptions et liste d'attente, ordres et limites,
+// journal, calcul toutes les 5 min (identique au moteur appelé directement), flotte, fermeture.
+process.env.NODE_ENV = 'test';
+process.env.CRON_SECRET = 'test-secret';
+const assert = require('assert');
+const path = require('path');
+const { setDb } = require('../api/_lib/db');
+const { loadEngine } = require('../api/_lib/engine');
+const E = loadEngine(path.join(__dirname, '..', 'public', 'index.html'));
+const mem = require('./memdb').memDb(); setDb(mem);
+const KIT5 = ['j3', 'j2', 'j1', 'fr0', 'a2']; // course au large : 5 voiles au choix (+ tourmentin)
+
+const RACE = E.rtRaces()[0], START = Date.parse('2027-01-15T19:00:00Z');
+const at = (s) => { process.env.TEST_NOW = new Date(START + s * 1000).toISOString(); }; // s : secondes de course (négatif avant le départ)
+mem._rtRace({ id: RACE, course: 'corogne', cls: 'imoca', ver: E.rtVersion, start_at: new Date(START).toISOString(), closes_at: new Date(START + 48 * 3600_000).toISOString(), places: 3 });
+
+async function call(file, { method = 'GET', body, query = {}, headers = {} } = {}) {
+  const fn = require(`../api/${file}`);
+  let status = 200, json; const hdr = {};
+  const res = { headersSent: false, setHeader: (k, v) => { hdr[k] = v; }, status(s) { status = s; return this; }, json(j) { json = j; this.headersSent = true; return this; } };
+  await fn({ method, body, query, headers: { 'x-forwarded-for': '1.2.3.4', ...headers } }, res);
+  return { status, json, hdr };
+}
+const post = (body) => call('race.js', { method: 'POST', body: { race: RACE, ...body } });
+const as = (P) => ({ id: P.id, token: P.token });
+const tick = () => call('race.js', { method: 'POST', query: { a: 'tick' }, headers: { authorization: 'Bearer test-secret' } });
+const ctl = (mode, v) => [mode, v, 0.25, 1, 1, 1, 0, 0, 0, -0.1, 0.5, 1, 0];
+
+(async () => {
+  at(-86400);
+  const P = [];
+  for (const [i, n] of ['Anne', 'Bruno', 'Chloé', 'David', 'Emma', 'Fanny'].entries()) { const r = await call('register.js', { method: 'POST', body: { name: n }, headers: { 'x-forwarded-for': '10.0.0.' + i } }); assert.ok(r.json.id); P.push(r.json); }
+  const [A, B, C, D, Em, F] = P;
+  let r = await call('race.js', { query: { a: 'info', race: RACE } });
+  assert.equal(r.status, 200); assert.equal(r.json.status, 'open'); assert.equal(r.json.entered, 0); assert.equal(r.json.places, 3); assert.match(r.hdr['cache-control'], /s-maxage/);
+
+  // ---- inscriptions : 3 places, puis liste d'attente ----
+  r = await post({ a: 'join', ...as(A), kit: ['j1', 'j1', 'j1'] }); assert.equal(r.status, 400, 'garde-robe invalide');
+  r = await post({ a: 'join', ...as(A), kit: KIT5 }); assert.equal(r.json.status, 'in');
+  for (const X of [B, C]) { const j = await post({ a: 'join', ...as(X) }); assert.equal(j.json.status, 'in', JSON.stringify(j.json)); }
+  r = await post({ a: 'join', ...as(D) }); assert.deepEqual([r.json.status, r.json.pos], ['wait', 1]);
+  r = await post({ a: 'join', ...as(Em) }); assert.deepEqual([r.json.status, r.json.pos], ['wait', 2]);
+  r = await post({ a: 'join', id: A.id, token: B.token }); assert.equal(r.status, 401);
+  r = await post({ a: 'leave', ...as(A) }); assert.ok(r.json.left && r.json.promoted);
+  assert.equal((await post({ a: 'me', ...as(D) })).json.status, 'in', 'le premier de la liste d\'attente prend la place');
+  r = await post({ a: 'me', ...as(Em) }); assert.deepEqual([r.json.status, r.json.pos], ['wait', 1]);
+  console.log('✅ inscriptions : 3 places, liste d\'attente, désinscription → le premier en attente prend la place');
+  let lim = 0; for (let k = 0; k < 4; k++) { if ((await post({ a: 'join', ...as(F) })).status === 429) lim++; if ((await post({ a: 'leave', ...as(F) })).status === 429) lim++; }
+  assert.ok(lim > 0); console.log('✅ inscriptions et désinscriptions : 5 par heure au plus');
+  r = await post({ a: 'kit', ...as(B), kit: KIT5 }); assert.equal(r.status, 200); assert.deepEqual(r.json.kit, KIT5);
+
+  // ---- ordres : validation, avant le départ (appliqués au départ), réserve anti-spam ----
+  for (const bad of [['z', 1], ['c', ['cap', 9999, 0.25, 1, 1, 1, 0, 0, 0]], ['c', [1, 2, 3]], ['m', { type: 'turn', hack: 1 }], ['m', { type: 'sail', toSail: 'x' }]]) {
+    r = await post({ a: 'order', ...as(B), o: bad }); assert.equal(r.status, 400, JSON.stringify(bad));
+  }
+  r = await post({ a: 'order', ...as(Em), o: ['x', null] }); assert.equal(r.status, 403, 'pas d\'ordre depuis la liste d\'attente');
+  r = await post({ a: 'order', ...as(B), o: ['c', ctl('twa', -50).concat([3, 0.95])] }); assert.equal(r.status, 400, 'mode jeu fermé inconnu');
+  r = await post({ a: 'order', ...as(B), o: ['c', ctl('twa', -50).concat([1, 1.2])] }); assert.equal(r.status, 400, 'niveau de perf inconnu');
+  r = await post({ a: 'order', ...as(B), o: ['c', ctl('twa', -50)] }); assert.equal(r.status, 200); assert.equal(r.json.t, 0);
+  const codes = []; for (let k = 0; k < 8; k++) codes.push((await post({ a: 'order', ...as(D), o: ['c', ctl('twa', -50)] })).status);
+  assert.deepEqual(codes, [200, 200, 200, 200, 200, 200, 429, 429]);
+  r = await post({ a: 'order', ...as(D), o: ['c', ctl('twa', -50)] }); assert.equal(r.status, 429); assert.equal(r.hdr['retry-after'], '300', '3 dépassements → 5 min');
+  at(-86400 + 200); r = await post({ a: 'order', ...as(D), o: ['c', ctl('twa', -50)] }); assert.equal(r.status, 429);
+  at(-86400 + 301); r = await post({ a: 'order', ...as(D), o: ['c', ctl('twa', -50)] }); assert.equal(r.status, 200);
+  console.log('✅ ordres : 6 d\'affilée puis 1 toutes les 10 s ; 3 dépassements → bloqué 5 min ; ordres invalides refusés');
+
+  // ---- journal : points programmés, 30 s entre deux enregistrements ----
+  const J = [[0, 'c', ctl('twa', -50)], [6 * 3600 + 3, 'c', ctl('twa', 50)], [14 * 3600 + 1, 'c', ctl('twa', -55)], [20 * 3600, 'c', ctl('twa', -75)]];
+  r = await post({ a: 'journal', ...as(C), pts: J, doc: { pts: 4 } }); assert.equal(r.status, 200, JSON.stringify(r.json));
+  r = await post({ a: 'journal', ...as(C), pts: J }); assert.equal(r.status, 429);
+  r = await post({ a: 'journal', ...as(C), pts: [[10, 'c', ctl('twa', -50)], [5, 'x', null]] }); assert.equal(r.status, 400, 'points dans le désordre');
+  r = await post({ a: 'journal', ...as(C), pts: Array.from({ length: 201 }, (_, i) => [i, 'x', null]) }); assert.equal(r.status, 400);
+  console.log('✅ journal : enregistré, 30 s entre deux envois, 200 points au plus');
+
+  // ---- départ ----
+  at(10); r = await post({ a: 'join', ...as(F) }); assert.equal(r.status, 409, 'inscriptions fermées après le départ');
+  r = await call('race.js', { method: 'POST', query: { a: 'tick' } }); assert.equal(r.status, 401);
+  r = await tick(); assert.equal(r.json.races[0].skipped, 'avant le départ', 'marge de 30 s');
+  at(3600 + 30); r = await tick(); const t1 = r.json.races[0]; assert.equal(t1.t, 3600); assert.equal(t1.advanced, 3); assert.equal(t1.status, 'running');
+  at(2 * 3600 + 30); r = await tick(); assert.equal(r.json.races[0].t, 2 * 3600);
+  // rejouer le même calcul ne change rien (pas de trace en double)
+  r = await tick(); assert.equal(r.json.races[0].advanced, 0);
+  // le calcul par tranches via la base = le moteur appelé d'un seul tenant
+  const mc = await post({ a: 'me', ...as(C) }), direct = E.rtAdvance(RACE, E.rtStart(RACE), J, 2 * 3600);
+  assert.equal(mc.json.state.t, 2 * 3600); assert.equal(JSON.stringify(mc.json.state), JSON.stringify(direct.state));
+  const mb = await post({ a: 'me', ...as(B) }), db_ = E.rtAdvance(RACE, E.rtStart(RACE, KIT5), [[0, 'c', ctl('twa', -50)]], 2 * 3600);
+  assert.equal(JSON.stringify(mb.json.state), JSON.stringify(db_.state), 'garde-robe et ordre d\'avant le départ appliqués');
+  assert.equal(mem._rt.states.get(RACE + '|' + C.id).trace.length, direct.trace.length);
+  console.log(`✅ calcul : 2 tranches = moteur d'un seul tenant (${direct.state.b.log.toFixed(1)} nm en 2 h), calcul relancé sans effet`);
+  r = await call('race.js', { query: { a: 'fleet', race: RACE } });
+  assert.equal(r.json.boats.length, 3); assert.deepEqual(r.json.boats.map(b => b.r), [1, 2, 3]); assert.ok(r.json.boats.every((b, i, a) => !i || a[i - 1].d <= b.d)); assert.match(r.hdr['cache-control'], /s-maxage=120/);
+  assert.ok(!JSON.stringify(r.json).includes(C.id), 'pas d\'identifiant de joueur dans la flotte publique');
+  assert.ok(r.json.boats.every(b => b.tl.length >= 1) && r.json.med.length >= 1, 'traînes et trajectoire médiane');
+  r = await call('race.js', { query: { a: 'trace', race: RACE, n: 'Chloé' } }); assert.equal(r.json.pts.length, direct.trace.length);
+  r = await call('race.js', { query: { a: 'trace', race: RACE, n: 'Personne' } }); assert.equal(r.status, 404);
+  console.log('✅ flotte publique : dernier point de chaque bateau, classée à la distance au but, en cache');
+
+  // ordre en course : daté par le serveur, appliqué au calcul suivant ; un calcul déjà en cours n'est pas doublé
+  at(2 * 3600 + 100); r = await post({ a: 'order', ...as(C), o: ['m', { type: 'turn' }] }); assert.equal(r.json.t, 2 * 3600 + 100);
+  assert.ok(await mem.rtTickBegin(RACE, process.env.TEST_NOW)); r = await tick(); assert.equal(r.json.races[0].skipped, 'calcul déjà en cours'); mem._rt.races.get(RACE).tick_until = null;
+
+  // ---- fermeture de la ligne ----
+  at(48 * 3600 + 60); let n = 0; do { r = await tick(); n++; } while (r.json.races[0].status !== 'closed' && n < 20);
+  assert.ok(n > 1, 'après une panne, rattrapage par tranches de 6 h avant de fermer'); assert.equal(r.json.races[0].status, 'closed');
+  r = await post({ a: 'order', ...as(B), o: ['x', null] }); assert.equal(r.status, 409);
+  r = await tick(); assert.equal(r.json.races.length, 0, 'plus de calcul après la fermeture');
+  console.log('✅ fermeture : ligne fermée à l\'heure prévue, ordres refusés ensuite');
+  process.exit(0);
+})().catch(e => { console.error('❌', e); process.exit(1); });

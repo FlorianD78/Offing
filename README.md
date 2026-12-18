@@ -124,6 +124,14 @@ Le chrono n'est valable que si le client et le serveur ont le même moteur. Apr�
   - 500 Mo de base et 5 Go de sortie par mois. Un appel aux fantômes pèse jusqu'à ~300 Ko ; le top 10 est mis en cache par le CDN.
   - Le projet se met en pause après 7 jours sans activité. Le cron quotidien `/api/cron` le garde actif ; il efface aussi les journaux au-delà de 14 jours et les chronos au-delà de `KEEP_DAYS` (30 jours par défaut) ; Vendée Globe : journaux 45 jours, chronos 70 jours.
 
+## Course en temps réel (Brest → La Corogne)
+
+Le bateau avance aussi jeu fermé. Les ordres sont datés par le serveur en secondes de course ; toutes les 5 min, `/api/race?a=tick` fait avancer chaque bateau depuis son dernier état enregistré (pas de 5 s, moteur de course `RT_VER` distinct d'`ENGINE_VER`) et publie la flotte. Une tranche donne exactement le même bateau qu'un calcul d'un seul tenant (vérifié par `scripts/check-engine.js` et `scripts/test-race.js`).
+
+Dans le jeu : menu « Brest → La Corogne » (inscription, liste d'attente), garde-robe avant le départ, temps à ×1 calé sur l'horloge ; à l'entrée et après chaque calcul du serveur, le jeu repart du dernier état serveur et rejoue les ordres jusqu'à maintenant. Flotte : 8 bateaux les plus proches en maquette, les autres jusqu'à 20 km en silhouettes (une seule géométrie instanciée) ; carte avec filtres, traînes, trajectoire médiane et trace du bateau choisi. Jeu fermé (bateau mené par le journal) : plafonds écoute 95 / 93 %, voiles 99 / 95 %, foils 85 / 80 % (journal à la main / routage appliqué) au lieu des aides du jeu ouvert ; perf du journal en 3 niveaux (15e valeur du réglage : −1 prudent, 0 conseillée, 1 attaque) : conseillée = perf conseillée du vent rencontré (pRec 98 % sous 8 nd, 96 % de 12 à 22 nd, 92 % au-delà de 28 nd), attaque +2 points (0,15 incident / h), prudent −3 points ; grosse brise en conseillée ou attaque : jusqu'à 0,06 incident / h à 30 nd ; incidents déterministes (départ au lof ou chute des foils) ; moins de 2 nm de côte devant : le bateau se met à la cape. Au départ, sans ordre : angle au vent du départ, aides auto, journal à la main, perf conseillée. Programmation : « + Point » puis clic sur la trajectoire prévue (heure de passage du bateau), cercle de cap coloré par la vitesse polaire, voile conseillée affichée à chaque point. Appliquer le routage : le moteur hors-ligne court la route dans l'espace (recalage toutes les 15 min). En local, `npm run local` crée une course d'essai qui part dans 2 min (`RT_START_MIN`).
+
+Mise en place : exécuter `supabase/migrations/0005_realtime_race.sql`, puis, quand la course approche, activer `pg_cron` et `pg_net` et planifier l'appel (requête en commentaire à la fin du fichier). Coût mesuré : ≈ 0,3 s de calcul par tranche pour 150 bateaux (+ 0,14 s de chargement à froid).
+
 ## Ce que le rejeu garantit (et ce qu'il ne garantit pas)
 
 - **Garanti** : la course est physiquement possible avec la météo du jour, sans téléportation, sans faux chrono et sans manœuvre instantanée. La trace du fantôme vient du serveur, pas du client.
@@ -143,3 +151,9 @@ Le chrono n'est valable que si le client et le serveur ont le même moteur. Apr�
 | GET | `/api/leaderboard?vg=cumul[&ed][&player]` | Vendée Globe : classement au cumulé des 5 étapes d'une édition |
 | GET | `/api/leaderboard?vg=palmares[&player]` | Vendée Globe : podium de chaque édition terminée |
 | GET | `/api/cron` | ménage quotidien et archivage du podium du Vendée Globe (appelé par Vercel avec `CRON_SECRET`) |
+| GET | `/api/race?a=info&race` | course temps réel : départ, places, inscrits, liste d'attente (cache 30 s) |
+| GET | `/api/race?a=fleet&race` | course temps réel : dernier point, cap, vitesse et rang de chaque bateau, traînes de 6 h, trajectoire médiane (cache 2 min, recalculé toutes les 5 min) |
+| GET | `/api/race?a=trace&race&n` | course temps réel : trace complète d'un bateau (1 point / 10 min) |
+| POST | `/api/race` | `{a, id, token, race, …}` : `join` (`kit` facultatif ; place ou liste d'attente), `leave`, `kit`, `order` (`o: [genre, données]`, daté par le serveur ; 6 d'affilée puis 1 / 10 s, 3 dépassements = 5 min de blocage), `journal` (`pts`, 200 points, 1 envoi / 30 s), `me` (inscription, dernier état calculé, ordres en attente) |
+| GET | `/live.html[?race]` | carto live publique de la course temps réel (sans compte) : terres du parcours (`live-land.json`, généré par `node scripts/build-live.js`), dernier point prolongé à cap et vitesse constants, traînes, trajectoire médiane, classement avec recherche, trace du bateau choisi |
+| POST | `/api/race?a=tick` | calcul des positions de la course temps réel (Supabase `pg_cron` toutes les 5 min, avec `CRON_SECRET`) |
