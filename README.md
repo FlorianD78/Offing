@@ -155,4 +155,5 @@ Mise en place : exécuter `supabase/migrations/0005_realtime_race.sql`, puis, qu
 | GET | `/api/race?a=fleet&race` | course temps réel : dernier point, cap, vitesse et rang de chaque bateau, traînes de 6 h, trajectoire médiane (cache 2 min, recalculé toutes les 5 min) |
 | GET | `/api/race?a=trace&race&n` | course temps réel : trace complète d'un bateau (1 point / 10 min) |
 | POST | `/api/race` | `{a, id, token, race, …}` : `join` (`kit` facultatif ; place ou liste d'attente), `leave`, `kit`, `order` (`o: [genre, données]`, daté par le serveur ; 6 d'affilée puis 1 / 10 s, 3 dépassements = 5 min de blocage), `journal` (`pts`, 200 points, 1 envoi / 30 s), `me` (inscription, dernier état calculé, ordres en attente) |
+| GET | `/live.html[?race]` | carto live publique de la course temps réel (sans compte) : terres du parcours (`live-land.json`, généré par `node scripts/build-live.js`), dernier point prolongé à cap et vitesse constants, traînes, trajectoire médiane, classement avec recherche, trace du bateau choisi |
 | POST | `/api/race?a=tick` | calcul des positions de la course temps réel (Supabase `pg_cron` toutes les 5 min, avec `CRON_SECRET`) |

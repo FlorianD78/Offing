@@ -8230,7 +8230,8 @@ function rtMenuRender() {
     <div class="rtRow"><span>${T('Départ', 'Start')}</span><b>${when}</b></div>
     <div class="rtRow"><span>${started ? T('En course depuis', 'Racing for') : T('Départ dans', 'Starts in')}</span><b id="rtCd">${rtLeft(Math.abs(t))}</b></div>
     <div class="rtRow"><span>${T('Places', 'Places')}</span><b>${I.entered} / ${I.places}${I.waiting ? ` · ${I.waiting} ${T('en attente', 'waiting')}` : ''}</b></div>
-    <div class="rtBar"><i style="width:${Math.min(100, Math.round(I.entered / I.places * 100))}%"></i></div>${act}`;
+    <div class="rtBar"><i style="width:${Math.min(100, Math.round(I.entered / I.places * 100))}%"></i></div>${act}
+    <p class="rtSub" style="margin-top:10px">📡 <a href="${NET.base || ''}/live.html" target="_blank" rel="noopener" style="color:#9fd0ff">${T('Carto live : suivre la course, ouverte à tous', 'Live map: follow the race, open to everyone')}</a></p>`;
   const on = (id, f) => { if ($(id)) $(id).onclick = f; };
   on('rtAcct', () => showMenu('multi'));
   on('rtJoin', async () => { try { const r = await rtPost({ a: 'join' }); toast(r.status === 'in' ? T('Inscrit ! Prépare ton bateau avant le départ.', 'You\'re in! Prepare your boat before the start.') : T(`Liste d'attente : ${ord(r.pos)}`, `Waiting list: ${ord(r.pos)}`), 4000); } catch (e) { toast(e.message, 4000); } rtMenuFill(); });
@@ -9854,6 +9855,12 @@ window.__ENGINE = {
   rtVersion: RT_VER, rtStep: RT_STEP, rtRaces: () => Object.keys(RT_RACES),
   rtInfo: id => { const r = RT_RACES[id]; if (!r) return null; const c = COURSES[r.course]; return { ...r, nm: c.nm, name: c.name, start: c.start, finish: c.marks.at(-1) }; },
   rtStart: (id, kit) => rtStart(id, kit), rtAdvance: (id, st, orders, tTo) => rtAdvance(id, st, orders, tTo),
+  // terres du parcours pour la carto live (scripts/build-live.js) : polygones qui touchent la zone, îles échantillonnées
+  rtLand(id) { const r = rtSetup(id), c = COURSES[r.course], [la0, la1, lo0, lo1] = c.box, m = 1.5, inB = (la, lo) => la > la0 - m && la < la1 + m && lo > lo0 - m && lo < lo1 + m, q = v => Math.round(v * 1000) / 1000;
+    const near = (la, lo) => la > la0 - 4 && la < la1 + 4 && lo > lo0 - 4 && lo < lo1 + 4; // points lointains retirés : hors de la carte, ils n'ont pas besoin d'être exacts
+    const polys = POLYS.filter(p => !p.zea && p.pts.some(x => inB(x[0], x[1]))).map(p => p.pts.filter(x => near(x[0], x[1])).map(x => [q(x[0]), q(x[1])]));
+    const isl = ISLANDS.filter(i => inB(i.lat, i.lon)).map(i => { const cl = Math.cos(i.lat * D2R), out = []; for (let k = 0; k < 48; k++) { const th = -Math.PI + k * Math.PI / 24, R = islandR(i, th); out.push([q(i.lat + R * Math.sin(th) / 60), q(i.lon + R * Math.cos(th) / (60 * cl))]); } return out; });
+    return { box: c.box, start: c.start, finish: c.marks.at(-1), polys, isl }; },
 };
 /* ----- côté worker : reçoit les demandes de routage, applique l'état de course (parcours, classe, étape, météo, prévisions, garde-robe),
    calcule par tranches de 30 ms (les annulations passent entre deux tranches), renvoie la progression puis la route ----- */

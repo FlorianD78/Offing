@@ -44,19 +44,19 @@ module.exports = handler(['GET', 'POST'], async (req, res) => {
     const race = await raceOf(q.race);
     if (a === 'info') {
       const { info } = engineFor(race);
-      res.setHeader('cache-control', 'public, s-maxage=30, stale-while-revalidate=60');
+      res.setHeader('cache-control', 'public, max-age=0, s-maxage=30, stale-while-revalidate=60');
       return pub(race, info, await db().rtCounts(race.id), d);
     }
     if (a === 'fleet') {
       const f = await db().rtFleet(race.id), fb = f && f.boats ? (Array.isArray(f.boats) ? { boats: f.boats } : f.boats) : { boats: [] };
-      res.setHeader('cache-control', 'public, s-maxage=120, stale-while-revalidate=180');
+      res.setHeader('cache-control', 'public, max-age=0, s-maxage=120, stale-while-revalidate=180');
       return { race: race.id, status: race.status, t: f ? f.t : null, at: f ? f.at : null, boats: fb.boats || [], med: fb.med || [] };
     }
     if (a === 'trace') { // trace complète d'un bateau (1 point / 10 min), pour la carte
       const p = await db().getPlayerByName(String(q.n || '').slice(0, 20));
       const tr = p ? await db().rtTrace(race.id, p.id) : null;
       if (!tr) throw new HttpError(404, 'bateau inconnu');
-      res.setHeader('cache-control', 'public, s-maxage=300, stale-while-revalidate=300');
+      res.setHeader('cache-control', 'public, max-age=0, s-maxage=300, stale-while-revalidate=300');
       return { n: p.name, pts: tr.map(x => [x[0], x[1], x[2]]) };
     }
     throw new HttpError(400, 'action inconnue');
