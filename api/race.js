@@ -1,7 +1,8 @@
 'use strict';
 // Course en temps réel (une seule fonction : l'offre Hobby de Vercel limite le nombre de fonctions)
 //   GET  ?a=info&race=…              → course, places, inscrits, liste d'attente
-//   GET  ?a=fleet&race=…             → dernière position de chaque bateau (mise en cache, recalculée toutes les 5 min)
+//   GET  ?a=fleet&race=…             → dernière position de chaque bateau, traînes et trajectoire médiane (en cache, recalculé toutes les 5 min)
+//   GET  ?a=trace&race=…&n=pseudo    → trace complète d'un bateau
 //   POST { a: 'join' | 'leave' | 'kit' | 'order' | 'journal' | 'me', id, token, race, … }
 //   POST ?a=tick (Authorization: Bearer CRON_SECRET) → calcul des positions, lancé toutes les 5 min par Supabase (pg_cron)
 const { authOk, handler, HttpError, UUID_RE } = require('./_lib/util');
@@ -47,9 +48,16 @@ module.exports = handler(['GET', 'POST'], async (req, res) => {
       return pub(race, info, await db().rtCounts(race.id), d);
     }
     if (a === 'fleet') {
-      const f = await db().rtFleet(race.id);
+      const f = await db().rtFleet(race.id), fb = f && f.boats ? (Array.isArray(f.boats) ? { boats: f.boats } : f.boats) : { boats: [] };
       res.setHeader('cache-control', 'public, s-maxage=120, stale-while-revalidate=180');
-      return { race: race.id, status: race.status, t: f ? f.t : null, at: f ? f.at : null, boats: f ? f.boats : [] };
+      return { race: race.id, status: race.status, t: f ? f.t : null, at: f ? f.at : null, boats: fb.boats || [], med: fb.med || [] };
+    }
+    if (a === 'trace') { // trace complète d'un bateau (1 point / 10 min), pour la carte
+      const p = await db().getPlayerByName(String(q.n || '').slice(0, 20));
+      const tr = p ? await db().rtTrace(race.id, p.id) : null;
+      if (!tr) throw new HttpError(404, 'bateau inconnu');
+      res.setHeader('cache-control', 'public, s-maxage=300, stale-while-revalidate=300');
+      return { n: p.name, pts: tr.map(x => [x[0], x[1], x[2]]) };
     }
     throw new HttpError(400, 'action inconnue');
   }

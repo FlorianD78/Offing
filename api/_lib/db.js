@@ -100,6 +100,7 @@ const supabaseDb = {
   },
   async rtSave(id, rows, fleet, t, status, now) { return chk(await sb().rpc('rt_save', { p_race: id, p_rows: rows, p_fleet: fleet, p_t: t, p_status: status, p_now: now })); },
   async rtFleet(id) { return chk(await sb().from('rt_fleet').select('t,at,boats').eq('race_id', id).maybeSingle()); },
+  async rtTrace(id, player) { const r = chk(await sb().from('rt_states').select('trace').eq('race_id', id).eq('player_id', player).maybeSingle()); return r ? r.trace : null; },
   async rtMe(id, player) {
     const e = chk(await sb().from('rt_entries').select('status,seq,kit,journal,blocked_until').eq('race_id', id).eq('player_id', player).maybeSingle());
     if (!e) return null;

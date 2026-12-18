@@ -3,7 +3,7 @@
 const { HttpError } = require('./util');
 
 // burst / refill / journalGap : rappel des règles appliquées en SQL (rt_order, rt_journal) et dans la base en mémoire des tests
-const RT = { burst: 6, refill: 10, journalGap: 30, journalMax: 200, journalDocBytes: 20_000, margin: 30, catchUp: 6 * 3600, changesPerHour: 5 };
+const RT = { burst: 6, refill: 10, journalGap: 30, journalMax: 200, journalDocBytes: 20_000, margin: 30, catchUp: 6 * 3600, changesPerHour: 5, tailEvery: 1800, tailPts: 12 };
 
 // heure du serveur (TEST_NOW en test, pour faire avancer le temps)
 const clock = () => (process.env.NODE_ENV === 'test' && process.env.TEST_NOW ? new Date(process.env.TEST_NOW) : new Date());
@@ -76,6 +76,8 @@ async function tick(E, db, raceId, d = clock()) {
   if (!(await db.rtTickBegin(raceId, iso))) return { race: raceId, skipped: 'calcul déjà en cours' };
   const t0 = Date.now(), H = Math.floor(now / E.rtStep) * E.rtStep;
   const { entries, states, orders } = await db.rtTickLoad(raceId, H);
+  const prevF = await db.rtFleet(raceId), prev = prevF && !Array.isArray(prevF.boats) && prevF.boats ? prevF.boats : { boats: [], med: [], tt: -1e9 };
+  const prevTl = new Map((prev.boats || []).map(b => [b.n, b.tl || []])), addTl = H - (prev.tt ?? -1e9) >= RT.tailEvery;
   const byP = new Map(); orders.forEach(o => { if (!byP.has(o.player_id)) byP.set(o.player_id, []); byP.get(o.player_id).push([o.t, o.kind, o.data]); });
   const rows = [], boats = []; let errors = 0, done = 0, behind = 0;
   for (const e of entries) {
@@ -95,9 +97,14 @@ async function tick(E, db, raceId, d = clock()) {
     boats.push({ n: e.name, lat: +b.lat.toFixed(5), lon: +b.lon.toFixed(5), h: Math.round(b.hdg), s: +(b.spd || 0).toFixed(1), sl: b.sail, f: (b.fly || 0) > 0.5 ? 1 : 0, T: fin ? T : null, d: +nm(b.lat, b.lon, info.finish.lat, info.finish.lon).toFixed(1) });
   }
   rankFleet(boats);
+  // traînes (un point toutes les 30 min, 6 h) et trajectoire médiane de la flotte, gardées d'un calcul à l'autre dans la ligne de flotte
+  boats.forEach(b => { const tl = (prevTl.get(b.n) || []).slice(); if (addTl && b.T == null) { tl.push([b.lat, b.lon]); if (tl.length > RT.tailPts) tl.splice(0, tl.length - RT.tailPts); } b.tl = tl; });
+  const med = (prev.med || []).slice(), sea = boats.filter(b => b.T == null);
+  if (addTl && sea.length) { const m = a => { const v = a.slice().sort((x, y) => x - y), k = v.length >> 1; return v.length % 2 ? v[k] : (v[k - 1] + v[k]) / 2; }; med.push([H, +m(sea.map(b => b.lat)).toFixed(4), +m(sea.map(b => b.lon)).toFixed(4)]); }
+  const fleet = { boats, med, tt: addTl ? H : prev.tt };
   const closing = !behind && !errors && ((race.closes_at && d >= new Date(race.closes_at)) || (boats.length > 0 && boats.every(b => b.T != null)));
   const status = closing ? 'closed' : race.status === 'open' ? 'running' : null;
-  await db.rtSave(raceId, rows, boats, H, status, iso);
+  await db.rtSave(raceId, rows, fleet, H, status, iso);
   return { race: raceId, t: H, boats: boats.length, advanced: done, behind, errors, status: status || race.status, ms: Date.now() - t0 };
 }
 

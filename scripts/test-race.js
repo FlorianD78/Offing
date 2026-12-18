@@ -89,6 +89,9 @@ const ctl = (mode, v) => [mode, v, 0.25, 1, 1, 1, 0, 0, 0, -0.1, 0.5, 1, 0];
   r = await call('race.js', { query: { a: 'fleet', race: RACE } });
   assert.equal(r.json.boats.length, 3); assert.deepEqual(r.json.boats.map(b => b.r), [1, 2, 3]); assert.ok(r.json.boats.every((b, i, a) => !i || a[i - 1].d <= b.d)); assert.match(r.hdr['cache-control'], /s-maxage=120/);
   assert.ok(!JSON.stringify(r.json).includes(C.id), 'pas d\'identifiant de joueur dans la flotte publique');
+  assert.ok(r.json.boats.every(b => b.tl.length >= 1) && r.json.med.length >= 1, 'traînes et trajectoire médiane');
+  r = await call('race.js', { query: { a: 'trace', race: RACE, n: 'Chloé' } }); assert.equal(r.json.pts.length, direct.trace.length);
+  r = await call('race.js', { query: { a: 'trace', race: RACE, n: 'Personne' } }); assert.equal(r.status, 404);
   console.log('✅ flotte publique : dernier point de chaque bateau, classée à la distance au but, en cache');
 
   // ordre en course : daté par le serveur, appliqué au calcul suivant ; un calcul déjà en cours n'est pas doublé

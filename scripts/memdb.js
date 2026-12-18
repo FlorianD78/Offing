@@ -102,6 +102,7 @@ return {
     return n;
   },
   async rtFleet(id) { const f = rt.fleet.get(id); return f ? JSON.parse(JSON.stringify(f)) : null; },
+  async rtTrace(id, player) { const s = rt.states.get(id + '|' + player); return s ? JSON.parse(JSON.stringify(s.trace)) : null; },
   async rtMe(id, player) {
     const e = rtE(id, player); if (!e) return null;
     const s = rt.states.get(id + '|' + player), from = s ? s.t : 0;
