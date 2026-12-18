@@ -124,6 +124,12 @@ Le chrono n'est valable que si le client et le serveur ont le même moteur. Apr�
   - 500 Mo de base et 5 Go de sortie par mois. Un appel aux fantômes pèse jusqu'à ~300 Ko ; le top 10 est mis en cache par le CDN.
   - Le projet se met en pause après 7 jours sans activité. Le cron quotidien `/api/cron` le garde actif ; il efface aussi les journaux au-delà de 14 jours et les chronos au-delà de `KEEP_DAYS` (30 jours par défaut) ; Vendée Globe : journaux 45 jours, chronos 70 jours.
 
+## Course en temps réel (Brest → La Corogne)
+
+Le bateau avance aussi jeu fermé. Les ordres sont datés par le serveur en secondes de course ; toutes les 5 min, `/api/race?a=tick` fait avancer chaque bateau depuis son dernier état enregistré (pas de 5 s, moteur de course `RT_VER` distinct d'`ENGINE_VER`) et publie la flotte. Une tranche donne exactement le même bateau qu'un calcul d'un seul tenant (vérifié par `scripts/check-engine.js` et `scripts/test-race.js`).
+
+Mise en place : exécuter `supabase/migrations/0005_realtime_race.sql`, puis, quand la course approche, activer `pg_cron` et `pg_net` et planifier l'appel (requête en commentaire à la fin du fichier). Coût mesuré : ≈ 0,3 s de calcul par tranche pour 150 bateaux (+ 0,14 s de chargement à froid).
+
 ## Ce que le rejeu garantit (et ce qu'il ne garantit pas)
 
 - **Garanti** : la course est physiquement possible avec la météo du jour, sans téléportation, sans faux chrono et sans manœuvre instantanée. La trace du fantôme vient du serveur, pas du client.
@@ -143,3 +149,7 @@ Le chrono n'est valable que si le client et le serveur ont le même moteur. Apr�
 | GET | `/api/leaderboard?vg=cumul[&ed][&player]` | Vendée Globe : classement au cumulé des 5 étapes d'une édition |
 | GET | `/api/leaderboard?vg=palmares[&player]` | Vendée Globe : podium de chaque édition terminée |
 | GET | `/api/cron` | ménage quotidien et archivage du podium du Vendée Globe (appelé par Vercel avec `CRON_SECRET`) |
+| GET | `/api/race?a=info&race` | course temps réel : départ, places, inscrits, liste d'attente (cache 30 s) |
+| GET | `/api/race?a=fleet&race` | course temps réel : dernier point, cap, vitesse et rang de chaque bateau (cache 2 min, recalculé toutes les 5 min) |
+| POST | `/api/race` | `{a, id, token, race, …}` : `join` (`kit` facultatif ; place ou liste d'attente), `leave`, `kit`, `order` (`o: [genre, données]`, daté par le serveur ; 6 d'affilée puis 1 / 10 s, 3 dépassements = 5 min de blocage), `journal` (`pts`, 200 points, 1 envoi / 30 s), `me` (inscription, dernier état calculé, ordres en attente) |
+| POST | `/api/race?a=tick` | calcul des positions de la course temps réel (Supabase `pg_cron` toutes les 5 min, avec `CRON_SECRET`) |

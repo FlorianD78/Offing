@@ -1,0 +1,104 @@
+'use strict';
+// Course en temps réel : validation des ordres et calcul des positions toutes les 5 min (appelé par /api/race?a=tick)
+const { HttpError } = require('./util');
+
+// burst / refill / journalGap : rappel des règles appliquées en SQL (rt_order, rt_journal) et dans la base en mémoire des tests
+const RT = { burst: 6, refill: 10, journalGap: 30, journalMax: 200, journalDocBytes: 20_000, margin: 30, catchUp: 6 * 3600, changesPerHour: 5 };
+
+// heure du serveur (TEST_NOW en test, pour faire avancer le temps)
+const clock = () => (process.env.NODE_ENV === 'test' && process.env.TEST_NOW ? new Date(process.env.TEST_NOW) : new Date());
+// secondes de course à l'instant d (négatif avant le départ)
+const raceT = (race, d) => Math.floor((d.getTime() - new Date(race.start_at).getTime()) / 1000);
+
+const num = (v, lo, hi) => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
+const flag = (v) => v === 0 || v === 1;
+const int = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
+const onlyKeys = (o, keys) => Object.keys(o).every(k => keys.includes(k));
+
+// Un ordre = [genre, données] : 'c' réglages (même tableau que le journal du jeu, ctlOf), 'm' manœuvre, 'x' annulation de la dernière manœuvre
+function checkOrder(kind, data) {
+  if (kind === 'x') return null;
+  if (kind === 'c') {
+    const c = data;
+    if (!Array.isArray(c) || ![9, 12, 13].includes(c.length)) throw new HttpError(400, 'réglages invalides');
+    const ok = (c[0] === 'cap' || c[0] === 'twa') && num(c[1], -360, 360) && num(c[2], 0, 1) && flag(c[3]) && flag(c[4]) && flag(c[5]) && flag(c[6]) && num(c[7], -1, 1) && num(c[8], -1, 1)
+      && (c.length < 12 || (num(c[9], -1, 1) && num(c[10], -1, 1) && flag(c[11]))) && (c.length < 13 || flag(c[12]));
+    if (!ok) throw new HttpError(400, 'réglages invalides');
+    return c;
+  }
+  if (kind === 'm') {
+    const m = data;
+    if (!m || typeof m !== 'object' || Array.isArray(m)) throw new HttpError(400, 'manœuvre invalide');
+    const ok = m.type === 'turn' ? onlyKeys(m, ['type', 'toTwa']) && (m.toTwa === undefined || num(m.toTwa, -180, 180))
+      : m.type === 'sail' ? onlyKeys(m, ['type', 'toSail']) && int(m.toSail, 0, 15)
+      : m.type === 'reef' ? onlyKeys(m, ['type', 'toReef']) && int(m.toReef, 0, 3)
+      : m.type === 'foil' ? onlyKeys(m, ['type', 'P', 'S']) && num(m.P, 0, 1) && num(m.S, 0, 1) : false;
+    if (!ok) throw new HttpError(400, 'manœuvre invalide');
+    return m;
+  }
+  throw new HttpError(400, 'ordre inconnu');
+}
+
+// Journal de pilote : [[t, genre, données], …] triés, t entier en secondes de course
+function checkJournal(pts, doc) {
+  if (!Array.isArray(pts) || pts.length > RT.journalMax) throw new HttpError(400, `journal : ${RT.journalMax} points au plus`);
+  let last = -1;
+  const out = pts.map(p => {
+    if (!Array.isArray(p) || p.length !== 3 || !int(p[0], 0, 30 * 86400) || p[0] < last) throw new HttpError(400, 'point de journal invalide');
+    last = p[0]; return [p[0], p[1], checkOrder(p[1], p[2])];
+  });
+  if (doc !== undefined && doc !== null && JSON.stringify(doc).length > RT.journalDocBytes) throw new HttpError(413, 'journal trop volumineux');
+  return out;
+}
+
+// distance orthodromique en milles
+function nm(la1, lo1, la2, lo2) {
+  const r = Math.PI / 180, a = Math.sin((la2 - la1) * r / 2) ** 2 + Math.cos(la1 * r) * Math.cos(la2 * r) * Math.sin((lo2 - lo1) * r / 2) ** 2;
+  return 2 * 3440.065 * Math.asin(Math.min(1, Math.sqrt(a)));
+}
+
+// Classement : arrivés au temps, puis distance au but
+function rankFleet(boats) {
+  boats.sort((a, b) => { const fa = a.T != null, fb = b.T != null; if (fa !== fb) return fa ? -1 : 1; return fa ? a.T - b.T : a.d - b.d; });
+  boats.forEach((b, i) => { b.r = i + 1; });
+  return boats;
+}
+
+// Calcul des positions d'une course jusqu'à maintenant − 30 s (les ordres arrivés pendant le calcul sont datés après l'horizon)
+async function tick(E, db, raceId, d = clock()) {
+  const race = await db.rtRace(raceId);
+  if (!race || race.status === 'closed') return { race: raceId, skipped: 'fermée' };
+  const info = E.rtInfo(raceId);
+  if (!info || info.ver !== race.ver || E.rtVersion !== race.ver) return { race: raceId, skipped: 'version du moteur de course différente' };
+  const now = raceT(race, d) - RT.margin;
+  if (now <= 0) return { race: raceId, skipped: 'avant le départ' };
+  const iso = d.toISOString();
+  if (!(await db.rtTickBegin(raceId, iso))) return { race: raceId, skipped: 'calcul déjà en cours' };
+  const t0 = Date.now(), H = Math.floor(now / E.rtStep) * E.rtStep;
+  const { entries, states, orders } = await db.rtTickLoad(raceId, H);
+  const byP = new Map(); orders.forEach(o => { if (!byP.has(o.player_id)) byP.set(o.player_id, []); byP.get(o.player_id).push([o.t, o.kind, o.data]); });
+  const rows = [], boats = []; let errors = 0, done = 0, behind = 0;
+  for (const e of entries) {
+    const prev = states.get(e.player_id);
+    let st = prev && prev.state, fin = prev ? prev.finished : false, T = prev ? prev.finish_s : null, pens = prev ? prev.pens : 0;
+    if (!st) { try { st = E.rtStart(raceId, e.kit || undefined); } catch (err) { st = E.rtStart(raceId); } }
+    if (!fin && st.t < H) {
+      try {
+        const r = E.rtAdvance(raceId, st, (byP.get(e.player_id) || []).filter(o => o[0] >= st.t), Math.min(H, st.t + RT.catchUp));
+        st = r.state; fin = r.finished; T = r.T === null ? null : Math.round(r.T); pens = r.pens;
+        rows.push({ p: e.player_id, t: st.t, s: st, f: fin, T, pens, d: +nm(st.b.lat, st.b.lon, info.finish.lat, info.finish.lon).toFixed(2), tr: r.trace });
+        done++;
+      } catch (err) { errors++; console.error('rt tick', raceId, e.player_id, err && err.message); }
+    }
+    if (!fin && st.t < H) behind++; // rattrapage limité à 6 h par calcul (après une panne) : la suite au calcul suivant
+    const b = st.b;
+    boats.push({ n: e.name, lat: +b.lat.toFixed(5), lon: +b.lon.toFixed(5), h: Math.round(b.hdg), s: +(b.spd || 0).toFixed(1), sl: b.sail, f: (b.fly || 0) > 0.5 ? 1 : 0, T: fin ? T : null, d: +nm(b.lat, b.lon, info.finish.lat, info.finish.lon).toFixed(1) });
+  }
+  rankFleet(boats);
+  const closing = !behind && !errors && ((race.closes_at && d >= new Date(race.closes_at)) || (boats.length > 0 && boats.every(b => b.T != null)));
+  const status = closing ? 'closed' : race.status === 'open' ? 'running' : null;
+  await db.rtSave(raceId, rows, boats, H, status, iso);
+  return { race: raceId, t: H, boats: boats.length, advanced: done, behind, errors, status: status || race.status, ms: Date.now() - t0 };
+}
+
+module.exports = { RT, clock, raceT, checkOrder, checkJournal, nm, rankFleet, tick };

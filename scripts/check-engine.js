@@ -35,6 +35,20 @@ if (fv.log.eng === E.version) {
   let badV = false; try { E.serverReplay({ ...fv.log, cls: 'o50' }, fv.log.week); badV = true; } catch (e) { /* attendu : IMOCA seulement */ }
   if (badV) { console.log('❌ un Vendée Globe hors IMOCA a été accepté'); ok = false; }
 } else console.log('ℹ️  fixture Vendée Globe à régénérer');
+// course temps réel : même résultat en un seul calcul et par tranches de 5 min ; empreinte figée tant que RT_VER ne change pas
+const fr = require('./fixtures/rt-ref.json');
+if (fr.ver === E.rtVersion) {
+  const t4 = Date.now(), s0 = E.rtStart(fr.race), tS = Date.now() - t4, full = E.rtAdvance(fr.race, s0, fr.orders, fr.tTo), b = full.state.b, x = fr.expect;
+  const okF = full.state.t === x.t && b.lat === x.lat && b.lon === x.lon && b.log === x.log && full.finished === x.finished && full.T === x.T && full.trace.length === x.trace; ok = ok && okF;
+  console.log(`${okF ? '✅' : '❌'} course temps réel ${fr.race} (moteur v${E.rtVersion}) : ${(b.log).toFixed(1)} nm en ${(x.t / 3600).toFixed(0)} h${okF ? '' : ` — empreinte différente : la physique ou la météo de la course a changé, incrémenter RT_VER (jamais pendant une édition) puis node scripts/rt-fixture.js`}`);
+  let s = s0, n = 0; const t5 = Date.now();
+  for (let tt = 300; tt <= fr.tTo; tt += 300) { s = E.rtAdvance(fr.race, s, fr.orders.filter(o => o[0] >= s.t), tt).state; n++; }
+  const dt = Date.now() - t5, okT = JSON.stringify(s) === JSON.stringify(full.state); ok = ok && okT;
+  console.log(`${okT ? '✅' : '❌'} ${n} tranches de 5 min = calcul d'un seul tenant · mise en place ${tS} ms · ${(dt / n).toFixed(1)} ms par bateau et par tranche`);
+  const refuse = (f) => { try { f(); return false; } catch (e) { return true; } };
+  const okR = refuse(() => E.rtAdvance(fr.race, s, [[s.t - 5, 'c', fr.orders[0][2]]], s.t + 300)) && refuse(() => E.rtAdvance(fr.race, { ...s, v: E.rtVersion + 1 }, [], s.t + 300)) && refuse(() => E.rtStart('inconnue'));
+  ok = ok && okR; console.log(`${okR ? '✅' : '❌'} refus : ordre rétroactif, état d'une autre version, course inconnue`);
+} else console.log(`ℹ️  fixture temps réel en v${fr.ver}, moteur de course en v${E.rtVersion} : node scripts/rt-fixture.js`);
 let bad = false;
 try { E.serverReplay({ ...fx.log, eng: E.version + 1 }, fx.log.day); bad = true; } catch (e) { /* attendu */ }
 if (bad) { console.log('❌ un journal d\'une autre version a été accepté'); process.exit(1); }

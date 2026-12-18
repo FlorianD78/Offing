@@ -8,7 +8,7 @@
     "node": "22.x"
   },
   "scripts": {
-    "test": "node scripts/check-engine.js && node scripts/test-api.js",
+    "test": "node scripts/check-engine.js && node scripts/test-api.js && node scripts/test-race.js",
     "dev": "vercel dev",
     "local": "node scripts/local-server.js"
   },

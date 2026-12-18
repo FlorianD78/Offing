@@ -69,6 +69,7 @@ function loadEngine(htmlPath) {
     devicePixelRatio: 1, innerWidth: 1280, innerHeight: 800,
     structuredClone, atob, btoa, TextEncoder, TextDecoder, URL, URLSearchParams,
     fetch: undefined, AudioContext: undefined, webkitAudioContext: undefined,
+    __HEADLESS: true, // le jeu saute ce qui ne sert qu'à l'image et au menu (chargement ≈ 10× plus rapide)
   };
   sandbox.window = sandbox; sandbox.self = sandbox; sandbox.globalThis = sandbox;
   vm.createContext(sandbox);
