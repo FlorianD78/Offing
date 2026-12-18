@@ -6292,7 +6292,10 @@ function toggleCam() { setCamMode(cam.mode === 'chase' ? 'free' : cam.mode === '
 const keys = {};
 addEventListener('keydown', e => {
   if (e.key === 'F8') { e.preventDefault(); pfToggle(); return; }
-  if (e.target.tagName === 'INPUT' && e.target.type === 'range' && e.key.startsWith('Arrow')) e.target.blur();
+  // saisie dans un champ (journal, pseudo, réglages…) : les touches vont au champ, pas au bateau (chiffres = voiles, − + = temps, flèches = barre)
+  const tg = e.target, tn = tg && tg.tagName;
+  if (tg && (tg.isContentEditable || tn === 'TEXTAREA' || tn === 'SELECT' || (tn === 'INPUT' && !['range', 'checkbox', 'radio', 'button', 'submit'].includes(tg.type)))) { if (e.key === 'Escape') tg.blur(); return; }
+  if (tn === 'INPUT' && tg.type === 'range' && e.key.startsWith('Arrow')) tg.blur();
   const k = e.key.toLowerCase();
   if (['arrowleft', 'arrowright', 'arrowup', 'arrowdown', ' ', 'tab'].includes(k)) e.preventDefault();
   keys[k] = true; keys.shift = e.shiftKey;
@@ -8480,18 +8483,60 @@ function rtJDrawMap(g) {
   RTJ.pts.forEach((p, i) => { const q = rtJPos(p.t); if (!q) return; g.fillStyle = i === RTJ.edit ? '#fff' : '#ffb02e'; g.beginPath(); g.arc(MX(q[1]), MY(q[0]), 4.5, 0, 7); g.fill(); g.fillStyle = '#ffe2a8'; g.fillText(String(i + 1), MX(q[1]) + 6, MY(q[0]) + 4); });
   if (RTJ.coast) { g.fillStyle = '#ff4d4d'; g.beginPath(); g.arc(MX(RTJ.coast[2]), MY(RTJ.coast[1]), 6, 0, 7); g.fill(); }
 }
-// routage → points : un point à chaque nœud de la route où l'angle change de plus de 4° (ou de bord), voile auto, perf 93 %
+/* routage → points. Le routeur calcule ses temps sur la polaire pleine ; le bateau du journal (hors-ligne, perf visée) va moins vite.
+   Dater les changements d'angle aux heures du routeur ferait virer trop tôt dans l'espace (≈ 50 nm d'écart au bout de 14 h).
+   On fait donc courir le moteur : toutes les 15 min, le bateau se recale sur la route (point visé 10 nm devant, jamais au-delà d'un
+   changement de bord), et un point est posé quand l'angle à tenir change d'au moins 4° ou de bord. Même moteur que le serveur. */
+const RTJ_GEN = { dt: 900, look: 10, th: 4, perf: 0.93 };
+function rtJGenInit(R, st, tMin) {
+  const la0 = R[0].lat, lo0 = R[0].lon, cl = Math.cos(R.reduce((a, n) => a + n.lat, 0) / R.length * D2R), xy = (la, lo) => [(lo - lo0) * 60 * cl, (la - la0) * 60];
+  const P = R.map(n => xy(n.lat, n.lon)), L = [], S = [0];
+  for (let i = 0; i < P.length - 1; i++) { L.push(Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1])); S.push(S[i] + L[i]); }
+  return { R, P, L, S, xy, st, tMin, seg: 0, cur: null, pts: [], done: false, why: '' };
+}
+// un pas : se situer sur la route, choisir l'angle, poser un point si besoin, avancer de dt avec le moteur
+function rtJGenStep(g, compile) {
+  if (g.done) return;
+  const { R, P, L, S } = g, b = g.st.b, q = g.xy(b.lat, b.lon), nS = L.length;
+  let bj = g.seg, bu = 0, bd = Infinity;
+  for (let j = g.seg; j < Math.min(nS, g.seg + 4); j++) { const ax = P[j][0], ay = P[j][1], dx = P[j + 1][0] - ax, dy = P[j + 1][1] - ay, l2 = dx * dx + dy * dy || 1;
+    const u = clamp(((q[0] - ax) * dx + (q[1] - ay) * dy) / l2, 0, 1), d = Math.hypot(q[0] - ax - u * dx, q[1] - ay - u * dy); if (d <= bd + 0.5) { bd = d; bj = j; bu = u; } }
+  g.seg = bj; const s = S[bj] + bu * L[bj];
+  // fin de route : on vise le dernier nœud jusqu'à l'arrivée ; si le bateau s'en éloigne (route partielle, marque dépassée), on s'arrête
+  const dEnd = Math.hypot(P[nS][0] - q[0], P[nS][1] - q[1]);
+  if (s >= S[nS] - RTJ_GEN.look) { if (g.dEnd !== undefined && dEnd > g.dEnd + 0.5) { g.done = true; g.why = 'end'; return; } g.dEnd = dEnd; }
+  const base = R[bj + 1].twa, side = Math.sign(base) || 1;
+  // point visé : 10 nm plus loin sur la route, sans passer le prochain changement de bord
+  let lim = S[nS]; for (let j = bj + 1; j < nS; j++) if ((Math.sign(R[j + 1].twa) || 1) !== side) { lim = S[j]; break; }
+  const sa = Math.min(s + RTJ_GEN.look, lim); let k = bj; while (k < nS - 1 && S[k + 1] < sa) k++;
+  const f = L[k] ? clamp((sa - S[k]) / L[k], 0, 1) : 0, tx = P[k][0] + (P[k + 1][0] - P[k][0]) * f, ty = P[k][1] + (P[k + 1][1] - P[k][1]) * f;
+  const hT = Math.atan2(tx - q[0], ty - q[1]) * R2D, twaT = norm180(wind(b.lat, b.lon, Math.max(0, g.st.t)).twd - hT);
+  // le bateau arrive plus tard que prévu par le routeur : la météo a tourné, on suit donc le cap vers la route et non l'angle du routeur.
+  // Au près ou au portant serré, on reste sur le bord de la route ; on ne change de bord hors routage que si la route est franchement de l'autre côté.
+  const a = Math.abs(twaT), v = Math.round(Math.sign(twaT) === side ? side * clamp(a, 40, 165) : a >= 50 && a <= 150 ? twaT : side * (a < 90 ? 42 : 160));
+  if (!g.cur || Math.sign(v) !== Math.sign(g.cur.v) || Math.abs(v - g.cur.v) >= RTJ_GEN.th) {
+    if (g.pts.length >= RTJ.max) { g.done = true; g.why = 'max'; return; }
+    g.cur = { t: Math.max(g.st.t, g.tMin), mode: 'twa', v, sail: 'auto', perf: RTJ_GEN.perf, src: 'route' }; g.pts.push(g.cur);
+  }
+  const r = rtAdvance(RTC.id || g.id, g.st, compile(g.pts).filter(o => o[0] >= g.st.t), g.st.t + RTJ_GEN.dt); g.st = r.state;
+  if (r.finished) { g.done = true; g.why = 'finish'; } else if (r.state.b.grounded) { g.done = true; g.why = 'coast'; }
+  else if (g.st.t > g.st0t + 72 * 3600) { g.done = true; g.why = 'horizon'; }
+}
 function rtJFromRoute() {
-  const R = ROUTE.nodes, now = Math.max(0, gameT); if (!R || R.length < 2) { toast(T('Pas encore de routage : lance le routeur (carte → destination)', 'No route yet: run the router first'), 3500); return; }
-  const out = []; let th = 4;
-  do { out.length = 0; let last = null;
-    for (let i = 0; i < R.length - 1; i++) { const n = R[i], tw = Math.round(R[i + 1].twa); if (n.t < now - 60 && R[i + 1].t < now) continue;
-      if (last !== null && Math.sign(tw) === Math.sign(last) && Math.abs(tw - last) < th) continue;
-      out.push({ t: Math.max(rtJFrom() + 60, Math.round(n.t / 60) * 60), mode: 'twa', v: tw, sail: 'auto', perf: 0.93, src: 'route' }); last = tw; }
-    th *= 1.5; } while (out.length > RTJ.max && th < 60);
-  const seen = new Set(); RTJ.pts = out.filter(p => !seen.has(p.t) && seen.add(p.t)); RTJ.dirty = true; RTJ.edit = -1;
-  toast(T(`Routage appliqué : ${RTJ.pts.length} points. Modifie-les puis enregistre.`, `Route applied: ${RTJ.pts.length} points. Edit them, then save.`), 3500);
-  rtJRender(); rtJPreview();
+  const R = ROUTE.nodes; if (!R || R.length < 2) { toast(T('Pas encore de routage : lance le routeur (carte → destination)', 'No route yet: run the router first'), 3500); return; }
+  const job = ++RTJ.job, st = rtNow() < 0 ? RTC.start : { v: RT_VER, race: RTC.id, t: gameT, K: DAILY.K, b: rtSnap(player) };
+  const g = rtJGenInit(R, st, rtJFrom() + 60); g.st0t = st.t;
+  toast(T('Conversion du routage en points…', 'Converting the route into points…'), 1500);
+  const chunk = () => {
+    if (job !== RTJ.job || !RTC.on) return;
+    const t0 = performance.now(); while (!g.done && performance.now() - t0 < 12) rtJGenStep(g, rtJCompile);
+    if (!g.done) { setTimeout(chunk, 0); return; }
+    RTJ.pts = g.pts; RTJ.dirty = true; RTJ.edit = -1;
+    toast(g.why === 'max' ? T(`Routage appliqué : ${RTJ.max} points au plus, journal arrêté à ${rtClock(g.pts[g.pts.length - 1].t)}`, `Route applied: ${RTJ.max} points max, journal stops at ${rtClock(g.pts[g.pts.length - 1].t)}`)
+      : T(`Routage appliqué : ${g.pts.length} points, calés sur la vitesse réelle du bateau. Modifie-les puis enregistre.`, `Route applied: ${g.pts.length} points, timed on the boat's real speed. Edit them, then save.`), 4000);
+    rtJRender(); rtJPreview();
+  };
+  setTimeout(chunk, 0);
 }
 function rtJAdd() {
   const last = RTJ.pts.length ? RTJ.pts[RTJ.pts.length - 1].t : Math.max(0, gameT), w = wind(player.lat, player.lon, gameT);
