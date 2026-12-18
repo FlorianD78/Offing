@@ -56,7 +56,7 @@ const ctl = (mode, v) => [mode, v, 0.25, 1, 1, 1, 0, 0, 0, -0.1, 0.5, 1, 0];
   }
   r = await post({ a: 'order', ...as(Em), o: ['x', null] }); assert.equal(r.status, 403, 'pas d\'ordre depuis la liste d\'attente');
   r = await post({ a: 'order', ...as(B), o: ['c', ctl('twa', -50).concat([3, 0.95])] }); assert.equal(r.status, 400, 'mode jeu fermé inconnu');
-  r = await post({ a: 'order', ...as(B), o: ['c', ctl('twa', -50).concat([1, 1.2])] }); assert.equal(r.status, 400, 'perf visée hors bornes');
+  r = await post({ a: 'order', ...as(B), o: ['c', ctl('twa', -50).concat([1, 1.2])] }); assert.equal(r.status, 400, 'niveau de perf inconnu');
   r = await post({ a: 'order', ...as(B), o: ['c', ctl('twa', -50)] }); assert.equal(r.status, 200); assert.equal(r.json.t, 0);
   const codes = []; for (let k = 0; k < 8; k++) codes.push((await post({ a: 'order', ...as(D), o: ['c', ctl('twa', -50)] })).status);
   assert.deepEqual(codes, [200, 200, 200, 200, 200, 200, 429, 429]);

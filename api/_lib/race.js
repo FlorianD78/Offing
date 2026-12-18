@@ -15,7 +15,7 @@ const flag = (v) => v === 0 || v === 1;
 const int = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
 const onlyKeys = (o, keys) => Object.keys(o).every(k => keys.includes(k));
 
-// Un ordre = [genre, données] : 'c' réglages (même tableau que le journal du jeu, ctlOf, + mode jeu fermé et perf visée pour le journal), 'm' manœuvre, 'x' annulation de la dernière manœuvre
+// Un ordre = [genre, données] : 'c' réglages (même tableau que le journal du jeu, ctlOf, + mode jeu fermé et niveau de perf pour le journal), 'm' manœuvre, 'x' annulation de la dernière manœuvre
 function checkOrder(kind, data) {
   if (kind === 'x') return null;
   if (kind === 'c') {
@@ -23,7 +23,7 @@ function checkOrder(kind, data) {
     if (!Array.isArray(c) || ![9, 12, 13, 15].includes(c.length)) throw new HttpError(400, 'réglages invalides');
     const ok = (c[0] === 'cap' || c[0] === 'twa') && num(c[1], -360, 360) && num(c[2], 0, 1) && flag(c[3]) && flag(c[4]) && flag(c[5]) && flag(c[6]) && num(c[7], -1, 1) && num(c[8], -1, 1)
       && (c.length < 12 || (num(c[9], -1, 1) && num(c[10], -1, 1) && flag(c[11]))) && (c.length < 13 || flag(c[12]))
-      && (c.length < 15 || ((c[13] === 1 || c[13] === 2) && num(c[14], 0.8, 1.05))); // 14e et 15e : jeu fermé (1 journal à la main, 2 routage appliqué) et perf visée
+      && (c.length < 15 || ((c[13] === 1 || c[13] === 2) && [-1, 0, 1].includes(c[14]))); // 14e et 15e : jeu fermé (1 journal à la main, 2 routage appliqué) et niveau de perf (−1 prudent, 0 conseillée, 1 attaque)
     if (!ok) throw new HttpError(400, 'réglages invalides');
     return c;
   }

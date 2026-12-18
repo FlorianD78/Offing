@@ -51,11 +51,11 @@ if (fr.ver === E.rtVersion) {
   // jeu fermé (lot 4) : journal à la main plus rapide que le jeu ouvert tout auto, routage appliqué plus lent ; cape avant la côte ; incidents déterministes
   const c13 = (m, v) => [m, v, 0.25, 1, 1, 1, 0, 0, 0, -0.1, 0.5, 1, 0], c15 = (m, v, o, p) => c13(m, v).concat([o, p]);
   const plan = mk => [[0, 'c', mk(-50)], [6 * 3600 + 3, 'm', { type: 'turn', toTwa: 50 }], [6 * 3600 + 3, 'c', mk(-50)], [14 * 3600 + 1, 'c', mk(55)]], H24 = 18 * 3600;
-  const dist = o => E.rtAdvance(fr.race, s0, o, H24).state.b.log, dL = dist(plan(v => c13('twa', v))), dH = dist(plan(v => c15('twa', v, 1, 0.95))), dR = dist(plan(v => c15('twa', v, 2, 0.93)));
-  const hot = () => { const b = E.rtAdvance(fr.race, s0, plan(v => c15('twa', v, 1, 1.0)), H24).state.b; return [b.log, (b.crashes || 0) + (b.pens || 0)]; }, h1 = hot(), h2 = hot();
-  const cape = E.rtAdvance(fr.race, s0, [[0, 'c', c15('cap', 110, 1, 0.95)]], 12 * 3600).state.b, wreck = E.rtAdvance(fr.race, s0, [[0, 'c', c13('cap', 110)]], 12 * 3600).state.b;
-  const okO = dH > dL && dR < dH && cape.cape && !cape.grounded && wreck.grounded && h1[1] > 0 && h1[0] === h2[0]; ok = ok && okO;
-  console.log(`${okO ? '✅' : '❌'} jeu fermé : journal ${(dH / dL * 100 - 100).toFixed(1)} % vs jeu ouvert, routage appliqué ${(dR / dH * 100 - 100).toFixed(1)} % ; cape avant la côte ; perf 100 % → ${h1[1]} incidents, identiques d'un calcul à l'autre`);
+  const dist = o => E.rtAdvance(fr.race, s0, o, H24).state.b.log, dL = dist(plan(v => c13('twa', v))), dH = dist(plan(v => c15('twa', v, 1, 0))), dR = dist(plan(v => c15('twa', v, 2, 0))), dP = dist(plan(v => c15('twa', v, 1, -1)));
+  const hot = () => { const b = E.rtAdvance(fr.race, s0, plan(v => c15('twa', v, 1, 1)), H24).state.b; return [b.log, (b.crashes || 0) + (b.pens || 0)]; }, h1 = hot(), h2 = hot();
+  const cape = E.rtAdvance(fr.race, s0, [[0, 'c', c15('cap', 110, 1, 0)]], 12 * 3600).state.b, wreck = E.rtAdvance(fr.race, s0, [[0, 'c', c13('cap', 110)]], 12 * 3600).state.b;
+  const okO = dH > dL && dR < dH && dP < dH && cape.cape && !cape.grounded && wreck.grounded && h1[1] > 0 && h1[0] === h2[0]; ok = ok && okO;
+  console.log(`${okO ? '✅' : '❌'} jeu fermé : journal ${(dH / dL * 100 - 100).toFixed(1)} % vs jeu ouvert, routage appliqué ${(dR / dH * 100 - 100).toFixed(1)} %, prudent ${(dP / dH * 100 - 100).toFixed(1)} %, attaque ${(h1[0] / dH * 100 - 100).toFixed(1)} % ; cape avant la côte ; attaque → ${h1[1]} incidents, identiques d'un calcul à l'autre`);
 } else console.log(`ℹ️  fixture temps réel en v${fr.ver}, moteur de course en v${E.rtVersion} : node scripts/rt-fixture.js`);
 let bad = false;
 try { E.serverReplay({ ...fx.log, eng: E.version + 1 }, fx.log.day); bad = true; } catch (e) { /* attendu */ }
