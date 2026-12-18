@@ -8380,7 +8380,7 @@ function rel(lat, lon) { return [(lon - player.lon) * 60 * NM * refCos, -(lat - 
    La nouvelle voile commence à se déployer avant que l'ancienne soit rangée (comme un vrai changement « en peeling »).
    Durée réelle 3,5 à 10 s, quelle que soit l'accélération du temps. */
 const HEAD_KEYS = ['foc', 'gen', 'spi'];
-function updateHeads(b, v, cd, SD, tr, side, flutter, seed, rdt, fx) {
+function updateHeads(b, v, cd, SD, tr, side, flutter, seed, rdt, fx, swing = 1) {
   const cur = svi(b), A = v.sa || (v.sa = { from: cur, to: cur, q: 1, man: null, stowed: [] }), furl = !!cd.furlers;
   if (A.sd !== SD) { A.sd = SD; A.stowed = []; } // plan de voilure changé (modèle 3D chargé après coup) : les voiles enroulées se recalent sur leurs nouveaux étais
   if (b.man && b.man.type === 'sail' && b.man !== A.man) { A.man = b.man; A.from = sailOf(b, b.man.fromSail).vi; A.to = sailOf(b, b.man.toSail).vi; A.q = 0; A.T = clamp(b.man.dur / Math.max(1, accel), 3.5, 10); }
@@ -8410,7 +8410,7 @@ function updateHeads(b, v, cd, SD, tr, side, flutter, seed, rdt, fx) {
       else { hoist = clamp(dep / 0.45, 0.05, 1) * szH; chord = (0.12 + 0.88 * clamp((dep - 0.35) / 0.65, 0, 1)) * szC; }
       fl = Math.max(flutter, 1.4 * (1 - dep) + 0.3);
     }
-    const c = updateSailGeo(m.geometry, D, ang * (0.4 + 0.6 * dep), side, hoist, fl, realT, seed + 2 + i, chord, dep > 0.9 ? fx : null);
+    const c = updateSailGeo(m.geometry, D, ang * (0.4 + 0.6 * dep) * swing, side, hoist, fl, realT, seed + 2 + i, chord, dep > 0.9 && swing > 0.9 ? fx : null); // swing < 1 : la voile traverse d'un bord à l'autre
     if (i === cur) clew = c;
   }
   if (!clew) { const D = SD[HEAD_KEYS[cur]]; clew = [D.C[0], D.C[1], D.C[2]]; }
@@ -8640,8 +8640,19 @@ function updateBoatVisual(b, rdt) {
   const tr = b.trim, ease = tr - topt(a), turning = isTurnMan(b.man) && b.man.t / b.man.dur < 0.3;
   const flutter = clamp((a < 30 ? (30 - a) / 12 : 0) + Math.max(0, ease - 0.12) * 4 + (turning ? 1 : 0) + (b.hoist < 0.98 ? 1.2 : 0), 0, 1.6);
   const near = b.isPlayer || Math.hypot(px - camera.position.x, pz - camera.position.z) < 2500 || ((b.sailTick = (b.sailTick || 0) + 1) % 12 === 0) || !b.sailInit; b.sailInit = true;
-  const SD = cd.sails, dm = SD.main, mainAng = dm.min + (dm.max - dm.min) * tr;
-  v.boomPivot.rotation.y = -side * mainAng * D2R; v.mast.rotation.y = -side * Math.min(mainAng, 22) * cd.mastRot * D2R;
+  const SD = cd.sails, dm = SD.main, mt = isTurnMan(b.man) ? b.man : null, gy = !!mt && mt.type === 'gybe' && mt.t / mt.dur < 0.4;
+  // empannage : la GV est bordée en approchant du vent arrière, passe, puis est rechoquée
+  const mainAng = (dm.min + (dm.max - dm.min) * tr) * (gy ? 1 - 0.6 * smooth(140, 176, a) : 1);
+  /* Virement, empannage : la bôme (angle signé), le mât, les voiles d'avant et le chariot passent d'un bord à l'autre en quelques
+     secondes au lieu de sauter quand l'étrave passe le vent. Bôme : ≈ 1 s, jusqu'à 75°/s à l'empannage ; voiles d'avant : 2 à 3 s,
+     elles faseyent en traversant. Purement visuel : la physique du bateau ne change pas. */
+  const VS = v.vs || (v.vs = { m: side * mainAng, h: side, tv: side, r: b.reef || 0 }), ka = Math.max(1, Math.sqrt(accel || 1));
+  { const tm = side * mainAng, R = (gy || Math.abs(tm - VS.m) > 60 ? 75 : 35) * ka * rdt; VS.m += clamp((tm - VS.m) * Math.min(1, rdt * 3 * ka), -R, R);
+    const rh = (mt ? (mt.type === 'gybe' ? 0.9 : 0.6) : 1.5) * ka * rdt; VS.h += clamp(side - VS.h, -rh, rh); VS.tv += clamp(side - VS.tv, -rh * 1.4, rh * 1.4);
+    // prise de ris : la GV descend (ou remonte) pendant toute la manœuvre au lieu de sauter à mi-chemin
+    const rm = b.man && b.man.type === 'reef' ? b.man : null; VS.r = rm ? rm.fromReef + (rm.toReef - rm.fromReef) * smooth(0.1, 0.9, rm.t / rm.dur) : VS.r + clamp((b.reef || 0) - VS.r, -rdt, rdt); }
+  const mSide = VS.m >= 0 ? 1 : -1, mA = Math.abs(VS.m), hSide = VS.h >= 0 ? 1 : -1, swing = Math.abs(VS.h);
+  v.boomPivot.rotation.y = -VS.m * D2R; v.mast.rotation.y = -clamp(VS.m, -22, 22) * cd.mastRot * D2R;
   if (cd.imoca) v.hd.rotation.y = realT * (b.man ? 6 : 0); else v.hd.rotation.y = Math.sin(realT * 1.7 + px) * 0.12 * (0.4 + (b.surfF - 1) * 4) + (b.man ? Math.sin(realT * 3) * 0.3 : 0);
   if (v.grind && b.man) v.grind.rotation.x = -realT * 7; // moulin à café : on mouline pendant les manœuvres
   if (near) {
@@ -8653,12 +8664,12 @@ function updateBoatVisual(b, rdt) {
     b.shock = (b.shock || 0) * Math.exp(-rdt * 2.6); b.shockPh = (b.shockPh || 0) + rdt * 30;
     const fx = { luff: clamp((ease - 0.03) / 0.14, 0, 1), stall: clamp((-ease - 0.05) / 0.14, 0, 1), leech: smooth(14, 32, b.tws || 0), gust: typeof gn === 'number' ? gn : 0,
       inf: b.sInf, flat: smooth(22, 38, aws), shock: Math.min(1.3, b.shock), shockPh: b.shockPh };
-    updateSailGeo(v.mainMesh.geometry, dm, mainAng, side, 1 - 0.16 * (b.reef || 0), flutter * 0.6, realT, seed, 1, { ...fx, luff: fx.luff * 0.6 });
-    const clew = updateHeads(b, v, cd, SD, tr, side, flutter, seed, rdt, fx);
+    updateSailGeo(v.mainMesh.geometry, dm, mA, mSide, 1 - 0.16 * VS.r, Math.max(flutter * 0.6, mA < 8 && mt ? 0.7 : 0), realT, seed, 1, { ...fx, luff: fx.luff * 0.6 });
+    const clew = updateHeads(b, v, cd, SD, tr, hSide, Math.max(flutter, (1 - swing) * 1.5), seed, rdt, fx, Math.max(0.04, swing));
     if (b.isPlayer && Math.hypot(px - camera.position.x, pz - camera.position.z) < 160 * Math.max(0.5, cd.k || 1)) updateTelltales(b, v, cd, side, fx); else if (v.tt) v.tt.visible = false;
     // écoutes : grand-voile (bôme → chariot), voile d'avant (point d'écoute → poulie sous le vent)
-    const be = rotAxis(cd.boomEnd, cd.boomPivot, [0, 1, 0], -side * mainAng * D2R), L0 = cd.leads[svi(b)], lead = [-side * L0[0], L0[1], L0[2]];
-    v.sheets.geometry.attributes.position.array.set([be[0], be[1], be[2], -side * cd.trav[0], cd.trav[1], cd.trav[2], clew[0], clew[1], clew[2], lead[0], lead[1], lead[2]]);
+    const be = rotAxis(cd.boomEnd, cd.boomPivot, [0, 1, 0], -VS.m * D2R), L0 = cd.leads[svi(b)], lead = [-VS.h * L0[0], L0[1], L0[2]];
+    v.sheets.geometry.attributes.position.array.set([be[0], be[1], be[2], -VS.tv * cd.trav[0], cd.trav[1], cd.trav[2], clew[0], clew[1], clew[2], lead[0], lead[1], lead[2]]);
     v.sheets.geometry.attributes.position.needsUpdate = true;
   }
   // feux (la nuit), girouette (vent apparent), voiles à contre-jour
@@ -8673,8 +8684,10 @@ function updateBoatVisual(b, rdt) {
   // vague d'étrave le long de la coque
   const bw = v.bowWave.material.uniforms; const air = b.airK || 0; bw.uH.value = clamp((b.dspd - 3 * cd.k) * 0.075, 0, 1.7) * cd.bw * (1 - Math.min(0.65, b.lift * 0.7)) * (1 - air); bw.uStr.value = clamp((b.dspd - 2 * cd.k) / (9 * cd.k + 2), 0, 1) * (1 - air) ** 2; v.bowWave.visible = air < 0.97; bw.uOdo.value = b.odo; bw.uTime.value = realT; if (b.isPlayer) WETU.uWLb.value = bw.uH.value * 0.45;
   if (v.foilRetry) v.foilRetry(); // R30 : foils IMOCA posés dès que le modèle arrive
-  if (v.foilPos) { const F = v.foilPos; v.foilS.position.set(F[0] - F[3] * (1 - b.foilS), F[1] + F[4] * (1 - b.foilS), F[2]); v.foilP.position.set(-(F[0] - F[3] * (1 - b.foilP)), F[1] + F[4] * (1 - b.foilP), F[2]); }
-  else if (cd.foils) { const k = cd.k; v.foilS.position.set((2.3 - 2.1 * (1 - b.foilS)) * k, (0.3 + 2.0 * (1 - b.foilS)) * k, -1.7 * k); v.foilP.position.set((-2.3 + 2.1 * (1 - b.foilP)) * k, (0.3 + 2.0 * (1 - b.foilP)) * k, -1.7 * k); }
+  // foils : sortie et rentrée avec accélération puis ralentissement (affichage seulement, la physique garde sa course linéaire)
+  const fm = b.man && b.man.type === 'foil' ? b.man : null, fq = fm ? smooth(0, 1, fm.t / fm.dur) : 1, fSv = fm ? fm.fromS + (fm.toS - fm.fromS) * fq : b.foilS, fPv = fm ? fm.fromP + (fm.toP - fm.fromP) * fq : b.foilP;
+  if (v.foilPos) { const F = v.foilPos; v.foilS.position.set(F[0] - F[3] * (1 - fSv), F[1] + F[4] * (1 - fSv), F[2]); v.foilP.position.set(-(F[0] - F[3] * (1 - fPv)), F[1] + F[4] * (1 - fPv), F[2]); }
+  else if (cd.foils) { const k = cd.k; v.foilS.position.set((2.3 - 2.1 * (1 - fSv)) * k, (0.3 + 2.0 * (1 - fSv)) * k, -1.7 * k); v.foilP.position.set((-2.3 + 2.1 * (1 - fPv)) * k, (0.3 + 2.0 * (1 - fPv)) * k, -1.7 * k); }
   if (b.isGhost) return;
   if (!b.isPlayer) { const dx = px - camera.position.x, dz = pz - camera.position.z, d = Math.hypot(dx, dz), L = 30 + (b.dspd || b.spd) * 6;
     _wkS.center.set(px - fx * L * 0.5, 0, pz - fz * L * 0.5); _wkS.radius = L * 0.6 + 10;
