@@ -529,7 +529,7 @@ body.hud2.ckp #balP{bottom:124px}
 #rtCount small{display:block;font:500 14px Inter,sans-serif;color:#cfe3f1}body.rtOn.rtPre #rtCount{display:block}
 #board .rtSep{justify-content:center;color:#6f8ea5}
 #rtJr{position:fixed;right:12px;top:64px;width:min(560px,calc(100vw - 24px));max-height:calc(100vh - 150px);overflow:auto;z-index:25;display:none;padding:10px 12px}
-#rtJr .title{display:flex;justify-content:space-between;align-items:center}#rtJr .jrSt{font-size:12px;color:#a9c3d6;margin:4px 0 8px}#rtJr .jrB{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}#rtJr .jrB #jrSave{margin-left:auto}
+#rtJr .title{display:flex;justify-content:space-between;align-items:center;cursor:move;touch-action:none;user-select:none;-webkit-user-select:none}#rtJr.drag{opacity:.92;box-shadow:0 10px 30px rgba(0,0,0,.45)}#rtJr .jrSt{font-size:12px;color:#a9c3d6;margin:4px 0 8px}#rtJr .jrB{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}#rtJr .jrB #jrSave{margin-left:auto}
 #rtJr table{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}#rtJr td{padding:5px 4px;border-top:1px solid rgba(255,255,255,.08)}#rtJr tr[data-jr]{cursor:pointer}#rtJr tr[data-jr]:hover{background:rgba(255,255,255,.05)}
 #rtJr .jrHd td{color:#7fa3bd;border-top:0}#rtJr .jrH{color:#7fc3ff}#rtJr .jrR{color:#a9c3d6}#rtJr .jrF{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}#rtJr .jrF input[type=number]{width:62px}#rtJr .jrHint{font-size:11px;color:#a9c3d6}
 #rtJr .jrC{color:#ff6b6b;font-size:12px;margin:8px 0 0}#rtJr .jrN{color:#7fa3bd;font-size:11px;margin:8px 0 0}#board .rtSync{color:#7fa3bd;font-size:11px}
@@ -8543,10 +8543,30 @@ function rtJAdd() {
   if (RTJ.pts.length >= RTJ.max) { toast(T(`${RTJ.max} points au plus`, `${RTJ.max} points max`), 2500); return; }
   RTJ.pts.push({ t: Math.ceil((last + 3600) / 600) * 600, mode: 'twa', v: Math.round(norm180(w.twd - player.hdg)), sail: 'auto', perf: 0.95, src: 'hand' }); RTJ.edit = RTJ.pts.length - 1; RTJ.dirty = true; rtJRender(); rtJPreview();
 }
+/* fenêtre du journal déplaçable : on la tire par son titre (souris ou doigt), position gardée d'une partie à l'autre ;
+   double-clic sur le titre pour la remettre à sa place. La fenêtre reste dans l'écran (en largeur, et son titre en hauteur). */
+const RTJ_POS = 'gl3d_rtjr_pos';
+function rtJPlace(el, x, y) {
+  if (x === undefined) { let p = null; try { p = JSON.parse(localStorage.getItem(RTJ_POS)); } catch (e) {} if (!p) { el.style.left = el.style.top = ''; el.style.right = ''; return; } [x, y] = p; }
+  const w = el.offsetWidth || 560, x2 = clamp(x, 0, Math.max(0, innerWidth - w)), y2 = clamp(y, 0, innerHeight - 40);
+  el.style.left = x2 + 'px'; el.style.top = y2 + 'px'; el.style.right = 'auto'; return [x2, y2];
+}
+function rtJDrag(el) {
+  let d = null;
+  el.addEventListener('pointerdown', e => { const h = e.target.closest('.title'); if (!h || e.target.closest('button') || e.button > 0) return;
+    const r = el.getBoundingClientRect(); d = { dx: e.clientX - r.left, dy: e.clientY - r.top, id: e.pointerId }; el.setPointerCapture(e.pointerId); el.classList.add('drag'); e.preventDefault(); });
+  el.addEventListener('pointermove', e => { if (d && e.pointerId === d.id) d.p = rtJPlace(el, e.clientX - d.dx, e.clientY - d.dy); });
+  const end = e => { if (!d || e.pointerId !== d.id) return; el.classList.remove('drag'); if (d.p) try { localStorage.setItem(RTJ_POS, JSON.stringify(d.p)); } catch (er) {} d = null; };
+  el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+  // avec la capture du pointeur, le double-clic arrive sur la fenêtre : on regarde donc s'il a eu lieu dans le titre
+  el.addEventListener('dblclick', e => { const h = el.querySelector('.title'), r = h && h.getBoundingClientRect(), x = document.elementFromPoint(e.clientX, e.clientY);
+    if (!r || e.clientY < r.top || e.clientY > r.bottom || (x && x.closest('button'))) return; try { localStorage.removeItem(RTJ_POS); } catch (er) {} rtJPlace(el); });
+  addEventListener('resize', () => { if (RTJ.open && el.style.left) rtJPlace(el, parseFloat(el.style.left), parseFloat(el.style.top)); });
+}
 function rtJToggle(open = !RTJ.open) {
   RTJ.open = open; let el = $('rtJr');
-  if (!el) { el = document.createElement('div'); el.id = 'rtJr'; el.className = 'panel'; document.body.appendChild(el); }
-  el.style.display = open ? 'block' : 'none';
+  if (!el) { el = document.createElement('div'); el.id = 'rtJr'; el.className = 'panel'; document.body.appendChild(el); rtJDrag(el); }
+  el.style.display = open ? 'block' : 'none'; if (open) rtJPlace(el);
   if (open) { RTJ.edit = -1; rtJRender(); rtJPreview(); } else if (RTJ.dirty) rtJSave();
   drawMap();
 }
@@ -8568,7 +8588,7 @@ function rtJRender() {
       <span class="jrHint">${T(`conseillée ${Math.round(rg[0] * 100)} à ${Math.round(rg[1] * 100)} %, au-delà risque de pénalité`, `suggested ${Math.round(rg[0] * 100)}–${Math.round(rg[1] * 100)} %, above risks a penalty`)}</span>
       <span><button id="jrOk">OK</button> <button id="jrDel" class="sec">${T('Supprimer', 'Delete')}</button></span></div></td></tr>`;
   };
-  el.innerHTML = `<div class="title"><span>📒 ${T('Journal de pilote', 'Pilot journal')}</span><button id="jrX" class="sec">✕</button></div>
+  el.innerHTML = `<div class="title"><span title="${T('Glisser pour déplacer · double-clic pour remettre en place', 'Drag to move · double-click to reset')}">📒 ${T('Journal de pilote', 'Pilot journal')}</span><button id="jrX" class="sec">✕</button></div>
     <p class="jrSt">${RTJ.pts.length ? T(`Programmé jusqu'à ${rtClock(last)}`, `Programmed until ${rtClock(last)}`) : T('Aucun point : le bateau garde ses derniers réglages.', 'No points: the boat keeps its last settings.')} · ${player.off ? T('bateau mené par le journal', 'boat driven by the journal') : T('bateau en direct (aides du jeu ouvert)', 'boat sailed live (live assists)')}${RTJ.dirty ? ` · <b style="color:#ffd166">${T('modifié, pas encore enregistré', 'changed, not saved yet')}</b>` : ''}</p>
     <div class="jrB"><button id="jrRoute">🧭 ${T('Appliquer le routage', 'Apply the route')}</button><button id="jrAdd">+ ${T('Point', 'Point')}</button><button id="jrClr" class="sec">${T('Tout effacer', 'Clear all')}</button><button id="jrSave" data-default>${T('Enregistrer', 'Save')}</button></div>
     <div class="jrT"><table><tr class="jrHd"><td>#</td><td>${T('Heure', 'Time')}</td><td>${T('Pilote', 'Pilot')}</td><td>${T('Voile', 'Sail')}</td><td>Perf</td><td>${T('Origine', 'Source')}</td></tr>${RTJ.pts.map(row).join('')}</table></div>
