@@ -5237,7 +5237,9 @@ function rtBoat(st) {
 // bateau sur la ligne de départ, t = 0 (kit : garde-robe de 3 voiles choisie avant le départ)
 function rtStart(id, kit) {
   rtSetup(id); const P = player; if (kit !== undefined && kit !== null && !kitOK(kit)) throw new Error('garde-robe invalide'); applyKit(P, kit || defKit());
-  const R = rtBoat({ b: snapBoat(P) }); return { v: RT_VER, race: id, t: 0, K: 0, b: rtSnap(R) };
+  const R = rtBoat({ b: snapBoat(P) }), w = wind(R.lat, R.lon, 0);
+  Object.assign(R, { mode: 'twa', lockTwa: Math.round(norm180(w.twd - R.hdg)), autoSail: true, autoTrim: true, autoFoil: true, autoBal: true, off: 1, perf: 0.95, cape: false });
+  return { v: RT_VER, race: id, t: 0, K: 0, b: rtSnap(R) };
 }
 /* fait avancer un bateau de state.t jusqu'à tTo (s de course, arrondi au pas) ; orders : [[t, 'c' | 'm' | 'x', données], …] triés par t,
    ceux d'avant state.t sont refusés (pas d'ordre rétroactif), ceux d'après tTo sont gardés pour la tranche suivante */
@@ -5585,6 +5587,12 @@ function botDecide(b, w, dt) {
   if (side !== cur) requestMan(b, { type: 'turn', toTwa: norm180(w.twd - h) }); else b.hdg = h;
 }
 const ASSIST = 0.985;
+/* Course temps réel, jeu fermé (bateau mené par le journal, b.off = 1 à la main, 2 routage appliqué) : plafonds de rendement
+   écoute 95 / 93 %, voiles 99 / 95 %, foils 85 / 80 % (au lieu des aides du jeu ouvert : écoute 95 %, voile et foils auto 98,5 %, matossage 75 %).
+   Perf visée p : le bateau pousse à p / pRec du potentiel (85 à 104 %) ; au-dessus de pRec, risque de chavirage ou de chute des foils
+   (0,6 incident par heure à +4 points), tiré de façon déterministe. Près d'une côte (moins de 2 nm devant) le bateau se met à la cape. */
+const rtOff = b => MODE === 'race' && COURSE.rt && (b.isPlayer || b.replay) ? (b.off || 0) : 0;
+const rtPRec = tws => tws <= 8 ? 0.98 : tws <= 12 ? 0.98 - (tws - 8) * 0.005 : tws <= 22 ? 0.96 : tws <= 28 ? 0.96 - (tws - 22) * (0.04 / 6) : 0.92;
 // probabilité horaire : nulle sous 17 nd, monte vite au-delà de 20 nd, pire en abattant trop peu (spi « chaud ») ou en bordant trop
 function broachRisk(a, tws, trim) { const T0 = CLS.broachT || 17; if (tws < T0) return 0; const hot = smooth(150, 110, a), over = Math.max(0, topt(a) - trim) * 3; return Math.pow((tws - T0) / 6, 2) * (0.35 + 1.4 * hot + over); }
 /* ===== Garde-robe et jauge de charge ===== */
@@ -5666,7 +5674,7 @@ function onMarkRounded(b, m) {
   } else { if (b.nextRoute && b.nextRoute.mi === b.mi) { b.route = b.nextRoute; b.route.t0 = gameT - botEvery(b) * 3600 * 0.7; } b.nextDecision = 0; }
 }
 const ctlOf = b => [b.mode, b.mode === 'twa' ? b.lockTwa : b.hdg, b.trim, b.autoSail ? 1 : 0, b.autoTrim ? 1 : 0, b.autoFoil ? 1 : 0, b.follow ? 1 : 0, b.tgtP, b.tgtS, b.mx, b.ms, b.autoBal ? 1 : 0, b.stayOn ? 1 : 0];
-function applyCtl(b, c, w) { b.mode = c[0]; if (c[0] === 'twa') b.lockTwa = c[1]; else b.hdg = c[1]; b.trim = c[2]; b.autoSail = !!c[3]; b.autoTrim = !!c[4]; b.autoFoil = !!c[5]; b.follow = !!c[6]; b.tgtP = c[7]; b.tgtS = c[8]; if (c.length > 9) { b.mx = c[9]; b.ms = c[10]; b.autoBal = !!c[11]; } if (c.length > 12) b.stayOn = !!c[12]; }
+function applyCtl(b, c, w) { if (c.length > 13) { b.off = c[13]; b.perf = c[14]; b.cape = false; } else if (MODE === 'race' && COURSE.rt) b.off = 0; b.mode = c[0]; if (c[0] === 'twa') b.lockTwa = c[1]; else b.hdg = c[1]; b.trim = c[2]; b.autoSail = !!c[3]; b.autoTrim = !!c[4]; b.autoFoil = !!c[5]; b.follow = !!c[6]; b.tgtP = c[7]; b.tgtS = c[8]; if (c.length > 9) { b.mx = c[9]; b.ms = c[10]; b.autoBal = !!c[11]; } if (c.length > 12) b.stayOn = !!c[12]; }
 function dailyStep() {
   const P = player;
   if (!P.finished && !P.atStop) {
@@ -5675,7 +5683,7 @@ function dailyStep() {
     if (P.follow && !isTurnMan(P.man) && !P.queue.some(q => q.type === 'turn')) { const w = wind(P.lat, P.lon, gameT), adv = P.grounded ? null : routeAdviceFor(player, ROUTE);
       if (P.grounded) { const nh = Math.round(pilotSafe(P, P.hdg, w.twd)); if (nh !== Math.round(P.hdg)) { P.mode = 'cap'; P.hdg = nh; } }
       else if (adv) { const tw = norm180(w.twd - adv.hdg), cur = norm180(w.twd - P.hdg), nh = Math.round(pilotSafe(P, (Math.sign(tw) !== Math.sign(cur) && Math.abs(tw) > 4) ? norm360(w.twd - Math.sign(cur || 1) * Math.abs(tw)) : adv.hdg, w.twd)); if (P.mode !== 'cap' || Math.abs(norm180(nh - P.hdg)) >= 1) { P.mode = 'cap'; P.hdg = nh; } } }
-    if (DAILY.log) { const c = ctlOf(P), js = JSON.stringify(c); if (js !== DAILY.lastCtl) { DAILY.log.ev.push([DAILY.K, 'c', c]); DAILY.lastCtl = js; } }
+    if (DAILY.log) { const c = ctlOf(P), js = JSON.stringify(c); if (js !== DAILY.lastCtl) { DAILY.log.ev.push([DAILY.K, 'c', c]); DAILY.lastCtl = js; if (COURSE.rt) P.off = 0; } }
   }
   const st = DAILY.step || DSTEP; IN_STEP = true; try { for (const b of active) stepBoat(b, st); } finally { IN_STEP = false; }
   gameT += st; DAILY.K++;
@@ -5747,7 +5755,7 @@ function balUpdate(b, w, a, twa, dt, pl) {
      sous le vent du centre de stabilité (plus de puissance, plus de risque) ; il bouge avec la houle comme le reste.
      Au pic (+0,1 vers l'avant, 0,1 sous le vent) : 100 % de la portance, mais ≈ 2× plus de plantages ; au centre de la zone stable ≈ 85 % ; loin : 70 % ; mode auto : 75 % au plus. */
   let effF = 0.7 + 0.3 * Math.exp(-(((dP - 0.1) / (0.14 * tol)) ** 2) - (((dH + 0.1) / (0.25 * tol)) ** 2));
-  if (b.autoBal && pl) effF = Math.min(effF, 0.75); // matossage auto : rendement plafonné à 75 % — le réglage manuel fin est récompensé
+  if (b.autoBal && pl) effF = Math.min(effF, rtOff(b) ? (rtOff(b) === 2 ? 0.8 : 0.85) : 0.75); // matossage auto : rendement plafonné à 75 % — le réglage manuel fin est récompensé
   let k = (0.3 + 0.7 * b.fly) * (1 - (1 - effF) * (0.4 + 0.6 * b.fly)); b.foilEff = effF;
   b.flyK = k; b.balEff = 1 - 0.02 * Math.min(1, dP * dP + dH * dH) * (1 - b.fly);
   if (b.crashT > 0) b.balEff *= 0.75; // le bateau se vautre après un plantage
@@ -5800,14 +5808,14 @@ function stepBoat(b, dt) {
       else { const eC = sailEff(b.sail, a, w.tws, K), g = sailEff(bs, a, w.tws, K) / Math.max(eC, 1e-6) - 1, over = CLS.load && loadMin(b, b.sail, a, w.tws) > 0.97;
         if (g >= 0.03 && bs === b.asCand) b.asHold = (b.asHold || 0) + dt; else { b.asCand = bs; b.asHold = g >= 0.03 ? dt : 0; }
         if (over || eC < 0.8 || (g >= 0.10 && b.asT >= 300) || (b.asHold >= 900 && b.asT >= 600)) { b.asHold = 0; requestMan(b, { type: 'sail', toSail: bs }); } } }
-      if (pl) cost *= ASSIST; }
+      if (pl) cost *= rtOff(b) ? (rtOff(b) === 2 ? 0.95 : 0.99) : ASSIST; }
     // trinquette : le pilote auto l'envoie quand elle paie ; elle monte / descend en ≈ 1/3 d'un changement de voile, et tombe pendant un changement de voile
     if (b.autoSail && idle) { const g = stayGain(a, w.tws); if (b.stayOn ? g < 0.004 : g > 0.012) b.stayOn = !b.stayOn; }
     { const tgt = b.stayOn && !(b.man && b.man.type === 'sail') && stayAvail(b) ? 1 : 0, rate = dt / (0.33 * CLS.man.sail); b.stay = tgt > (b.stay || 0) ? Math.min(1, (b.stay || 0) + rate) : Math.max(0, (b.stay || 0) - rate * 1.5); }
-    if (b.autoTrim) { b.trim = Math.min(1, topt(a) + (CLS.load ? autoEase(b, a, w.tws) : 0)); if (pl) cost *= 0.95; } // écoute auto : 95 % d'efficacité au plus — régler à la main paie
+    if (b.autoTrim) { b.trim = Math.min(1, topt(a) + (CLS.load ? autoEase(b, a, w.tws) : 0)); if (pl) cost *= rtOff(b) === 2 ? 0.93 : 0.95; } // écoute auto : 95 % d'efficacité au plus — régler à la main paie
     if (b.autoFoil) {
       if (idle) { const fb = foilBoost(a, w.tws), lee = twa >= 0 ? b.tgtP : b.tgtS, on = fb > 0.03 ? 1 : fb < 0.01 ? 0 : lee; const P = twa >= 0 ? on : 0, S = twa < 0 ? on : 0; if (P !== b.tgtP || S !== b.tgtS) { b.tgtP = P; b.tgtS = S; requestMan(b, { type: 'foil', P, S }); } }
-      if (pl) cost *= ASSIST;
+      if (pl && !rtOff(b)) cost *= ASSIST;
     }
     b.costK = cost; if (CLS.foils) balUpdate(b, w, a, twa, dt, pl);
     let target = speedOf(b, twa, w.tws) * b.skill * cost * mf;
@@ -5825,11 +5833,23 @@ function stepBoat(b, dt) {
       const r = broachRisk(a, w.tws, b.trim) * (1 - 0.35 * (b.reef || 0)) * sailOf(b, b.sail).ld;
       if (r > 0 && (DAILY.on && pl ? hrand(DAILY.seed ^ 0x51ed, DAILY.K) : Math.random()) < 1 - Math.exp(-r * dt / 3600)) { const tri = CLS.tri; applyPenalty(b, tri ? 'Quasi-chavirage sous gennaker' : 'Départ au lof sous spi', tri ? 0.3 : 0.35, tri ? 600 : 420); b.broachT = 1; if (b.isPlayer && running) { toast(tri ? T('💥 Le flotteur sous le vent enfourne, le trimaran se cabre — choque, prends un ris ou affale le gennaker', '💥 The lee float buries and the trimaran rears up — ease, reef or drop the gennaker') : T('💥 Départ au lof ! Le bateau se couche sous spi — choque ou affale', '💥 Broach! The boat lies down under spinnaker — ease or drop'), 3500); sfxSplash(1.2); camKick = 0.6; } }
     }
+    const off = rtOff(b);
+    if (off) {
+      const pr = rtPRec(w.tws), p = b.perf || 0.95; target *= clamp(p / pr, 0.85, 1.04);
+      const lam = p > pr ? 0.6 * ((p - pr) / 0.04) ** 2 : 0;
+      if (lam > 0 && !b.man && hrand(DAILY.seed ^ 0x2b5f, DAILY.K) < 1 - Math.exp(-lam * dt / 3600)) {
+        if (CLS.foils && b.fly > 0.4) { b.fly = 0; b.spd *= 0.4; b.crashT = 300; b.crashHeat = (b.crashHeat || 0) + 1; b.crashes = (b.crashes || 0) + 1; b.crashFx = 1; b.crashCause = 'perf'; }
+        else applyPenalty(b, T('Sur-régime : départ au lof', 'Pushing too hard: broach'), 0.4, 600);
+        if (b.isPlayer && running) toast(T('💥 Objectif de perf trop haut : le bateau a décroché', '💥 Target performance too high: the boat lost it'), 3500);
+      }
+      if (DAILY.K % 12 === 0) b.cape = !b.finished && landAhead(b, b.hdg, 2);
+      if (b.cape) target = Math.min(target, 0.5); // à la cape : le bateau s'arrête avant la côte
+    } else b.cape = false;
     if (b.penT > 0) { target *= b.penF; b.penT -= dt; }
     b.spd += (target - b.spd) * (1 - Math.exp(-dt / CLS.tau));
   }
   b.twa = twa;
-  const nm = b.spd * dt / 3600, np = moveLL(b.lat, b.lon, b.hdg, nm), pla = b.lat, plo = b.lon;
+  const nm = b.cape ? 0 : b.spd * dt / 3600, np = moveLL(b.lat, b.lon, b.hdg, nm), pla = b.lat, plo = b.lon;
   if (landFast(np[0], np[1])) {
     if (!b.isPlayer && !b.replay && !isTurnMan(b.man) && !(b.escT > 0)) { const w2 = wind(b.lat, b.lon, gameT); let bestH = null, bv = -1e9; for (let k = 0; k < 36; k++) { const h = k * 10, p2 = moveLL(b.lat, b.lon, h, 3); if (segFine(b.lat, b.lon, p2[0], p2[1], 3, 0.05)) continue; const v = bestFull(Math.abs(norm180(w2.twd - h)), w2.tws) - Math.abs(norm180(h - b.hdg)) * 0.02; if (v > bv) { bv = v; bestH = h; } } if (bestH !== null) b.hdg = bestH; b.escT = 1500; } if (!b.grounded && b.isPlayer && running) toast('⚠ Échouement ! Abattez ou lofez pour vous dégager', 3500); b.grounded = true; b.spd = 0; }
   else { b.lat = np[0]; b.lon = np[1]; b.grounded = false; b.log += nm; }
@@ -8260,7 +8280,7 @@ function rtFrame() {
   accel = 1; const tK = Math.floor(rtNow() / RT_STEP), pre = tK <= 0;
   document.body.classList.toggle('rtPre', pre);
   if (pre) { // avant le départ : le bateau attend sur la ligne, ses réglages partent comme ordres du départ
-    const c = JSON.stringify(ctlOf(player)); if (c !== DAILY.lastCtl) { DAILY.log.ev.push([0, 'c', ctlOf(player)]); DAILY.lastCtl = c; }
+    const c = JSON.stringify(ctlOf(player)); if (c !== DAILY.lastCtl) { DAILY.log.ev.push([0, 'c', ctlOf(player).concat([1, player.perf || 0.95])]); DAILY.lastCtl = c; player.off = 1; }
     const el = $('rtCount'); if (el) el.innerHTML = `${rtLeft(-rtNow())}<small>${T('avant le départ · choisis ton angle et tes réglages', 'to the start · set your angle and trim')}</small>`;
   } else { let n = 0; const t0 = performance.now(); while (DAILY.K < tK && n++ < 4000) { rtJApply(DAILY.K); dailyStep(); if ((n & 63) === 0 && performance.now() - t0 > 15) break; } }
   rtDrain();
@@ -8399,12 +8419,12 @@ document.querySelectorAll('#rtFilt [data-rtf]').forEach(b => b.onclick = () => {
 const RTJ = { pts: [], dirty: false, open: false, edit: -1, prev: null, coast: null, job: 0, max: 60 };
 const rtClock = t => { const d = new Date(Date.parse(RTC.info.startAt) + t * 1000), s0 = new Date(RTC.info.startAt); s0.setHours(0, 0, 0, 0); const dd = new Date(d); dd.setHours(0, 0, 0, 0);
   return `J+${Math.round((dd - s0) / 86400000)} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
-const rtPerfRange = tws => tws > 25 ? [0.85, 0.92] : tws < 8 ? [0.92, 0.98] : [0.9, 0.96];
+const rtPerfRange = tws => { const r = rtPRec(tws); return [r - 0.06, r]; };
 function rtJCompile(pts) {
   const out = [], kit = onb(player); let side = Math.sign(norm180(wind(player.lat, player.lon, Math.max(0, gameT)).twd - player.hdg)) || 1;
   pts.slice().sort((a, b) => a.t - b.t).forEach(p => {
     const auto = p.sail === 'auto' || !kit.includes(p.sail), turn = p.mode === 'twa' && Math.sign(p.v) !== side && Math.abs(p.v) > 0;
-    const c = (mode, v) => [mode, v, 0.25, auto ? 1 : 0, 1, 1, 0, 0, 0, -0.1, 0.5, 1, 0];
+    const c = (mode, v) => [mode, v, 0.25, auto ? 1 : 0, 1, 1, 0, 0, 0, -0.1, 0.5, 1, 0, p.src === 'route' ? 2 : 1, clamp(p.perf || 0.95, 0.8, 1.05)];
     if (turn) { out.push([p.t, 'c', c('twa', -p.v)]); out.push([p.t, 'm', { type: 'turn', toTwa: p.v }]); }
     else out.push([p.t, 'c', c(p.mode, p.v)]);
     if (!auto) out.push([p.t, 'm', { type: 'sail', toSail: kit.indexOf(p.sail) }]);
@@ -8503,7 +8523,7 @@ function rtJRender() {
       <span><button id="jrOk">OK</button> <button id="jrDel" class="sec">${T('Supprimer', 'Delete')}</button></span></div></td></tr>`;
   };
   el.innerHTML = `<div class="title"><span>📒 ${T('Journal de pilote', 'Pilot journal')}</span><button id="jrX" class="sec">✕</button></div>
-    <p class="jrSt">${RTJ.pts.length ? T(`Programmé jusqu'à ${rtClock(last)}`, `Programmed until ${rtClock(last)}`) : T('Aucun point : le bateau garde ses derniers réglages.', 'No points: the boat keeps its last settings.')}${RTJ.dirty ? ` · <b style="color:#ffd166">${T('modifié, pas encore enregistré', 'changed, not saved yet')}</b>` : ''}</p>
+    <p class="jrSt">${RTJ.pts.length ? T(`Programmé jusqu'à ${rtClock(last)}`, `Programmed until ${rtClock(last)}`) : T('Aucun point : le bateau garde ses derniers réglages.', 'No points: the boat keeps its last settings.')} · ${player.off ? T('bateau mené par le journal', 'boat driven by the journal') : T('bateau en direct (aides du jeu ouvert)', 'boat sailed live (live assists)')}${RTJ.dirty ? ` · <b style="color:#ffd166">${T('modifié, pas encore enregistré', 'changed, not saved yet')}</b>` : ''}</p>
     <div class="jrB"><button id="jrRoute">🧭 ${T('Appliquer le routage', 'Apply the route')}</button><button id="jrAdd">+ ${T('Point', 'Point')}</button><button id="jrClr" class="sec">${T('Tout effacer', 'Clear all')}</button><button id="jrSave" data-default>${T('Enregistrer', 'Save')}</button></div>
     <div class="jrT"><table><tr class="jrHd"><td>#</td><td>${T('Heure', 'Time')}</td><td>${T('Pilote', 'Pilot')}</td><td>${T('Voile', 'Sail')}</td><td>Perf</td><td>${T('Origine', 'Source')}</td></tr>${RTJ.pts.map(row).join('')}</table></div>
     ${RTJ.coast ? `<p class="jrC">⚠ ${T(`Côte à moins de 2 nm vers ${rtClock(RTJ.coast[0])} avec ce programme`, `Coast within 2 nm around ${rtClock(RTJ.coast[0])} with this plan`)}</p>` : ''}

@@ -9,7 +9,9 @@ const E = loadEngine(path.join(__dirname, '..', 'public', 'index.html'));
 const race = E.rtRaces()[0];
 const ctl = (mode, v) => [mode, v, 0.25, 1, 1, 1, 0, 0, 0, -0.1, 0.5, 1, 0];
 // ordres datés en secondes de course, dont certains hors pas de 5 s (appliqués au pas suivant)
-const orders = [[0, 'c', ctl('twa', -50)], [6 * 3600 + 3, 'c', ctl('twa', 50)], [14 * 3600 + 1, 'c', ctl('twa', -55)], [20 * 3600, 'c', ctl('twa', -75)]];
+// en direct (13 valeurs) puis journal (15 valeurs : 1 à la main / 2 routage appliqué, perf visée) : l'empreinte couvre aussi le jeu fermé
+const jr = (mode, v, off, p) => ctl(mode, v).concat([off, p]);
+const orders = [[0, 'c', ctl('twa', -50)], [6 * 3600 + 3, 'c', ctl('twa', 50)], [14 * 3600 + 1, 'c', jr('twa', -55, 1, 0.97)], [20 * 3600, 'c', jr('twa', -75, 2, 0.93)]];
 const tTo = 24 * 3600;
 const r = E.rtAdvance(race, E.rtStart(race), orders, tTo);
 const b = r.state.b;
