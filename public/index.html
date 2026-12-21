@@ -9001,7 +9001,7 @@ function rel(lat, lon) { return [(lon - player.lon) * 60 * NM * refCos, -(lat - 
    La nouvelle voile commence à se déployer avant que l'ancienne soit rangée (comme un vrai changement « en peeling »).
    Durée réelle 3,5 à 10 s, quelle que soit l'accélération du temps. */
 const HEAD_KEYS = ['foc', 'gen', 'spi'];
-function updateHeads(b, v, cd, SD, tr, side, flutter, seed, rdt, fx) {
+function updateHeads(b, v, cd, SD, tr, side, flutter, seed, rdt, fx, swing = 1) {
   const cur = svi(b), A = v.sa || (v.sa = { from: cur, to: cur, q: 1, man: null, stowed: [] }), furl = !!cd.furlers;
   if (A.sd !== SD) { A.sd = SD; A.stowed = []; } // plan de voilure changé (modèle 3D chargé après coup) : les voiles enroulées se recalent sur leurs nouveaux étais
   if (b.man && b.man.type === 'sail' && b.man !== A.man) { A.man = b.man; A.from = sailOf(b, b.man.fromSail).vi; A.to = sailOf(b, b.man.toSail).vi; A.q = 0; A.T = clamp(b.man.dur / Math.max(1, accel), 3.5, 10); }
@@ -9031,7 +9031,7 @@ function updateHeads(b, v, cd, SD, tr, side, flutter, seed, rdt, fx) {
       else { hoist = clamp(dep / 0.45, 0.05, 1) * szH; chord = (0.12 + 0.88 * clamp((dep - 0.35) / 0.65, 0, 1)) * szC; }
       fl = Math.max(flutter, 1.4 * (1 - dep) + 0.3);
     }
-    const c = updateSailGeo(m.geometry, D, ang * (0.4 + 0.6 * dep), side, hoist, fl, realT, seed + 2 + i, chord, dep > 0.9 ? fx : null);
+    const c = updateSailGeo(m.geometry, D, ang * (0.4 + 0.6 * dep) * swing, side, hoist, fl, realT, seed + 2 + i, chord, dep > 0.9 && swing > 0.9 ? fx : null); // swing < 1 : la voile traverse d'un bord à l'autre
     if (i === cur) clew = c;
   }
   if (!clew) { const D = SD[HEAD_KEYS[cur]]; clew = [D.C[0], D.C[1], D.C[2]]; }
@@ -9145,26 +9145,31 @@ function updateBoatVisual(b, rdt) {
     E[i * 2 + k2] = q; hm += q * ST.W[i] / 2; if (k2) hr += q / ST.n; else hl += q / ST.n;
     if (u < 0.34) { hb += q; nb++; yb += (k2 ? q : -q); } else if (u > 0.66) { hs += q; ns++; ys += (k2 ? q : -q); } }
   hb /= Math.max(1, nb); hs /= Math.max(1, ns); yb /= Math.max(1, nb / 2); ys /= Math.max(1, ns / 2); // pente transversale à l'étrave et au tableau : moment de lacet
-  const twa = norm180((b.twd || 0) - b.dispHdg), a = Math.abs(twa), side = twa >= 0 ? 1 : -1;
+  /* Accélération du temps : vent (force et direction), vitesse et matossage changent à la vitesse du jeu (à ×300, ±1 nd de vent par seconde réelle).
+     La gîte, le vol et le dandinement des foilers les lisent filtrés en temps réel (≈ 0,35 × (√accel − 1) s, 4 s au plus),
+     pour que le bateau ne tremble pas plus vite que la réalité. À ×1 rien ne change ; la physique n'est pas touchée. */
+  const FI = v.fi || (v.fi = { tws: b.tws || 10, twd: b.twd || 0, spd: b.spd, dh: b.balDH || 0, dp: b.balDP || 0 }), tauF = clamp(0.35 * (Math.sqrt(accel || 1) - 1), 0, 4), kF = tauF > 0 ? Math.min(1, rdt / tauF) : 1;
+  FI.tws += ((b.tws || 10) - FI.tws) * kF; FI.twd = norm360(FI.twd + norm180((b.twd || 0) - FI.twd) * kF); FI.spd += (b.spd - FI.spd) * kF; FI.dh += ((b.balDH || 0) - FI.dh) * kF; FI.dp += ((b.balDP || 0) - FI.dp) * kF;
+  const twa = norm180(FI.twd - b.dispHdg), a = Math.abs(twa), side = twa >= 0 ? 1 : -1;
   // décollage vu en temps réel quelle que soit l'accélération du temps : ≥ 6 s pour sortir la coque, retombée immédiate au plantage
   if (CLS.foils && b.fly !== undefined) { const fv = b.flyV || 0; b.flyV = b.fly < fv ? (b.crashT > 0 ? b.fly : Math.max(b.fly, fv - rdt / 2.5)) : Math.min(b.fly, fv + rdt / 6); }
   const fV = CLS.foils && b.fly !== undefined ? b.flyV : 1, hullUp = smooth(0.3, 0.85, fV); b.airK = CLS.foils && b.fly !== undefined ? hullUp : 0;
   const airUp = b.airK; // coque réellement sortie de l'eau (0 pour les bateaux sans foils ; hullUp vaut 1 pour eux)
-  const lee = side > 0 ? b.foilP : b.foilS, boost = lee * Math.min(0.45, foilBoost(a, b.tws || 10) * 0.7) * Math.min(1, b.spd / 12) * (CLS.foils && b.fly !== undefined ? 0.08 + 0.92 * hullUp : 1); // portance apparente : la coque sort de l'eau entre 30 et 85 % du décollage
+  const lee = side > 0 ? b.foilP : b.foilS, boost = lee * Math.min(0.45, foilBoost(a, FI.tws) * 0.7) * Math.min(1, FI.spd / 12) * (CLS.foils && b.fly !== undefined ? 0.08 + 0.92 * hullUp : 1); // portance apparente : la coque sort de l'eau entre 30 et 85 % du décollage
   const cd = v.cd, hf = a < 45 ? 1 : Math.max(0.2, 1 - (a - 45) / 110);
-  let heelT = a < 25 ? 0 : side * Math.min(CLS.heelMax, (b.tws || 12) * cd.heel) * hf * Math.min(1, b.spd / (6 * cd.k + 2) + 0.3);
+  let heelT = a < 25 ? 0 : side * Math.min(CLS.heelMax, FI.tws * cd.heel) * hf * Math.min(1, FI.spd / (6 * cd.k + 2) + 0.3);
   // bateau à foils : il gîte sur le foil sous le vent pour décoller ; plus le foil porte, plus la gîte se cale (jusqu'à ≈ 1,1 × gîte max)
-  if (boost > 0.01 && a >= 40) heelT = side * Math.max(Math.abs(heelT), CLS.heelMax * (0.6 + 0.5 * Math.min(1, boost / 0.45)) * Math.min(1, b.spd / 12));
+  if (boost > 0.01 && a >= 40) heelT = side * Math.max(Math.abs(heelT), CLS.heelMax * (0.6 + 0.5 * Math.min(1, boost / 0.45)) * Math.min(1, FI.spd / 12));
   if (CLS.foils && b.fly !== undefined && a >= 40 && fV > 0.08) heelT = side * Math.max(Math.abs(heelT), CLS.heelMax * (0.7 + 0.35 * smooth(0.08, 0.35, fV))); // les foils portent : le bateau se cale sur sa gîte
   heelT *= 1 - 0.14 * (b.reef || 0);
   // la gîte respire avec les risées (visuel : 3 sinus incommensurables, propres à chaque bateau)
   const sd0 = (b.seedM || (b.seedM = 1 + Math.random() * 50)), gn = 0.55 * Math.sin(realT * 0.41 + sd0) + 0.3 * Math.sin(realT * 0.97 + sd0 * 2.3) + 0.15 * Math.sin(realT * 2.3 + sd0 * 0.7);
-  heelT *= 1 + gn * 0.08 * smooth(8, 25, b.tws || 0) * (1 + 1.5 * (b.sq || 0)) * (CLS.foils && b.fly !== undefined ? 1 - 0.6 * fV : 1);
+  heelT *= 1 + gn * 0.08 * smooth(8, 25, FI.tws) * (1 + 1.5 * (b.sq || 0)) * (CLS.foils && b.fly !== undefined ? 1 - 0.6 * fV : 1);
   // matossage : le poids au vent redresse le bateau, sous le vent il le couche ; l'assiette suit le poids avant/arrière.
   // Dans l'eau la coque est portée par sa carène : gîte et assiette restent celles du vent et des vagues, le poids ne joue presque pas (15 %) ;
   // l'effet monte avec le décollage et devient entier en vol, quand le bateau n'est plus tenu que par le foil et le safran.
   b.heelIdeal = Math.abs(heelT); let pitchT = 0;
-  if (CLS.foils && BAL[CLS.id] && a >= 25) { const wB = balW(fV); heelT += side * -7 * (b.balDH || 0) * wB; pitchT = (-4 * (b.balDP || 0) * wB + 1.2 * (b.flyV || 0)) * D2R; }
+  if (CLS.foils && BAL[CLS.id] && a >= 25) { const wB = balW(fV); heelT += side * -7 * FI.dh * wB; pitchT = (-4 * FI.dp * wB + 1.2 * (b.flyV || 0)) * D2R; }
   if (b.crashFx > 0) { pitchT -= 0.13 * Math.sin(Math.PI * Math.min(1, (1 - b.crashFx) * 1.6)); b.crashFx = Math.max(0, b.crashFx - rdt * 0.5); }
   b.pitchV = (b.pitchV || 0) + (pitchT - (b.pitchV || 0)) * Math.min(1, rdt * 1.6);
   // départ au lof : le bateau se couche puis se redresse
@@ -9229,7 +9234,7 @@ function updateBoatVisual(b, rdt) {
   // le bateau se dandine un peu (roulis 1,5-3°, lacet ≈ 0,6°, glissement latéral de quelques centimètres), plus vite et plus fort dans la mer
   // formée et quand le matossage est loin de l'idéal ; disparaît dès que la coque retouche l'eau
   let flyR = 0, flyY = 0, flyS = 0;
-  if (airUp > 0.05 && !b.isGhost) { const tt = realT, A = 0.8 * airUp * (0.026 + 0.012 * Math.min(2, seaAmp) + 0.05 * Math.min(1, Math.abs(b.balDH || 0))) * (1 + 0.3 * smooth(18, 30, b.dspd || 0)),
+  if (airUp > 0.05 && !b.isGhost) { const tt = realT, A = 0.8 * airUp * (0.026 + 0.012 * Math.min(2, seaAmp) + 0.05 * Math.min(1, Math.abs(FI.dh))) * (1 + 0.3 * smooth(18, 30, b.dspd || 0)),
       ph = tt * (1.15 + 0.25 * Math.min(2, seaAmp));
     flyR = A * (0.62 * Math.sin(ph + sd0) + 0.28 * Math.sin(ph * 2.37 + sd0 * 1.7) + 0.18 * Math.sin(ph * 0.53 + sd0 * 3.1));
     flyY = A * 0.32 * (0.7 * Math.sin(ph - 0.9 + sd0) + 0.3 * Math.sin(ph * 1.71 + sd0 * 2.2));
@@ -9261,8 +9266,19 @@ function updateBoatVisual(b, rdt) {
   const tr = b.trim, ease = tr - topt(a), turning = isTurnMan(b.man) && b.man.t / b.man.dur < 0.3;
   const flutter = clamp((a < 30 ? (30 - a) / 12 : 0) + Math.max(0, ease - 0.12) * 4 + (turning ? 1 : 0) + (b.hoist < 0.98 ? 1.2 : 0), 0, 1.6);
   const near = b.isPlayer || Math.hypot(px - camera.position.x, pz - camera.position.z) < 2500 || ((b.sailTick = (b.sailTick || 0) + 1) % 12 === 0) || !b.sailInit; b.sailInit = true;
-  const SD = cd.sails, dm = SD.main, mainAng = dm.min + (dm.max - dm.min) * tr;
-  v.boomPivot.rotation.y = -side * mainAng * D2R; v.mast.rotation.y = -side * Math.min(mainAng, 22) * cd.mastRot * D2R;
+  const SD = cd.sails, dm = SD.main, mt = isTurnMan(b.man) ? b.man : null, gy = !!mt && mt.type === 'gybe' && mt.t / mt.dur < 0.4;
+  // empannage : la GV est bordée en approchant du vent arrière, passe, puis est rechoquée
+  const mainAng = (dm.min + (dm.max - dm.min) * tr) * (gy ? 1 - 0.6 * smooth(140, 176, a) : 1);
+  /* Virement, empannage : la bôme (angle signé), le mât, les voiles d'avant et le chariot passent d'un bord à l'autre en quelques
+     secondes au lieu de sauter quand l'étrave passe le vent. Bôme : ≈ 1 s, jusqu'à 75°/s à l'empannage ; voiles d'avant : 2 à 3 s,
+     elles faseyent en traversant. Purement visuel : la physique du bateau ne change pas. */
+  const VS = v.vs || (v.vs = { m: side * mainAng, h: side, tv: side, r: b.reef || 0 }), ka = Math.max(1, Math.sqrt(accel || 1));
+  { const tm = side * mainAng, R = (gy || Math.abs(tm - VS.m) > 60 ? 75 : 35) * ka * rdt; VS.m += clamp((tm - VS.m) * Math.min(1, rdt * 3 * ka), -R, R);
+    const rh = (mt ? (mt.type === 'gybe' ? 0.9 : 0.6) : 1.5) * ka * rdt; VS.h += clamp(side - VS.h, -rh, rh); VS.tv += clamp(side - VS.tv, -rh * 1.4, rh * 1.4);
+    // prise de ris : la GV descend (ou remonte) pendant toute la manœuvre au lieu de sauter à mi-chemin
+    const rm = b.man && b.man.type === 'reef' ? b.man : null; VS.r = rm ? rm.fromReef + (rm.toReef - rm.fromReef) * smooth(0.1, 0.9, rm.t / rm.dur) : VS.r + clamp((b.reef || 0) - VS.r, -rdt, rdt); }
+  const mSide = VS.m >= 0 ? 1 : -1, mA = Math.abs(VS.m), hSide = VS.h >= 0 ? 1 : -1, swing = Math.abs(VS.h);
+  v.boomPivot.rotation.y = -VS.m * D2R; v.mast.rotation.y = -clamp(VS.m, -22, 22) * cd.mastRot * D2R;
   if (cd.imoca) v.hd.rotation.y = realT * (b.man ? 6 : 0); else v.hd.rotation.y = Math.sin(realT * 1.7 + px) * 0.12 * (0.4 + (b.surfF - 1) * 4) + (b.man ? Math.sin(realT * 3) * 0.3 : 0);
   if (v.grind && b.man) v.grind.rotation.x = -realT * 7; // moulin à café : on mouline pendant les manœuvres
   if (near) {
@@ -9274,12 +9290,12 @@ function updateBoatVisual(b, rdt) {
     b.shock = (b.shock || 0) * Math.exp(-rdt * 2.6); b.shockPh = (b.shockPh || 0) + rdt * 30;
     const fx = { luff: clamp((ease - 0.03) / 0.14, 0, 1), stall: clamp((-ease - 0.05) / 0.14, 0, 1), leech: smooth(14, 32, b.tws || 0), gust: typeof gn === 'number' ? gn : 0,
       inf: b.sInf, flat: smooth(22, 38, aws), shock: Math.min(1.3, b.shock), shockPh: b.shockPh };
-    updateSailGeo(v.mainMesh.geometry, dm, mainAng, side, 1 - 0.16 * (b.reef || 0), flutter * 0.6, realT, seed, 1, { ...fx, luff: fx.luff * 0.6 });
-    const clew = updateHeads(b, v, cd, SD, tr, side, flutter, seed, rdt, fx);
+    updateSailGeo(v.mainMesh.geometry, dm, mA, mSide, 1 - 0.16 * VS.r, Math.max(flutter * 0.6, mA < 8 && mt ? 0.7 : 0), realT, seed, 1, { ...fx, luff: fx.luff * 0.6 });
+    const clew = updateHeads(b, v, cd, SD, tr, hSide, Math.max(flutter, (1 - swing) * 1.5), seed, rdt, fx, Math.max(0.04, swing));
     if (b.isPlayer && Math.hypot(px - camera.position.x, pz - camera.position.z) < 160 * Math.max(0.5, cd.k || 1)) updateTelltales(b, v, cd, side, fx); else if (v.tt) v.tt.visible = false;
     // écoutes : grand-voile (bôme → chariot), voile d'avant (point d'écoute → poulie sous le vent)
-    const be = rotAxis(cd.boomEnd, cd.boomPivot, [0, 1, 0], -side * mainAng * D2R), L0 = cd.leads[svi(b)], lead = [-side * L0[0], L0[1], L0[2]];
-    v.sheets.geometry.attributes.position.array.set([be[0], be[1], be[2], -side * cd.trav[0], cd.trav[1], cd.trav[2], clew[0], clew[1], clew[2], lead[0], lead[1], lead[2]]);
+    const be = rotAxis(cd.boomEnd, cd.boomPivot, [0, 1, 0], -VS.m * D2R), L0 = cd.leads[svi(b)], lead = [-VS.h * L0[0], L0[1], L0[2]];
+    v.sheets.geometry.attributes.position.array.set([be[0], be[1], be[2], -VS.tv * cd.trav[0], cd.trav[1], cd.trav[2], clew[0], clew[1], clew[2], lead[0], lead[1], lead[2]]);
     v.sheets.geometry.attributes.position.needsUpdate = true;
   }
   // feux (la nuit), girouette (vent apparent), voiles à contre-jour
@@ -9294,8 +9310,10 @@ function updateBoatVisual(b, rdt) {
   // vague d'étrave le long de la coque
   const bw = v.bowWave.material.uniforms; const air = b.airK || 0; bw.uH.value = clamp((b.dspd - 3 * cd.k) * 0.075, 0, 1.7) * cd.bw * (1 - Math.min(0.65, b.lift * 0.7)) * (1 - air); bw.uStr.value = clamp((b.dspd - 2 * cd.k) / (9 * cd.k + 2), 0, 1) * (1 - air) ** 2; v.bowWave.visible = air < 0.97; bw.uOdo.value = b.odo; bw.uTime.value = realT; if (b.isPlayer) WETU.uWLb.value = bw.uH.value * 0.45;
   if (v.foilRetry) v.foilRetry(); // R30 : foils IMOCA posés dès que le modèle arrive
-  if (v.foilPos) { const F = v.foilPos; v.foilS.position.set(F[0] - F[3] * (1 - b.foilS), F[1] + F[4] * (1 - b.foilS), F[2]); v.foilP.position.set(-(F[0] - F[3] * (1 - b.foilP)), F[1] + F[4] * (1 - b.foilP), F[2]); }
-  else if (cd.foils) { const k = cd.k; v.foilS.position.set((2.3 - 2.1 * (1 - b.foilS)) * k, (0.3 + 2.0 * (1 - b.foilS)) * k, -1.7 * k); v.foilP.position.set((-2.3 + 2.1 * (1 - b.foilP)) * k, (0.3 + 2.0 * (1 - b.foilP)) * k, -1.7 * k); }
+  // foils : sortie et rentrée avec accélération puis ralentissement (affichage seulement, la physique garde sa course linéaire)
+  const fm = b.man && b.man.type === 'foil' ? b.man : null, fq = fm ? smooth(0, 1, fm.t / fm.dur) : 1, fSv = fm ? fm.fromS + (fm.toS - fm.fromS) * fq : b.foilS, fPv = fm ? fm.fromP + (fm.toP - fm.fromP) * fq : b.foilP;
+  if (v.foilPos) { const F = v.foilPos; v.foilS.position.set(F[0] - F[3] * (1 - fSv), F[1] + F[4] * (1 - fSv), F[2]); v.foilP.position.set(-(F[0] - F[3] * (1 - fPv)), F[1] + F[4] * (1 - fPv), F[2]); }
+  else if (cd.foils) { const k = cd.k; v.foilS.position.set((2.3 - 2.1 * (1 - fSv)) * k, (0.3 + 2.0 * (1 - fSv)) * k, -1.7 * k); v.foilP.position.set((-2.3 + 2.1 * (1 - fPv)) * k, (0.3 + 2.0 * (1 - fPv)) * k, -1.7 * k); }
   if (b.isGhost) return;
   if (!b.isPlayer) { const dx = px - camera.position.x, dz = pz - camera.position.z, d = Math.hypot(dx, dz), L = 30 + (b.dspd || b.spd) * 6;
     _wkS.center.set(px - fx * L * 0.5, 0, pz - fz * L * 0.5); _wkS.radius = L * 0.6 + 10;
