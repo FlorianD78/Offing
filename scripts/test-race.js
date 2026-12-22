@@ -82,9 +82,9 @@ const ctl = (mode, v) => [mode, v, 0.25, 1, 1, 1, 0, 0, 0, -0.1, 0.5, 1, 0];
   // rejouer le même calcul ne change rien (pas de trace en double)
   r = await tick(); assert.equal(r.json.races[0].advanced, 0);
   // le calcul par tranches via la base = le moteur appelé d'un seul tenant
-  const mc = await post({ a: 'me', ...as(C) }), direct = E.rtAdvance(RACE, E.rtStart(RACE), J, 2 * 3600);
+  const mc = await post({ a: 'me', ...as(C) }), direct = E.rtAdvance(RACE, E.rtStart(RACE, undefined, E.rtSeed(C.id)), J, 2 * 3600);
   assert.equal(mc.json.state.t, 2 * 3600); assert.equal(JSON.stringify(mc.json.state), JSON.stringify(direct.state));
-  const mb = await post({ a: 'me', ...as(B) }), db_ = E.rtAdvance(RACE, E.rtStart(RACE, KIT5), [[0, 'c', ctl('twa', -50)]], 2 * 3600);
+  const mb = await post({ a: 'me', ...as(B) }), db_ = E.rtAdvance(RACE, E.rtStart(RACE, KIT5, E.rtSeed(B.id)), [[0, 'c', ctl('twa', -50)]], 2 * 3600);
   assert.equal(JSON.stringify(mb.json.state), JSON.stringify(db_.state), 'garde-robe et ordre d\'avant le départ appliqués');
   assert.equal(mem._rt.states.get(RACE + '|' + C.id).trace.length, direct.trace.length);
   console.log(`✅ calcul : 2 tranches = moteur d'un seul tenant (${direct.state.b.log.toFixed(1)} nm en 2 h), calcul relancé sans effet`);

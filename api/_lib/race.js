@@ -3,7 +3,8 @@
 const { HttpError } = require('./util');
 
 // burst / refill / journalGap : rappel des règles appliquées en SQL (rt_order, rt_journal) et dans la base en mémoire des tests
-const RT = { burst: 6, refill: 10, journalGap: 30, journalMax: 200, journalDocBytes: 20_000, margin: 30, catchUp: 6 * 3600, changesPerHour: 5, tailEvery: 1800, tailPts: 12 };
+const RT = { burst: 6, refill: 10, journalGap: 30, journalMax: 200, journalDocBytes: 20_000, margin: 30, catchUp: 6 * 3600, budgetMs: 40_000, changesPerHour: 5, tailEvery: 1800, tailPts: 12 };
+// budgetMs : temps de calcul au plus par appel (Vercel coupe à 60 s) ; les bateaux non avancés le seront au calcul suivant
 
 // heure du serveur (TEST_NOW en test, pour faire avancer le temps)
 const clock = () => (process.env.NODE_ENV === 'test' && process.env.TEST_NOW ? new Date(process.env.TEST_NOW) : new Date());
@@ -84,8 +85,9 @@ async function tick(E, db, raceId, d = clock()) {
   for (const e of entries) {
     const prev = states.get(e.player_id);
     let st = prev && prev.state, fin = prev ? prev.finished : false, T = prev ? prev.finish_s : null, pens = prev ? prev.pens : 0;
-    if (!st) { try { st = E.rtStart(raceId, e.kit || undefined); } catch (err) { st = E.rtStart(raceId); } }
-    if (!fin && st.t < H) {
+    if (!st) { const sd = E.rtSeed ? E.rtSeed(e.player_id) : 0; try { st = E.rtStart(raceId, e.kit || undefined, sd); } catch (err) { st = E.rtStart(raceId, undefined, sd); } } // sd : tirage des incidents propre au joueur
+    const budget = +(process.env.NODE_ENV === 'test' && process.env.RT_BUDGET_MS) || RT.budgetMs;
+    if (!fin && st.t < H && Date.now() - t0 < budget) {
       try {
         const r = E.rtAdvance(raceId, st, (byP.get(e.player_id) || []).filter(o => o[0] >= st.t), Math.min(H, st.t + RT.catchUp));
         st = r.state; fin = r.finished; T = r.T === null ? null : Math.round(r.T); pens = r.pens;
@@ -93,7 +95,7 @@ async function tick(E, db, raceId, d = clock()) {
         done++;
       } catch (err) { errors++; console.error('rt tick', raceId, e.player_id, err && err.message); }
     }
-    if (!fin && st.t < H) behind++; // rattrapage limité à 6 h par calcul (après une panne) : la suite au calcul suivant
+    if (!fin && st.t < H) behind++; // rattrapage limité à 6 h et à 40 s de calcul par appel (après une panne) : la suite au calcul suivant
     const b = st.b;
     boats.push({ n: e.name, lat: +b.lat.toFixed(5), lon: +b.lon.toFixed(5), h: Math.round(b.hdg), s: +(b.spd || 0).toFixed(1), sl: b.sail, f: (b.fly || 0) > 0.5 ? 1 : 0, T: fin ? T : null, d: +nm(b.lat, b.lon, info.finish.lat, info.finish.lon).toFixed(1) });
   }

@@ -7,7 +7,7 @@
 //   POST ?a=tick (Authorization: Bearer CRON_SECRET) → calcul des positions, lancé toutes les 5 min par Supabase (pg_cron)
 const { authOk, handler, HttpError, UUID_RE } = require('./_lib/util');
 const { db } = require('./_lib/db');
-const { loadEngine } = require('./_lib/engine');
+const { loadRtEngine } = require('./_lib/engine');
 const { clock, raceT, checkOrder, checkJournal, tick } = require('./_lib/race');
 
 async function raceOf(id) {
@@ -16,7 +16,7 @@ async function raceOf(id) {
   return race;
 }
 function engineFor(race) {
-  const E = loadEngine(), info = E.rtInfo(race.id);
+  const E = loadRtEngine(race.ver), info = E.rtInfo(race.id);
   if (!info || info.ver !== race.ver || E.rtVersion !== race.ver) throw new HttpError(409, 'version du jeu différente : recharge la page');
   return { E, info };
 }
@@ -35,8 +35,8 @@ module.exports = handler(['GET', 'POST'], async (req, res) => {
   if (a === 'tick') {
     const secret = process.env.CRON_SECRET;
     if (!secret || req.headers.authorization !== `Bearer ${secret}`) throw new HttpError(401, 'non autorisé');
-    const E = loadEngine(), ids = q.race ? [String(q.race)] : (await db().rtOpenRaces()).map(r => r.id), out = [];
-    for (const id of ids) out.push(await tick(E, db(), id, d));
+    const ids = q.race ? [String(q.race)] : (await db().rtOpenRaces()).map(r => r.id), out = [];
+    for (const id of ids) { const race = await db().rtRace(id); out.push(race ? await tick(loadRtEngine(race.ver), db(), id, d) : { race: id, skipped: 'course inconnue' }); }
     return { ok: true, races: out };
   }
 

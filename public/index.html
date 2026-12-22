@@ -5235,11 +5235,12 @@ function rtBoat(st) {
   resetBoat(R, st.b.lat, st.b.lon, st.b.hdg); Object.assign(R, JSON.parse(JSON.stringify(st.b)));
   Object.assign(R, { gRec: [], track: [], follow: false, replay: true, isPlayer: false }); return R;
 }
-// bateau sur la ligne de départ, t = 0 (kit : garde-robe de 3 voiles choisie avant le départ)
-function rtStart(id, kit) {
+// bateau sur la ligne de départ, t = 0 (kit : garde-robe de 3 voiles choisie avant le départ ; seed : tirage des incidents propre au joueur)
+const rtSeed = pid => hash32('rt:' + pid) >>> 0;
+function rtStart(id, kit, seed) {
   rtSetup(id); const P = player; if (kit !== undefined && kit !== null && !kitOK(kit)) throw new Error('garde-robe invalide'); applyKit(P, kit || defKit());
   const R = rtBoat({ b: snapBoat(P) }), w = wind(R.lat, R.lon, 0);
-  Object.assign(R, { mode: 'twa', lockTwa: Math.round(norm180(w.twd - R.hdg)), autoSail: true, autoTrim: true, autoFoil: true, autoBal: true, off: 1, plv: 0, cape: false });
+  Object.assign(R, { mode: 'twa', lockTwa: Math.round(norm180(w.twd - R.hdg)), autoSail: true, autoTrim: true, autoFoil: true, autoBal: true, off: 1, plv: 0, cape: false, rsd: (seed >>> 0) || 0 });
   return { v: RT_VER, race: id, t: 0, K: 0, b: rtSnap(R) };
 }
 /* fait avancer un bateau de state.t jusqu'à tTo (s de course, arrondi au pas) ; orders : [[t, 'c' | 'm' | 'x', données], …] triés par t,
@@ -5840,7 +5841,7 @@ function stepBoat(b, dt) {
       // Attaque : 0,15 incident par heure. Conseillée : risque seulement dans la grosse brise (jusqu'à 0,06 / h à 30 nd). Prudent : aucun risque.
       const pr = rtPRec(w.tws), lv = b.plv || 0, p = pr + (lv > 0 ? 0.02 : lv < 0 ? -0.03 : 0); target *= p / pr;
       const lam = (lv > 0 ? 0.15 : 0) + (lv >= 0 ? 0.06 * smooth(22, 30, w.tws) : 0);
-      if (lam > 0 && !b.man && hrand(DAILY.seed ^ 0x2b5f, DAILY.K) < 1 - Math.exp(-lam * dt / 3600)) {
+      if (lam > 0 && !b.man && hrand((DAILY.seed ^ 0x2b5f ^ (b.rsd || 0)) >>> 0, DAILY.K) < 1 - Math.exp(-lam * dt / 3600)) { // tirage propre à chaque bateau (rsd)
         if (CLS.foils && b.fly > 0.4) { b.fly = 0; b.spd *= 0.4; b.crashT = 300; b.crashHeat = (b.crashHeat || 0) + 1; b.crashes = (b.crashes || 0) + 1; b.crashFx = 1; b.crashCause = 'perf'; }
         else applyPenalty(b, T('Sur-régime : départ au lof', 'Pushing too hard: broach'), 0.4, 600);
         if (b.isPlayer && running) toast(lv > 0 ? T('💥 Perf en attaque : le bateau a décroché', '💥 Attack mode: the boat lost it') : T('💥 Grosse brise : le bateau a décroché (en « Prudent », pas de risque)', '💥 Heavy air: the boat lost it (no risk in “Careful”)'), 3500);
@@ -8258,7 +8259,7 @@ async function rtPrep() {
   DAILY.log = { ev: [] }; DAILY.K = 0; DAILY.acc = 0;
   let me = RTC.me; try { me = RTC.me = await rtPost({ a: 'me' }); } catch (e) { /* réseau : on part de l'état lu au menu */ }
   if (!me || !me.entered || me.status !== 'in') { RTC.on = false; setTimeout(() => showMenu('rt'), 50); return T('Course indisponible : réessaie depuis le menu.', 'Race unavailable: try again from the menu.'); }
-  RTC.start = rtStart(RTC.id, me.kit || undefined); // état officiel au départ (même calcul que le serveur), pris avant tout pas de jeu
+  RTC.start = rtStart(RTC.id, me.kit || undefined, NET.me ? rtSeed(NET.me.id) : 0); // état officiel au départ (même calcul que le serveur), pris avant tout pas de jeu
   RTC.sorders = (me.orders || []).map(o => [o.t, o.kind, o.data]); rtJLoad(me);
   rtResync(me.state);
   if (!$('rtCount')) { const d = document.createElement('div'); d.id = 'rtCount'; document.body.appendChild(d); }
@@ -8271,14 +8272,16 @@ const RT_KEEP = new Set(['name', 'replay', 'isPlayer', 'skill', 'every', 'hyst',
 function rtResync(st) {
   const base = st || RTC.start, tNow = Math.max(0, Math.floor(rtNow() / RT_STEP) * RT_STEP);
   const ords = RTC.sorders.concat(RTC.out.map(o => [o.lt, o.kind, o.data]), RTC.cLast ? [[RTC.cLast.lt, 'c', RTC.cLast.data]] : []).filter(o => o[0] >= base.t).sort((a, b) => a[0] - b[0]);
-  const s = tNow > base.t ? rtAdvance(RTC.id, base, ords, tNow).state : base, dh = player.dispHdg, moved = gameT > 0;
+  const s = tNow > base.t ? rtAdvance(RTC.id, base, ords, tNow).state : base, dh = player.dispHdg, moved = gameT > 0, p0 = moved && st ? [player.lat, player.lon, gameT] : null;
   for (const [k, v] of Object.entries(JSON.parse(JSON.stringify(s.b)))) if (!RT_KEEP.has(k)) player[k] = v;
+  // écart entre le bateau du jeu et celui du serveur au recalage (mètres) : gardé pour le suivi (F8) et les tests
+  if (p0) { RTC.drift = gcDist(p0[0], p0[1], player.lat, player.lon) * 1852; (RTC.drifts || (RTC.drifts = [])).push([Math.round(s.t), Math.round(RTC.drift * 10) / 10, Math.round(s.t - p0[2])]); if (RTC.drifts.length > 50) RTC.drifts.shift(); }
   if (moved && dh !== undefined) player.dispHdg = dh; // le cap affiché rejoint le nouveau en douceur
   gameT = s.t; DAILY.K = s.K; DAILY.lastCtl = JSON.stringify(ctlOf(player));
 }
 function rtKitChosen(K) {
   if (rtNow() >= 0) return;
-  RTC.start = rtStart(RTC.id, K); rtResync(null);
+  RTC.start = rtStart(RTC.id, K, NET.me ? rtSeed(NET.me.id) : 0); rtResync(null);
   rtPost({ a: 'kit', kit: K }).then(() => toast(T('Garde-robe enregistrée', 'Sail wardrobe saved'), 2000)).catch(e => toast(e.message, 4000));
 }
 
@@ -10049,7 +10052,7 @@ window.__ENGINE = {
   // course en temps réel : voir rtStart / rtAdvance
   rtVersion: RT_VER, rtStep: RT_STEP, rtRaces: () => Object.keys(RT_RACES),
   rtInfo: id => { const r = RT_RACES[id]; if (!r) return null; const c = COURSES[r.course]; return { ...r, nm: c.nm, name: c.name, start: c.start, finish: c.marks.at(-1) }; },
-  rtStart: (id, kit) => rtStart(id, kit), rtAdvance: (id, st, orders, tTo) => rtAdvance(id, st, orders, tTo),
+  rtStart: (id, kit, seed) => rtStart(id, kit, seed), rtSeed: pid => rtSeed(pid), rtAdvance: (id, st, orders, tTo) => rtAdvance(id, st, orders, tTo),
   // terres du parcours pour la carto live (scripts/build-live.js) : polygones qui touchent la zone, îles échantillonnées
   rtLand(id) { const r = rtSetup(id), c = COURSES[r.course], [la0, la1, lo0, lo1] = c.box, m = 1.5, inB = (la, lo) => la > la0 - m && la < la1 + m && lo > lo0 - m && lo < lo1 + m, q = v => Math.round(v * 1000) / 1000;
     const near = (la, lo) => la > la0 - 4 && la < la1 + 4 && lo > lo0 - 4 && lo < lo1 + 4; // points lointains retirés : hors de la carte, ils n'ont pas besoin d'être exacts

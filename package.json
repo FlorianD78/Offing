@@ -10,7 +10,9 @@
   "scripts": {
     "test": "node scripts/check-engine.js && node scripts/test-api.js && node scripts/test-race.js",
     "dev": "vercel dev",
-    "local": "node scripts/local-server.js"
+    "local": "node scripts/local-server.js",
+    "rehearsal": "node scripts/rehearsal.js",
+    "loadtest": "node scripts/loadtest.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.49.0",
