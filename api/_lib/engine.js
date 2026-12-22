@@ -92,6 +92,7 @@ function loadEngine(htmlPath) {
    Les require sont écrits en clair pour que Vercel embarque les fichiers. */
 const FROZEN = {
   // la ligne de chaque version figée est ajoutée par scripts/rt-freeze.js
+  1: () => require('./rt/engine-v1.js'),
 };
 const RT_ENGINES = new Map();
 function loadRtEngine(ver) {

@@ -39,12 +39,12 @@ const ctl = (mode, v, extra) => [mode, v, 0.25, 1, 1, 1, 0, 0, 0, -0.1, 0.5, 1, 
 const R = G(`(() => { rtSetup('${RACE}'); const s0 = rtStart('${RACE}'), b = rtBoat(s0); b.t = 0;
   const dest = COURSE.marks[COURSE.marks.length - 1], st = makeRouteState(dest, b, false, null); let x, n = 0; while ((x = routeStep(st)) === null && ++n < 5000);
   return flatNodes(st.best).map(n => ({ t: n.t, lat: n.lat, lon: n.lon, twa: n.twa })); })()`);
-function journalPlan(lv) { // points du journal comme « Appliquer le routage » dans le jeu, compilés en ordres du serveur
-  return G(`(() => { const id = '${RACE}', s0 = rtStart(id), b0 = rtBoat(s0); let side = Math.sign(norm180(wind(b0.lat, b0.lon, 0).twd - b0.hdg)) || 1;
-    const comp = pts => { const out = []; let sd = side; pts.forEach(p => { const c = v => ['twa', v, 0.25, 1, 1, 1, 0, 0, 0, -0.1, 0.5, 1, 0, 2, ${lv}];
-      if (Math.sign(p.v) !== sd) { out.push([p.t, 'c', c(-p.v)]); out.push([p.t, 'm', { type: 'turn', toTwa: p.v }]); } else out.push([p.t, 'c', c(p.v)]); sd = Math.sign(p.v); }); return out; };
+function journalPlan(lv, kit) { // « Appliquer le routage » du jeu, avec la garde-robe du joueur : points à l'endroit, compilés comme dans le jeu (armés à l'enregistrement)
+  return G(`(() => { const id = '${RACE}', s0 = rtStart(id, ${kit ? JSON.stringify(kit) : 'undefined'});
+    const comp = (pts, arm) => [[arm, 'p', { r: 1 }]].concat(pts.map(p => [arm, 'p', { la: p.la, lo: p.lo, h: p.h, tl: Math.round(Math.max(p.t, arm) + 6 * 3600),
+      o: [['c', [p.mode === 'fin' ? 'cap' : p.mode, p.v, 0.25, 1, 1, 1, 0, 0, 0, -0.1, 0.5, 1, 0, 2, ${lv}]]], ...(p.mode === 'fin' ? { go: [COURSE.marks[COURSE.marks.length - 1].lat, COURSE.marks[COURSE.marks.length - 1].lon] } : {}) }]));
     const g = rtJGenInit(${JSON.stringify(R)}, s0, 60); g.id = id; g.st0t = 0; let n = 0; while (!g.done && n++ < 2000) rtJGenStep(g, comp);
-    return comp(g.pts); })()`);
+    return comp(g.pts, 0); })()`);
 }
 // bot en direct : depuis sa dernière position connue, vise la route 15 nm devant et en tire l'angle au vent
 function liveDecision(st, t) {
@@ -74,12 +74,12 @@ function liveDecision(st, t) {
   const ins = []; for (const X of P) { const m = (await post(X, { a: 'me' })).json; if (m.status === 'in') ins.push(X); }
   const role = {}; ins.forEach((X, i) => { role[X.id] = i % 3 === 0 ? 'live' : i % 3 === 1 ? 'journal' : 'absent'; });
   const takeOver = ins.filter((X, i) => role[X.id] === 'journal' && i % 5 === 1).slice(0, 10).map(X => X.id), spammer = ins.find(X => role[X.id] === 'live');
-  const plans = { 0: journalPlan(0), 1: journalPlan(1), '-1': journalPlan(-1) };
+  const plans = {}, planOf = (lv, kit) => plans[lv + '|' + kit] || (plans[lv + '|' + kit] = journalPlan(lv, kit ? JSON.parse(kit) : null));
   at(-3600);
-  let jn = 0; for (const [i, X] of ins.entries()) if (role[X.id] === 'journal') { const lv = i % 7 === 1 ? 1 : i % 7 === 4 ? -1 : 0; X.lv = lv; const r = await post(X, { a: 'journal', pts: plans[lv] }); assert.equal(r.status, 200, JSON.stringify(r.json)); jn++; }
+  let jn = 0; for (const [i, X] of ins.entries()) if (role[X.id] === 'journal') { const lv = i % 7 === 1 ? 1 : i % 7 === 4 ? -1 : 0; X.lv = lv; const e = mem._rt.entries.find(e => e.player_id === X.id); const r = await post(X, { a: 'journal', pts: planOf(lv, e.kit ? JSON.stringify(e.kit) : '') }); assert.equal(r.status, 200, JSON.stringify(r.json)); jn++; }
   // les bots en direct règlent leur angle avant le départ (appliqué au départ)
   for (const X of ins) if (role[X.id] === 'live') { const r = await post(X, { a: 'order', o: ['c', ctl('twa', R[1].twa > 0 ? 45 : -45)] }); assert.equal(r.status, 200); X.next = 1800 + Math.floor(rnd() * 3600); }
-  console.log(`✅ avant le départ : ${jn} journaux enregistrés (${plans[0].length} ordres chacun), ${ins.filter(X => role[X.id] === 'live').length} bots en direct réglés`);
+  console.log(`✅ avant le départ : ${jn} journaux enregistrés (${Object.keys(plans).length} routages différents, ≈ ${Object.values(plans)[0].length} ordres chacun), ${ins.filter(X => role[X.id] === 'live').length} bots en direct réglés`);
 
   // ---- course : calcul toutes les 5 min simulées ----
   const ticks = [], stats = { orders: 0, refused: 0, spam429: 0, live: 0 }; let maxFleet = 0, closedAt = null, lastTick = null;

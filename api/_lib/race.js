@@ -17,8 +17,18 @@ const int = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
 const onlyKeys = (o, keys) => Object.keys(o).every(k => keys.includes(k));
 
 // Un ordre = [genre, données] : 'c' réglages (même tableau que le journal du jeu, ctlOf, + mode jeu fermé et niveau de perf pour le journal), 'm' manœuvre, 'x' annulation de la dernière manœuvre
-function checkOrder(kind, data) {
+function checkOrder(kind, data, inP) {
   if (kind === 'x') return null;
+  if (kind === 'p' && !inP) { // point du journal déclenché à l'endroit : { r: 1 } vide la file ; { la, lo, h, tl, o: [[c|m, données], …] } arme un point
+    const p = data;
+    if (!p || typeof p !== 'object' || Array.isArray(p) || !onlyKeys(p, ['r', 'la', 'lo', 'h', 'tl', 'o', 'go'])) throw new HttpError(400, 'point invalide');
+    if (p.r !== undefined && p.r !== 1) throw new HttpError(400, 'point invalide');
+    if (p.la === undefined) { if (p.r !== 1 || p.lo !== undefined || p.o !== undefined) throw new HttpError(400, 'point invalide'); return p; }
+    if (!num(p.la, -90, 90) || !num(p.lo, -180, 180) || !num(p.h, 0, 360) || !int(p.tl, 0, 30 * 86400) || !Array.isArray(p.o) || p.o.length < 1 || p.o.length > 3) throw new HttpError(400, 'point invalide');
+    if (p.go !== undefined && !(Array.isArray(p.go) && p.go.length === 2 && num(p.go[0], -90, 90) && num(p.go[1], -180, 180))) throw new HttpError(400, 'point invalide');
+    p.o.forEach(x => { if (!Array.isArray(x) || x.length !== 2 || !['c', 'm'].includes(x[0])) throw new HttpError(400, 'point invalide'); checkOrder(x[0], x[1], true); });
+    return p;
+  }
   if (kind === 'c') {
     const c = data;
     if (!Array.isArray(c) || ![9, 12, 13, 15].includes(c.length)) throw new HttpError(400, 'réglages invalides');

@@ -78,7 +78,7 @@ module.exports = handler(['GET', 'POST'], async (req, res) => {
   }
   if (a === 'order') {
     if (race.status === 'closed') throw new HttpError(409, 'course terminée');
-    if (!Array.isArray(b.o) || b.o.length !== 2) throw new HttpError(400, 'ordre invalide');
+    if (!Array.isArray(b.o) || b.o.length !== 2 || b.o[0] === 'p') throw new HttpError(400, 'ordre invalide'); // les points à l'endroit passent par le journal
     const data = checkOrder(b.o[0], b.o[1]), at = Math.max(0, t); // avant le départ : appliqué au départ
     const r = await db().rtOrder(race.id, p.id, at, b.o[0], data, iso);
     if (!r.ok) { res.setHeader('retry-after', String(r.retry)); throw Object.assign(new HttpError(429, `trop d'ordres : réessaie dans ${r.retry} s`), { retry: r.retry }); }

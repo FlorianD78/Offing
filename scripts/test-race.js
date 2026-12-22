@@ -71,7 +71,16 @@ const ctl = (mode, v) => [mode, v, 0.25, 1, 1, 1, 0, 0, 0, -0.1, 0.5, 1, 0];
   r = await post({ a: 'journal', ...as(C), pts: J }); assert.equal(r.status, 429);
   r = await post({ a: 'journal', ...as(C), pts: [[10, 'c', ctl('twa', -50)], [5, 'x', null]] }); assert.equal(r.status, 400, 'points dans le désordre');
   r = await post({ a: 'journal', ...as(C), pts: Array.from({ length: 201 }, (_, i) => [i, 'x', null]) }); assert.equal(r.status, 400);
-  console.log('✅ journal : enregistré, 30 s entre deux envois, 200 points au plus');
+  // points à l'endroit : validation stricte, réservés au journal
+  const pt = (x) => [0, 'p', x], c15 = ctl('twa', 80).concat([1, 0]);
+  for (const bad of [{ r: 2 }, { la: 48, lo: -5, h: 180, tl: 7200, o: [] }, { la: 91, lo: -5, h: 180, tl: 7200, o: [['c', c15]] }, { la: 48, lo: -5, h: 180, tl: 7200, o: [['x', null]] },
+    { la: 48, lo: -5, h: 180, tl: 7200, o: [['c', c15]], hack: 1 }, { la: 48, lo: -5, h: 180, tl: 7200, o: [['c', c15]], go: [1] }, { la: 48, lo: -5, h: 180, tl: 7200, o: [['p', { r: 1 }]] }]) {
+    at(-3600 + 31 * (1 + Math.random())); r = await post({ a: 'journal', ...as(B), pts: [pt(bad)] }); assert.equal(r.status, 400, JSON.stringify(bad));
+  }
+  r = await post({ a: 'order', ...as(B), o: ['p', { r: 1 }] }); assert.equal(r.status, 400, 'point à l\'endroit hors journal');
+  at(-3600 + 200); r = await post({ a: 'journal', ...as(B), pts: [pt({ r: 1 }), pt({ la: 48.2, lo: -4.9, h: 200, tl: 7200, o: [['c', c15]], go: [43.43, -8.42] })] }); assert.equal(r.status, 200, JSON.stringify(r.json));
+  r = await post({ a: 'journal', ...as(B), pts: [] }); at(-3600 + 240); r = await post({ a: 'journal', ...as(B), pts: [pt({ r: 1 })] }); assert.equal(r.status, 200);
+  console.log('✅ journal : enregistré, 30 s entre deux envois, 200 points au plus ; points à l\'endroit validés (7 refus), réservés au journal');
 
   // ---- départ ----
   at(10); r = await post({ a: 'join', ...as(F) }); assert.equal(r.status, 409, 'inscriptions fermées après le départ');
@@ -84,7 +93,7 @@ const ctl = (mode, v) => [mode, v, 0.25, 1, 1, 1, 0, 0, 0, -0.1, 0.5, 1, 0];
   // le calcul par tranches via la base = le moteur appelé d'un seul tenant
   const mc = await post({ a: 'me', ...as(C) }), direct = E.rtAdvance(RACE, E.rtStart(RACE, undefined, E.rtSeed(C.id)), J, 2 * 3600);
   assert.equal(mc.json.state.t, 2 * 3600); assert.equal(JSON.stringify(mc.json.state), JSON.stringify(direct.state));
-  const mb = await post({ a: 'me', ...as(B) }), db_ = E.rtAdvance(RACE, E.rtStart(RACE, KIT5, E.rtSeed(B.id)), [[0, 'c', ctl('twa', -50)]], 2 * 3600);
+  const mb = await post({ a: 'me', ...as(B) }), db_ = E.rtAdvance(RACE, E.rtStart(RACE, KIT5, E.rtSeed(B.id)), [[0, 'c', ctl('twa', -50)], [0, 'p', { r: 1 }]], 2 * 3600); // + journal vidé avant le départ
   assert.equal(JSON.stringify(mb.json.state), JSON.stringify(db_.state), 'garde-robe et ordre d\'avant le départ appliqués');
   assert.equal(mem._rt.states.get(RACE + '|' + C.id).trace.length, direct.trace.length);
   console.log(`✅ calcul : 2 tranches = moteur d'un seul tenant (${direct.state.b.log.toFixed(1)} nm en 2 h), calcul relancé sans effet`);

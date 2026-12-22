@@ -38,7 +38,7 @@ if (fv.log.eng === E.version) {
 // course temps réel : même résultat en un seul calcul et par tranches de 5 min ; empreinte figée tant que RT_VER ne change pas
 const fr = require('./fixtures/rt-ref.json');
 if (fr.ver === E.rtVersion) {
-  const t4 = Date.now(), s0 = E.rtStart(fr.race), tS = Date.now() - t4, full = E.rtAdvance(fr.race, s0, fr.orders, fr.tTo), b = full.state.b, x = fr.expect;
+  const t4 = Date.now(), s0 = E.rtStart(fr.race, undefined, fr.seed || 0), tS = Date.now() - t4, full = E.rtAdvance(fr.race, s0, fr.orders, fr.tTo), b = full.state.b, x = fr.expect;
   const okF = full.state.t === x.t && b.lat === x.lat && b.lon === x.lon && b.log === x.log && full.finished === x.finished && full.T === x.T && full.trace.length === x.trace; ok = ok && okF;
   console.log(`${okF ? '✅' : '❌'} course temps réel ${fr.race} (moteur v${E.rtVersion}) : ${(b.log).toFixed(1)} nm en ${(x.t / 3600).toFixed(0)} h${okF ? '' : ` — empreinte différente : la physique ou la météo de la course a changé, incrémenter RT_VER (jamais pendant une édition) puis node scripts/rt-fixture.js`}`);
   let s = s0, n = 0; const t5 = Date.now();
@@ -57,6 +57,12 @@ if (fr.ver === E.rtVersion) {
   const okO = dH > dL && dR < dH && dP < dH && cape.cape && !cape.grounded && wreck.grounded && h1[1] > 0 && h1[0] === h2[0]; ok = ok && okO;
   console.log(`${okO ? '✅' : '❌'} jeu fermé : journal ${(dH / dL * 100 - 100).toFixed(1)} % vs jeu ouvert, routage appliqué ${(dR / dH * 100 - 100).toFixed(1)} %, prudent ${(dP / dH * 100 - 100).toFixed(1)} %, attaque ${(h1[0] / dH * 100 - 100).toFixed(1)} % ; cape avant la côte ; attaque → ${h1[1]} incidents, identiques d'un calcul à l'autre`);
 } else console.log(`ℹ️  fixture temps réel en v${fr.ver}, moteur de course en v${E.rtVersion} : node scripts/rt-fixture.js`);
+// moteurs de course figés (api/_lib/rt) : celui de la version de la fixture doit donner exactement la même empreinte
+{ const { loadRtEngine, frozenVersions } = require('../api/_lib/engine'), F = frozenVersions();
+  for (const v of F) { if (v !== fr.ver) continue; const Ef = loadRtEngine(v), r = Ef.rtAdvance(fr.race, Ef.rtStart(fr.race, undefined, fr.seed || 0), fr.orders, fr.tTo), b = r.state.b, x = fr.expect;
+    const okZ = Ef.rtVersion === v && b.lat === x.lat && b.lon === x.lon && b.log === x.log && r.trace.length === x.trace; ok = ok && okZ;
+    console.log(`${okZ ? '✅' : '❌'} moteur de course v${v} figé : ${okZ ? 'même empreinte que la fixture' : 'empreinte différente'}${E.rtVersion === v ? ' (et que le jeu publié)' : ` ; le jeu publié est en v${E.rtVersion}`}`); }
+  if (!F.includes(E.rtVersion)) console.log(`ℹ️  moteur de course v${E.rtVersion} pas encore figé : npm run rt:freeze avant d'ouvrir une vraie course`); }
 let bad = false;
 try { E.serverReplay({ ...fx.log, eng: E.version + 1 }, fx.log.day); bad = true; } catch (e) { /* attendu */ }
 if (bad) { console.log('❌ un journal d\'une autre version a été accepté'); process.exit(1); }
