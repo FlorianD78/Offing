@@ -10,7 +10,7 @@ const { setDb } = require('../api/_lib/db');
 const { loadRtEngine, loadEngine } = require('../api/_lib/engine');
 const mem = require('./memdb').memDb(); setDb(mem);
 const N = +process.argv[2] || 2000, HOURS = +process.argv[3] || 3;
-const E = loadRtEngine(loadEngine().rtVersion), RACE = E.rtRaces()[0], START = Date.parse('2027-01-15T19:00:00Z');
+const E = loadRtEngine(loadEngine().rtVersion), RACE = E.rtRaces()[0], START = Date.parse('2027-01-04T20:00:00Z');
 const at = (s) => { process.env.TEST_NOW = new Date(START + s * 1000).toISOString(); };
 mem._rtRace({ id: RACE, course: 'corogne', cls: 'imoca', ver: E.rtVersion, start_at: new Date(START).toISOString(), closes_at: new Date(START + 48 * 3600_000).toISOString(), places: N });
 async function call(file, { method = 'GET', body, query = {}, headers = {} } = {}) {

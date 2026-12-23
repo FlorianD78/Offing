@@ -97,7 +97,7 @@ return {
     for (const x of JSON.parse(JSON.stringify(rows))) { const k = id + '|' + x.p, cur = rt.states.get(k);
       if (cur && cur.t >= x.t) continue;
       rt.states.set(k, { race_id: id, player_id: x.p, t: x.t, state: x.s, finished: !!x.f, finish_s: x.T ?? null, pens: x.pens || 0, dtf: x.d, trace: (cur ? cur.trace : []).concat(x.tr || []) }); n++; }
-    const f = rt.fleet.get(id); if (!f || f.t < t) rt.fleet.set(id, { t, at: now, boats: JSON.parse(JSON.stringify(fleet)) });
+    const f = rt.fleet.get(id); if (!f || f.t <= t) rt.fleet.set(id, { t, at: now, boats: JSON.parse(JSON.stringify(fleet)) });
     const r = rt.races.get(id); r.tick_until = null; if (status) r.status = status;
     return n;
   },
@@ -113,6 +113,8 @@ return {
   // tests : crée une course, lit l'état brut
   _rtRace(r) { rt.races.set(r.id, { places: 150, status: 'open', closes_at: null, tick_until: null, ...r }); },
   _rt: rt,
+  _name(id) { const p = players.get(id); return p ? p.name : null; },
+  _badge(id) { const p = players.get(id); return p ? p.badge : null; },
 };
 function rtE(id, player) { return rt.entries.find(x => x.race_id === id && x.player_id === player); }
 function rtOpen(id, now) { const r = rt.races.get(id); if (!r) throw new HttpError(404, 'course inconnue'); if (r.status !== 'open' || new Date(now) >= new Date(r.start_at)) throw new HttpError(409, 'inscriptions fermées'); return r; }

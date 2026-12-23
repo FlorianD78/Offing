@@ -37,6 +37,8 @@ const RACE = new URLSearchParams(location.search).get('race') || 'brest-corogne-
 const $ = id => document.getElementById(id), cv = $('cv'), g = cv.getContext('2d');
 const S = { info: null, infoAt: 0, fleet: null, fleetAt: 0, land: null, sel: null, tr: null, q: '', view: null, drag: null, shown: [] };
 const col = n => { let h = 7; for (const c of String(n)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return `hsl(${h % 360},75%,62%)`; };
+// podium : les 3 premiers arrivés (l'ordre d'arrivée est définitif, tout le monde part à la même heure)
+const med = b => b.T != null && b.r <= 3 ? ['🥇', '🥈', '🥉'][b.r - 1] : '';
 const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const dur = s => { s = Math.max(0, Math.round(s)); const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); return d ? `${d} j ${h} h ${String(m).padStart(2, '0')}` : `${h} h ${String(m).padStart(2, '0')}`; };
 const left = s => { s = Math.max(0, Math.round(s)); const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), x = s % 60, p = v => String(v).padStart(2, '0'); return d ? `${d} j ${h} h ${p(m)}` : `${p(h)}:${p(m)}:${p(x)}`; };
@@ -69,13 +71,13 @@ function draw() {
   B.forEach(b => { if (!b.tl || !b.tl.length) return; g.strokeStyle = b.c; g.globalAlpha = 0.4; g.lineWidth = 1; g.beginPath(); b.tl.forEach((p, i) => i ? g.lineTo(X(p[1]), Y(p[0])) : g.moveTo(X(p[1]), Y(p[0]))); g.lineTo(X(b.lo), Y(b.la)); g.stroke(); g.globalAlpha = 1; });
   B.forEach(b => { const x = X(b.lo), y = Y(b.la), sel = b.n === S.sel; g.fillStyle = b.c; g.beginPath(); g.arc(x, y, sel ? 5 : 3.2, 0, 7); g.fill(); if (sel) { g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.stroke(); }
     if (b.T == null) { g.strokeStyle = b.c; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x, y); const h = b.h * D2R; g.lineTo(x + Math.sin(h) * 9, y - Math.cos(h) * 9); g.stroke(); } });
-  g.font = '600 11px Inter,sans-serif'; g.fillStyle = '#fff'; B.forEach(b => { if (b.r <= 3 || b.n === S.sel) g.fillText(`${b.r}. ${b.n}`, X(b.lo) + 7, Y(b.la) - 6); });
+  g.font = '600 11px Inter,sans-serif'; g.fillStyle = '#fff'; B.forEach(b => { if (b.r <= 3 || b.n === S.sel) g.fillText(`${med(b) || b.r + '.'} ${b.n}`, X(b.lo) + 7, Y(b.la) - 6); });
 }
 function list() {
   const el = $('list'), B = boats().filter(b => !S.q || b.n.toLowerCase().includes(S.q)); if (!S.fleet) return;
   if (!B.length) { el.innerHTML = `<p class="empty">${S.fleet.boats.length ? 'Aucun skipper à ce nom.' : 'Les positions arrivent au premier calcul du serveur, 5 min après le départ.'}</p>`; return; }
   const lead = Math.min(...boats().filter(b => b.T == null).map(b => b.d), Infinity);
-  el.innerHTML = B.map(b => `<div class="row${b.n === S.sel ? ' sel' : ''}" data-n="${esc(b.n)}"><span class="r">${b.r}.</span><span class="d" style="background:${b.c}"></span><span>${esc(b.n)}</span><span class="v">${b.T != null ? '🏁 ' + dur(b.T) : (b.d === lead ? b.d.toFixed(0) + ' nm' : '+' + (b.d - lead).toFixed(1) + ' nm')} · ${b.T != null ? '' : b.s.toFixed(1) + ' nd'}</span></div>`).join('');
+  el.innerHTML = B.map(b => `<div class="row${b.n === S.sel ? ' sel' : ''}" data-n="${esc(b.n)}"><span class="r">${med(b) || b.r + '.'}</span><span class="d" style="background:${b.c}"></span><span>${esc(b.n)}</span><span class="v">${b.T != null ? '🏁 ' + dur(b.T) : (b.d === lead ? b.d.toFixed(0) + ' nm' : '+' + (b.d - lead).toFixed(1) + ' nm')} · ${b.T != null ? '' : b.s.toFixed(1) + ' nd'}</span></div>`).join('');
   el.querySelectorAll('.row').forEach(r => r.onclick = () => select(r.dataset.n, true));
 }
 function header() {
@@ -87,8 +89,9 @@ function header() {
   const age = S.fleet && S.fleet.at ? Math.round((Date.now() - Date.parse(S.fleet.at)) / 60000) : null;
   $('age').textContent = age === null ? '' : `positions calculées il y a ${age} min`;
   const sel = S.sel && boats().find(b => b.n === S.sel);
-  $('info').innerHTML = sel ? `<b>${sel.r}. ${esc(sel.n)}</b> · ${sel.T != null ? 'arrivé en ' + dur(sel.T) : `${sel.s.toFixed(1)} nd · cap ${sel.h}° · ${sel.d.toFixed(1)} nm du but`}`
-    : t < 0 ? `<b>${I.entered}</b> / ${I.places} inscrits · départ le ${new Date(I.startAt).toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}`
+  $('info').innerHTML = sel ? `<b>${med(sel) || sel.r + '.'} ${esc(sel.n)}</b> · ${sel.T != null ? 'arrivé en ' + dur(sel.T) : `${sel.s.toFixed(1)} nd · cap ${sel.h}° · ${sel.d.toFixed(1)} nm du but`}`
+    : I.status === 'closed' ? `🏆 Course terminée · podium récompensé · les <b>${S.fleet ? S.fleet.boats.length : I.entered}</b> partants deviennent ⚓ Pionniers d'Offing`
+    : t < 0 ? `<b>${I.entered}</b> / ${I.places} inscrits · départ le ${new Date(I.startAt).toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })} · 🥇🥈🥉 podium récompensé, ⚓ titre de Pionnier pour tous les partants`
     : `<b>${S.fleet ? S.fleet.boats.length : I.entered}</b> IMOCA en course · ${I.nm} nm · trajectoire médiane en pointillé · clique un bateau pour sa trace`;
 }
 async function select(n, center) {
@@ -111,7 +114,7 @@ cv.addEventListener('pointermove', e => {
   if (S.drag) { S.view.cLon -= (e.clientX - S.drag.x) / S.view.z; S.view.cMy += (e.clientY - S.drag.y) / S.view.z; S.drag.x = e.clientX; S.drag.y = e.clientY; draw(); return; }
   const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, tip = $('tip'); let best = null, bd = 12;
   S.shown.forEach(b => { const d = Math.hypot(X(b.lo) - x, Y(b.la) - y); if (d < bd) { bd = d; best = b; } });
-  if (best) { tip.style.display = 'block'; tip.style.left = (x + 14) + 'px'; tip.style.top = (y + 10) + 'px'; tip.innerHTML = `<b>${best.r}. ${esc(best.n)}</b> · ${best.T != null ? '🏁 ' + dur(best.T) : best.s.toFixed(1) + ' nd · ' + best.d.toFixed(1) + ' nm'}`; } else tip.style.display = 'none';
+  if (best) { tip.style.display = 'block'; tip.style.left = (x + 14) + 'px'; tip.style.top = (y + 10) + 'px'; tip.innerHTML = `<b>${med(best) || best.r + "."} ${esc(best.n)}</b> · ${best.T != null ? '🏁 ' + dur(best.T) : best.s.toFixed(1) + ' nd · ' + best.d.toFixed(1) + ' nm'}`; } else tip.style.display = 'none';
 });
 cv.addEventListener('pointerup', e => {
   const moved = S.drag && Math.hypot(e.clientX - S.drag.sx, e.clientY - S.drag.sy) > 4; S.drag = null; cv.style.cursor = 'grab'; if (moved) return;

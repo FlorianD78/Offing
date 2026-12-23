@@ -8,7 +8,7 @@
 const { authOk, handler, HttpError, UUID_RE } = require('./_lib/util');
 const { db } = require('./_lib/db');
 const { loadRtEngine } = require('./_lib/engine');
-const { clock, raceT, checkOrder, checkJournal, tick } = require('./_lib/race');
+const { clock, raceT, checkOrder, checkJournal, tick, award } = require('./_lib/race');
 
 async function raceOf(id) {
   const race = await db().rtRace(String(id || ''));
@@ -92,9 +92,9 @@ module.exports = handler(['GET', 'POST'], async (req, res) => {
     return { ok: true, from };
   }
   if (a === 'me') {
-    const m = await db().rtMe(race.id, p.id);
-    if (!m) return { entered: false, now: iso, t };
-    return { entered: true, status: m.status, pos: m.pos, kit: m.kit, journal: m.journal, blockedUntil: m.blocked_until, state: m.state, finished: m.finished, finishS: m.finish_s, orders: m.orders, now: iso, t };
+    const m = await db().rtMe(race.id, p.id), closed = race.status === 'closed', aw = closed ? await award(db(), race, p.name) : null; // récompense : rang final, ligne fermée
+    if (!m) return { entered: false, now: iso, t, closed, award: aw };
+    return { entered: true, status: m.status, pos: m.pos, kit: m.kit, journal: m.journal, blockedUntil: m.blocked_until, state: m.state, finished: m.finished, finishS: m.finish_s, orders: m.orders, now: iso, t, closed, award: aw };
   }
   throw new HttpError(400, 'action inconnue');
 });

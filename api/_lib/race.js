@@ -121,4 +121,19 @@ async function tick(E, db, raceId, d = clock()) {
   return { race: raceId, t: H, boats: boats.length, advanced: done, behind, errors, status: status || race.status, ms: Date.now() - t0 };
 }
 
-module.exports = { RT, clock, raceT, checkOrder, checkJournal, nm, rankFleet, tick };
+// ---- Récompenses, une fois la ligne fermée : rang au classement final (flotte) ; tout bateau classé (inscrit au départ) est « pionnier » ----
+const RT_TITLES = { rt1_pion: ['brest-corogne-1', 0], rt1_1: ['brest-corogne-1', 1], rt1_2: ['brest-corogne-1', 2], rt1_3: ['brest-corogne-1', 3] };
+async function award(db, race, name) {
+  if (!race || race.status !== 'closed') return null;
+  const f = await db.rtFleet(race.id), boats = f && f.boats ? (Array.isArray(f.boats) ? f.boats : f.boats.boats || []) : [];
+  const b = boats.find(x => x.n === name); if (!b) return null;
+  return { r: b.r, n: boats.length, fin: b.T != null };
+}
+// titre d'une course temps réel : accordé seulement si le classement final le dit (podium : arrivé et dans les 3 premiers)
+async function titleOK(db, id, name) {
+  const k = RT_TITLES[id]; if (!k) return true;
+  const a = await award(db, await db.rtRace(k[0]), name); if (!a) return false;
+  return k[1] === 0 || (a.fin && a.r === k[1]);
+}
+
+module.exports = { RT, RT_TITLES, clock, raceT, checkOrder, checkJournal, nm, rankFleet, tick, award, titleOK };

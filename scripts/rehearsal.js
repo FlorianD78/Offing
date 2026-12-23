@@ -19,7 +19,7 @@ const PLACES = +process.argv[2] || 150, N = PLACES + 10, T_ALL = Date.now();
 const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
 const SB = makeSandbox(scriptOf(html).replace("'use strict';", "'use strict'; window.__G = s => eval(s);")), G = SB.__G;
 const E = loadRtEngine(SB.__ENGINE.rtVersion), RACE = E.rtRaces()[0];
-const START = Date.parse('2027-01-15T19:00:00Z'), CLOSE = START + 48 * 3600_000;
+const START = Date.parse('2027-01-04T20:00:00Z'), CLOSE = START + 42 * 3600_000;
 const at = (s) => { process.env.TEST_NOW = new Date(START + s * 1000).toISOString(); };
 mem._rtRace({ id: RACE, course: 'corogne', cls: 'imoca', ver: E.rtVersion, start_at: new Date(START).toISOString(), closes_at: new Date(CLOSE).toISOString(), places: PLACES });
 

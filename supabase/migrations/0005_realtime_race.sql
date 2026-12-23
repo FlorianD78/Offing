@@ -205,16 +205,16 @@ begin
     where s.t < excluded.t;            -- jamais de retour en arrière ni de trace en double
   get diagnostics n = row_count;
   insert into rt_fleet (race_id, t, at, boats) values (p_race, p_t, p_now, p_fleet)
-    on conflict (race_id) do update set t = excluded.t, at = excluded.at, boats = excluded.boats where rt_fleet.t < excluded.t;
+    on conflict (race_id) do update set t = excluded.t, at = excluded.at, boats = excluded.boats where rt_fleet.t <= excluded.t;
   update rt_races set tick_until = null, status = coalesce(p_status, status) where id = p_race;
   return n;
 end $$;
 
 revoke execute on function public.rt_join, public.rt_leave, public.rt_order, public.rt_journal, public.rt_tick_begin, public.rt_save from public, anon, authenticated;
 
--- ---- Première édition. start_at = 20 h (Paris) le jour de la course ; la date est à fixer, avec la même date dans RT_RACES du jeu ----
+-- ---- Première édition. départ le lundi 4 janvier 2027 à 21 h (Paris), même jour que RT_RACES du jeu ; fermeture 42 h plus tard ----
 insert into public.rt_races (id, course, cls, ver, start_at, closes_at, places)
-values ('brest-corogne-1', 'corogne', 'imoca', 1, '2027-01-15 19:00:00+00', '2027-01-17 19:00:00+00', 150)
+values ('brest-corogne-1', 'corogne', 'imoca', 1, '2027-01-04 20:00:00+00', '2027-01-06 14:00:00+00', 150)
 on conflict (id) do nothing;
 
 -- ---- Calcul toutes les 5 min, lancé par Supabase (sur l'offre Hobby, les tâches planifiées de Vercel ne tournent qu'une fois par jour) ----

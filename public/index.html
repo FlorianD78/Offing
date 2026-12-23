@@ -521,6 +521,7 @@ body.hud2.ckp.ckS #ckS,body.hud2.ckp.ckF #ckF,body.hud2.ckp.ckR #ckR{background:
 body.hud2.ckp #balP{bottom:124px}
 /* course en temps réel */
 .rtBox h3{margin:4px 0 2px}.rtSub{color:#a9c3d6;font-size:13px;margin:0 0 10px}.rtRow{display:flex;justify-content:space-between;gap:10px;font-size:14px;padding:3px 0}.rtRow span{color:#a9c3d6}
+.rtRew{margin:12px 0 0;padding:9px 11px;border:1px solid rgba(246,211,101,.28);border-radius:10px;background:rgba(246,211,101,.06)}.rtRew h4{margin:0 0 6px;font-size:13px;color:#f6d365}.rtRew div{display:flex;gap:9px;align-items:flex-start;font-size:12px;color:#c9dbe8;margin:4px 0}.rtRew .rwI{flex:none;min-width:54px;text-align:center}
 .rtBar{height:6px;background:rgba(255,255,255,.12);border-radius:3px;margin:6px 0 12px;overflow:hidden}.rtBar i{display:block;height:100%;background:#3d9bff;border-radius:3px}
 .mmnav .rtBtn{border-color:rgba(61,155,255,.55)}
 .rtOnly{display:none!important}body.rtOn .rtOnly{display:inline-flex!important}
@@ -5221,7 +5222,7 @@ COURSES.corogne = { id: 'corogne', rt: true, name: 'Brest → La Corogne', en: '
 { const c = COURSES.corogne; let d = 0, p = c.start; c.marks.forEach(m => { d += gcDist(p.lat, p.lon, m.lat, m.lon); p = m; }); c.nm = Math.round(d / 10) * 10; }
 const RT_VER = 1, RT_STEP = WSTEP;
 // day : date de la course (météo du jour de l'année) — à fixer avec l'annonce de l'édition
-const RT_RACES = { 'brest-corogne-1': { course: 'corogne', cls: 'imoca', ver: 1, day: '2027-01-15' } };
+const RT_RACES = { 'brest-corogne-1': { course: 'corogne', cls: 'imoca', ver: 1, day: '2027-01-04', h: 20 } }; // départ le lundi 4 janvier 2027 à 21 h (Paris) = 20 h UTC : saison de ce jour, nuit et brise thermique à la vraie heure
 const RT_SKIP = new Set(['vis', 'visSet', 'gRec', 'track', 'route', 'nextRoute', 'routeJob', 'daily', 'award', 'net', 'def']);
 const rtSnap = b => JSON.parse(JSON.stringify(b, (k, v) => (k !== '' && RT_SKIP.has(k)) || typeof v === 'function' ? undefined : v));
 let RT_SIG = null;
@@ -5520,7 +5521,8 @@ function setupMode(mode, courseId, restoring) {
   ISLANDS = mkIslands(mode === 'race' ? RACE_ISLANDS : TRAIN_ISLANDS);
   buildLandGrid(); buildMarkVis();
   if (!restoring) WX_DOY = doyOf(DAILY.on && mode === 'race' && (COURSE.coastal || DAILY.week) ? (DAILY.week || DAILY.day) : parisDay());
-  if (!restoring) { if (DAILY.on && (COURSE.coastal || DAILY.week) && mode === 'race') { const sd = DAILY.seed; WX_OFF = (sd % 90) * 86400 + ((sd >>> 8) % 24) * 3600; START_H = 9.5 + ((sd >>> 16) % 500) / 100 - COURSE.start.lon / 15; }
+  if (!restoring) { if (DAILY.on && (COURSE.coastal || DAILY.week) && mode === 'race') { const sd = DAILY.seed; WX_OFF = (sd % 90) * 86400 + ((sd >>> 8) % 24) * 3600; START_H = 9.5 + ((sd >>> 16) % 500) / 100 - COURSE.start.lon / 15;
+      if (COURSE.rt) { const rr = Object.values(RT_RACES).find(r => r.course === COURSE.id); if (rr && rr.h !== undefined) START_H = rr.h; } } // course temps réel : vraie heure de départ (UTC)
     // course solo (côtier, étape de tour ou grand large) : situation météo et heure de départ tirées au sort à chaque départ ; entraînement : météo fixe
     else { WX_OFF = mode === 'race' ? Math.floor(Math.random() * 90) * 86400 + Math.floor(Math.random() * 24) * 3600 : 0; START_H = mode === 'race' ? 9.5 + Math.random() * 5 - COURSE.start.lon / 15 : 13; } }
   if (mode === 'race') { active = boats.slice(); const mi = CLS.id !== 'imoca' && CLS.id !== 'o50';
@@ -7412,6 +7414,21 @@ const vgWins = () => { try { return JSON.parse(localStorage.getItem('offing_vgwi
 function vgNoteWins(r) { if (!NET.me || !r || !r.editions) return; setTimeout(() => { const P = loadProfile(); if (achCheck(P).length) saveProfile(P); }, 0); const w = r.editions.filter(e => e.podium.some(x => x.me && x.rank === 1)).map(e => e.ed), had = vgWins();
   if (!w.length || w.every(e => had.includes(e))) return; try { localStorage.setItem('offing_vgwins', JSON.stringify([...new Set(had.concat(w))])); } catch (e) {}
   toast(T('🏆 Vainqueur du Vendée Globe ! La livrée spéciale Vendée Globe est à toi.', '🏆 Vendée Globe winner! The special Vendée Globe livery is yours.'), 6000); }
+// course temps réel terminée : le serveur donne le rang final (rang, partants, arrivé ou non) → gardé sur l'appareil ; tout partant est « pionnier »
+const rtAws = () => { try { return JSON.parse(localStorage.getItem('offing_rtaw') || '{}'); } catch (e) { return {}; } };
+const rtAw = id => { const a = rtAws()[id]; return a && !a.no ? a : null; }, rtAwRank = id => { const a = rtAw(id); return a && a.fin ? a.r : 0; };
+function rtNoteAward(id, me) {
+  if (!me || !me.closed || rtAws()[id]) return; const A = rtAws(), aw = me.award; A[id] = aw ? { r: aw.r, n: aw.n, fin: !!aw.fin } : { no: 1 };
+  try { localStorage.setItem('offing_rtaw', JSON.stringify(A)); } catch (e) {} if (!aw) return;
+  const P = loadProfile(); if (achCheck(P, true).length) saveProfile(P);
+  toast(aw.fin && aw.r <= 3 ? T(`${['🥇', '🥈', '🥉'][aw.r - 1]} ${ord(aw.r)} de la course ! Titre, pavillon et titre de Pionnier d'Offing débloqués.`, `${['🥇', '🥈', '🥉'][aw.r - 1]} ${ord(aw.r)} in the race! Title, flag and the Offing pioneer title unlocked.`)
+    : T('⚓ Pionnier d\'Offing ! Titre et pavillon débloqués.', '⚓ Offing pioneer! Title and flag unlocked.'), 7000);
+}
+async function rtCheckAwards() { if (!NET.me) return;
+  for (const id in RT_RACES) { if (rtAws()[id]) continue; const k = 'offing_rtawq_' + id; let last = 0; try { last = +localStorage.getItem(k) || 0; } catch (e) {}
+    if (Date.now() - last < 6 * 3600e3) continue;
+    try { const I = await withTimeout(api(`race?a=info&race=${id}`), 12000); if (I.status !== 'closed') { try { localStorage.setItem(k, String(Date.now())); } catch (e) {} continue; }
+      rtNoteAward(id, await withTimeout(api('race', { race: id, id: NET.me.id, token: NET.me.token, a: 'me' }), 12000)); } catch (e) {} } }
 async function vgCheckWins() { if (!NET.me) return; try { vgNoteWins(await withTimeout(api(`leaderboard?vg=palmares&player=${NET.me.id}`), 12000)); } catch (e) {} }
 async function showVgBoard(kind) {
   MENU_VIEW = 'board'; const ed = vgEdition();
@@ -7750,7 +7767,7 @@ const lvBadge = (lv, stars = 0, big = false) => `<span class="lvB ${frameOf(lv)}
 // collection : [identifiant, niveau requis ou succès requis, nom fr, nom en]
 const COS_DEF = {
   finish: [['gloss', 0, 'Brillante', 'Gloss'], ['satin', 3, 'Satinée', 'Satin'], ['matte', 7, 'Mate', 'Matte'], ['metal', 12, 'Métallisée', 'Metallic'], ['carbon', 18, 'Carbone apparent', 'Bare carbon'], ['pearl', 26, 'Nacrée', 'Pearl'], ['chrome', 38, 'Chromée', 'Chrome'], ['gold', 55, 'Or', 'Gold']],
-  flag: [['none', 0, 'Aucun', 'None'], ['fr', 2, 'France', 'France', 'pays'], ['de', 2, 'Allemagne', 'Germany', 'pays'], ['it', 2, 'Italie', 'Italy', 'pays'], ['es', 2, 'Espagne', 'Spain', 'pays'], ['pt', 2, 'Portugal', 'Portugal', 'pays'], ['be', 2, 'Belgique', 'Belgium', 'pays'], ['nl', 2, 'Pays-Bas', 'Netherlands', 'pays'], ['lu', 2, 'Luxembourg', 'Luxembourg', 'pays'], ['ch', 2, 'Suisse', 'Switzerland', 'pays'], ['at', 2, 'Autriche', 'Austria', 'pays'], ['ie', 2, 'Irlande', 'Ireland', 'pays'], ['gb', 2, 'Royaume-Uni', 'United Kingdom', 'pays'], ['mc', 2, 'Monaco', 'Monaco', 'pays'], ['dk', 2, 'Danemark', 'Denmark', 'pays'], ['se', 2, 'Suède', 'Sweden', 'pays'], ['no', 2, 'Norvège', 'Norway', 'pays'], ['fi', 2, 'Finlande', 'Finland', 'pays'], ['is', 2, 'Islande', 'Iceland', 'pays'], ['pl', 2, 'Pologne', 'Poland', 'pays'], ['ua', 2, 'Ukraine', 'Ukraine', 'pays'], ['ee', 2, 'Estonie', 'Estonia', 'pays'], ['lt', 2, 'Lituanie', 'Lithuania', 'pays'], ['hu', 2, 'Hongrie', 'Hungary', 'pays'], ['ro', 2, 'Roumanie', 'Romania', 'pays'], ['bg', 2, 'Bulgarie', 'Bulgaria', 'pays'], ['gr', 2, 'Grèce', 'Greece', 'pays'], ['tr', 2, 'Turquie', 'Türkiye', 'pays'], ['eu', 2, 'Europe', 'Europe', 'pays'], ['us', 2, 'États-Unis', 'United States', 'pays'], ['ca', 2, 'Canada', 'Canada', 'pays'], ['br', 2, 'Brésil', 'Brazil', 'pays'], ['ar', 2, 'Argentine', 'Argentina', 'pays'], ['cl', 2, 'Chili', 'Chile', 'pays'], ['co', 2, 'Colombie', 'Colombia', 'pays'], ['pe', 2, 'Pérou', 'Peru', 'pays'], ['au', 2, 'Australie', 'Australia', 'pays'], ['nz', 2, 'Nouvelle-Zélande', 'New Zealand', 'pays'], ['jp', 2, 'Japon', 'Japan', 'pays'], ['cn', 2, 'Chine', 'China', 'pays'], ['in', 2, 'Inde', 'India', 'pays'], ['za', 2, 'Afrique du Sud', 'South Africa', 'pays'], ['ma', 2, 'Maroc', 'Morocco', 'pays'], ['sn', 2, 'Sénégal', 'Senegal', 'pays'], ['ng', 2, 'Nigeria', 'Nigeria', 'pays'], ['ci', 2, 'Côte d\'Ivoire', 'Côte d\'Ivoire', 'pays'], ['id', 2, 'Indonésie', 'Indonesia', 'pays'], ['bzh', 6, 'Gwenn-ha-du', 'Gwenn-ha-du'], ['race', 11, 'Damier', 'Chequered'], ['pirate', 16, 'Pirate', 'Pirate'], ['offing', 24, 'Offing', 'Offing'], ['globe', 'circum', 'Tour du monde', 'Round the world'], ['xmas', 'lutin', 'Noël', 'Christmas']],
+  flag: [['none', 0, 'Aucun', 'None'], ['fr', 2, 'France', 'France', 'pays'], ['de', 2, 'Allemagne', 'Germany', 'pays'], ['it', 2, 'Italie', 'Italy', 'pays'], ['es', 2, 'Espagne', 'Spain', 'pays'], ['pt', 2, 'Portugal', 'Portugal', 'pays'], ['be', 2, 'Belgique', 'Belgium', 'pays'], ['nl', 2, 'Pays-Bas', 'Netherlands', 'pays'], ['lu', 2, 'Luxembourg', 'Luxembourg', 'pays'], ['ch', 2, 'Suisse', 'Switzerland', 'pays'], ['at', 2, 'Autriche', 'Austria', 'pays'], ['ie', 2, 'Irlande', 'Ireland', 'pays'], ['gb', 2, 'Royaume-Uni', 'United Kingdom', 'pays'], ['mc', 2, 'Monaco', 'Monaco', 'pays'], ['dk', 2, 'Danemark', 'Denmark', 'pays'], ['se', 2, 'Suède', 'Sweden', 'pays'], ['no', 2, 'Norvège', 'Norway', 'pays'], ['fi', 2, 'Finlande', 'Finland', 'pays'], ['is', 2, 'Islande', 'Iceland', 'pays'], ['pl', 2, 'Pologne', 'Poland', 'pays'], ['ua', 2, 'Ukraine', 'Ukraine', 'pays'], ['ee', 2, 'Estonie', 'Estonia', 'pays'], ['lt', 2, 'Lituanie', 'Lithuania', 'pays'], ['hu', 2, 'Hongrie', 'Hungary', 'pays'], ['ro', 2, 'Roumanie', 'Romania', 'pays'], ['bg', 2, 'Bulgarie', 'Bulgaria', 'pays'], ['gr', 2, 'Grèce', 'Greece', 'pays'], ['tr', 2, 'Turquie', 'Türkiye', 'pays'], ['eu', 2, 'Europe', 'Europe', 'pays'], ['us', 2, 'États-Unis', 'United States', 'pays'], ['ca', 2, 'Canada', 'Canada', 'pays'], ['br', 2, 'Brésil', 'Brazil', 'pays'], ['ar', 2, 'Argentine', 'Argentina', 'pays'], ['cl', 2, 'Chili', 'Chile', 'pays'], ['co', 2, 'Colombie', 'Colombia', 'pays'], ['pe', 2, 'Pérou', 'Peru', 'pays'], ['au', 2, 'Australie', 'Australia', 'pays'], ['nz', 2, 'Nouvelle-Zélande', 'New Zealand', 'pays'], ['jp', 2, 'Japon', 'Japan', 'pays'], ['cn', 2, 'Chine', 'China', 'pays'], ['in', 2, 'Inde', 'India', 'pays'], ['za', 2, 'Afrique du Sud', 'South Africa', 'pays'], ['ma', 2, 'Maroc', 'Morocco', 'pays'], ['sn', 2, 'Sénégal', 'Senegal', 'pays'], ['ng', 2, 'Nigeria', 'Nigeria', 'pays'], ['ci', 2, 'Côte d\'Ivoire', 'Côte d\'Ivoire', 'pays'], ['id', 2, 'Indonésie', 'Indonesia', 'pays'], ['bzh', 6, 'Gwenn-ha-du', 'Gwenn-ha-du'], ['race', 11, 'Damier', 'Chequered'], ['pirate', 16, 'Pirate', 'Pirate'], ['offing', 24, 'Offing', 'Offing'], ['globe', 'circum', 'Tour du monde', 'Round the world'], ['xmas', 'lutin', 'Noël', 'Christmas'], ['rt1', 'rt1_pion', 'Pionnier 2027', 'Pioneer 2027'], ['rt1_or', 'rt1_1', 'Or · La Corogne 2027', 'Gold · A Coruña 2027'], ['rt1_ar', 'rt1_2', 'Argent · La Corogne 2027', 'Silver · A Coruña 2027'], ['rt1_br', 'rt1_3', 'Bronze · La Corogne 2027', 'Bronze · A Coruña 2027']],
   wake: [['foam', 0, 'Écume', 'Foam'], ['turq', 28, 'Turquoise', 'Turquoise'], ['glow', 42, 'Phosphorescent (de nuit)', 'Bioluminescent (at night)'], ['gold', 60, 'Doré', 'Golden']],
   pat: [['bolt', 4, 'Éclair', 'Lightning'], ['wave', 9, 'Vague', 'Wave'], ['race', 14, 'Damier course', 'Race check'], ['pins', 21, 'Fines rayures', 'Pinstripes'], ['fade', 33, 'Dégradé', 'Fade']],
 };
@@ -7844,6 +7861,10 @@ function flagDraw(g, id, W, H) {
   else if (id === 'offing') { box(0, 0, 1, 1, '#0b3350'); g.fillStyle = '#ffd166'; g.beginPath(); g.arc(W * 0.68, H * 0.32, H * 0.15, 0, 7); g.fill(); g.fillStyle = '#1f8fd6'; g.beginPath(); g.moveTo(0, H * 0.7);
     for (let x = 0; x <= W; x += W / 20) g.lineTo(x, H * (0.68 + 0.07 * Math.sin(x / W * Math.PI * 4))); g.lineTo(W, H); g.lineTo(0, H); g.fill(); }
   else if (id === 'globe') { box(0, 0, 1, 1, '#f4f1ea'); g.strokeStyle = '#c99526'; g.lineWidth = H * 0.06; const x = W / 2, y = H / 2, R = H * 0.32; g.beginPath(); g.arc(x, y, R, 0, 7); g.moveTo(x - R, y); g.lineTo(x + R, y); g.moveTo(x, y - R); g.lineTo(x, y + R); g.stroke(); g.beginPath(); g.ellipse(x, y, R * 0.45, R, 0, 0, 7); g.stroke(); }
+  else if (id === 'rt1') { box(0, 0, 1, 1, '#0b1f3a'); g.fillStyle = '#ff6b4a'; g.beginPath(); g.moveTo(0, 0); g.lineTo(W * 0.42, H / 2); g.lineTo(0, H); g.closePath(); g.fill(); box(0, 0.86, 1, 0.14, '#ff6b4a'); star(0.68, 0.46, 0.26, '#fff', 4, 0); }
+  else if (id === 'rt1_or' || id === 'rt1_ar' || id === 'rt1_br') { const c = { rt1_or: ['#c99712', '#f6d365'], rt1_ar: ['#8f9aa6', '#e3e8ee'], rt1_br: ['#9a542a', '#dda070'] }[id];
+    box(0, 0, 1, 1, c[0]); box(0, 0.38, 1, 0.24, c[1]); g.fillStyle = '#0b1f3a'; g.beginPath(); g.arc(W / 2, H / 2, H * 0.3, 0, 7); g.fill();
+    g.fillStyle = c[1]; g.font = `700 ${Math.round(H * 0.38)}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(id === 'rt1_or' ? '1' : id === 'rt1_ar' ? '2' : '3', W / 2, H / 2 + H * 0.02); }
   else if (id === 'xmas') { box(0, 0, 1, 1, '#c8102e'); g.fillStyle = '#1f8a4c'; g.beginPath(); g.moveTo(W / 2, H * 0.12); g.lineTo(W * 0.68, H * 0.78); g.lineTo(W * 0.32, H * 0.78); g.closePath(); g.fill(); g.fillStyle = '#ffd166'; g.beginPath(); g.arc(W / 2, H * 0.12, H * 0.07, 0, 7); g.fill(); g.fillStyle = '#fff'; box(0, 0.86, 1, 0.14, '#ffffff'); }
 }
 const FLAG_IC = {};
@@ -7875,7 +7896,7 @@ const WAKE_C = { foam: [0.92, 0.95, 0.98], turq: [0.5, 0.97, 0.92], glow: [0.92,
 function wakeSync(v) { const u = v && v.wake && v.wake.material && v.wake.material.uniforms; if (!u || !u.uTint) return; const k = cosEq('wake'), c = WAKE_C[k] || WAKE_C.foam;
   if (k === 'glow' && ENV.night > 0.3) u.uTint.value.set(0.35, 1, 0.62); else u.uTint.value.set(c[0], c[1], c[2]); u.uGlow.value = k === 'glow' ? Math.max(0, ENV.night - 0.3) / 0.7 : 0; }
 /* ----- Succès et titres : comptés à l'arrivée des courses (et par le classement en ligne pour les succès vérifiés) ----- */
-const ACH_G = { courses: ['Courses', 'Races'], online: ['En ligne', 'Online'], vg: ['Vendée Globe', 'Vendée Globe'], skill: ['Maîtrise', 'Skill'], cls: ['Classes', 'Classes'], streak: ['Assiduité et événements', 'Streaks and events'] };
+const ACH_G = { courses: ['Courses', 'Races'], online: ['En ligne', 'Online'], vg: ['Vendée Globe', 'Vendée Globe'], skill: ['Maîtrise', 'Skill'], cls: ['Classes', 'Classes'], streak: ['Assiduité et événements', 'Streaks and events'], rt: ['Courses en temps réel', 'Live races'] };
 const cnt = k => P => ((P.cnt || {})[k] || 0), clsCnt = c => P => (((P.cnt || {}).cls || {})[c] || 0);
 const ACH = [
   { id: 'first', g: 'courses', ic: '1', n: ['Premier bord', 'First leg'], d: ['Termine ta première course', 'Finish your first race'], xp: 50, m: P => P.races, t: 1 },
@@ -7903,6 +7924,10 @@ const ACH = [
   { id: 'streak7', g: 'streak', ic: '7', n: ['Marin du quotidien', 'Daily sailor'], d: ['Série de 7 jours de missions', '7-day mission streak'], xp: 300, m: P => (P.streak || {}).best || 0, t: 7, ti: ['Marin du quotidien', 'Daily sailor'] },
   { id: 'streak30', g: 'streak', ic: '30', n: ['Loup de mer', 'Sea dog'], d: ['Série de 30 jours de missions', '30-day mission streak'], xp: 1000, m: P => (P.streak || {}).best || 0, t: 30, ti: ['Loup de mer', 'Sea dog'] },
   { id: 'lutin', g: 'streak', ic: '🎄', n: ['Lutin des mers', 'Sea elf'], d: ['Termine la Course de Noël', 'Finish the Christmas Race'], m: cnt('xmas'), t: 1, ti: ['Lutin des mers', 'Sea elf'], rw: ['flag', 'xmas'] },
+  { id: 'rt1_pion', g: 'rt', ic: '⚓', n: ['Pionnier d\'Offing', 'Offing pioneer'], d: ['Au départ de la première course en temps réel (Brest → La Corogne, janvier 2027)', 'On the start line of the first live race (Brest → A Coruña, January 2027)'], xp: 500, m: () => rtAw('brest-corogne-1') ? 1 : 0, t: 1, ti: ['Pionnier d\'Offing', 'Offing pioneer'], rw: ['flag', 'rt1'] },
+  { id: 'rt1_1', g: 'rt', ic: '🥇', n: ['Vainqueur Brest → La Corogne', 'Brest → A Coruña winner'], d: ['1ᵉʳ de la première course en temps réel', '1st in the first live race'], xp: 1500, m: () => rtAwRank('brest-corogne-1') === 1 ? 1 : 0, t: 1, ti: ['Vainqueur Brest → La Corogne', 'Brest → A Coruña winner'], rw: ['flag', 'rt1_or'] },
+  { id: 'rt1_2', g: 'rt', ic: '🥈', n: ['2ᵉ Brest → La Corogne', '2nd Brest → A Coruña'], d: ['2ᵉ de la première course en temps réel', '2nd in the first live race'], xp: 1000, m: () => rtAwRank('brest-corogne-1') === 2 ? 1 : 0, t: 1, ti: ['2ᵉ Brest → La Corogne', '2nd Brest → A Coruña'], rw: ['flag', 'rt1_ar'] },
+  { id: 'rt1_3', g: 'rt', ic: '🥉', n: ['3ᵉ Brest → La Corogne', '3rd Brest → A Coruña'], d: ['3ᵉ de la première course en temps réel', '3rd in the first live race'], xp: 750, m: () => rtAwRank('brest-corogne-1') === 3 ? 1 : 0, t: 1, ti: ['3ᵉ Brest → La Corogne', '3rd Brest → A Coruña'], rw: ['flag', 'rt1_br'] },
 ];
 const achById = id => ACH.find(a => a.id === id), achName = id => { const a = achById(id); return a ? T(...a.n) : id; };
 // accorde les succès atteints ; renvoie les récompenses (titre, pavillon…) pour l'écran d'arrivée
@@ -8002,7 +8027,7 @@ async function netInit(n = 0) {
   try { const h = await withTimeout(api('health'), 12000); NET.ok = !!(h && h.ok && h.engine === ENGINE_VER); NET.day = h.day; NET.why = h.engine !== ENGINE_VER ? 'version' : ''; } catch (e) { NET.ok = false; }
   NET.checked = true;
   if (!NET.ok && NET.why !== 'version' && n < 4) setTimeout(() => netInit(n + 1), 8000 * (n + 1)); // serveur qui démarre à froid ou réseau coupé : on réessaie
-  if (NET.ok) { netFlushPending(); if (NET.me && NET.me.acct) livPull(); if (NET.me) progPull(); vgCheckWins(); }
+  if (NET.ok) { netFlushPending(); if (NET.me && NET.me.acct) livPull(); if (NET.me) progPull(); vgCheckWins(); rtCheckAwards(); }
   if (MENU_VIEW === 'multi' && !$('overlay').classList.contains('hide') && !running) showMenu('multi');
 }
 const badgeHtml = b => b && b.lv ? `${lvBadge(b.lv, b.st || 0)} ` : '', badgeTi = b => b && b.ti ? `<small class="bTi">${esc(titleText(b.ti))}</small>` : '';
@@ -8244,7 +8269,7 @@ async function rtMenuFill() {
   const box = $('rtBox'); if (!box) return;
   if (NET.base === null) { box.innerHTML = `<p>${T('La course en temps réel se joue en ligne, sur offing.vercel.app.', 'The live race is played online, at offing.vercel.app.')}</p>`; return; }
   try { RTC.info = await api(`race?a=info&race=${RTC.id}`); } catch (e) { if ($('rtBox')) $('rtBox').innerHTML = `<p>${T('Course indisponible pour le moment', 'Race unavailable right now')} (${esc(e.message)}).</p>`; return; }
-  RTC.me = null; if (NET.me) try { RTC.me = await rtPost({ a: 'me' }); } catch (e) { /* hors ligne : on affiche la course sans l'inscription */ }
+  RTC.me = null; if (NET.me) try { RTC.me = await rtPost({ a: 'me' }); rtNoteAward(RTC.id, RTC.me); } catch (e) { /* hors ligne : on affiche la course sans l'inscription */ }
   rtMenuRender();
 }
 function rtMenuRender() {
@@ -8253,7 +8278,9 @@ function rtMenuRender() {
   const when = new Date(I.startAt).toLocaleString(LOC(), { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
   let act;
   if (!NET.me) act = `<p>${T('Crée ton compte en ligne pour t\'inscrire.', 'Create your online account to enter.')}</p><div class="go"><button id="rtAcct" data-default>${T('Créer mon compte', 'Create my account')}</button></div>`;
-  else if (I.status === 'closed') act = `<p>${T('Course terminée.', 'Race over.')}</p>`;
+  else if (I.status === 'closed') { const A = rtAw(RTC.id);
+    act = `<p>${T('Course terminée.', 'Race over.')}${A ? ' ' + (A.fin ? T(`Tu finis <b>${ord(A.r)}</b> sur ${A.n}.`, `You finished <b>${ord(A.r)}</b> of ${A.n}.`) : T(`Classé <b>${ord(A.r)}</b> sur ${A.n} (à la distance).`, `Ranked <b>${ord(A.r)}</b> of ${A.n} (by distance).`))
+      + ' ' + T('Choisis ton titre dans 🎖 Progression.', 'Pick your title in 🎖 Progression.') : ''}</p>`; }
   else if (!me || !me.entered) act = started ? `<p>${T('Inscriptions fermées : la course est partie.', 'Entries closed: the race has started.')}</p>`
     : `<div class="go"><button id="rtJoin" data-default>${full ? T('Rejoindre la liste d\'attente', 'Join the waiting list') : T('S\'inscrire', 'Enter')}</button></div>`;
   else if (me.status === 'wait') act = `<p>${T(`Liste d'attente : <b>${ord(me.pos)}</b>. Tu prends la place du premier inscrit qui se désiste.`, `Waiting list: <b>${ord(me.pos)}</b>. You get the place of the first entrant who withdraws.`)}</p><div class="go"><button id="rtLeave" class="sec">${T('Quitter la liste d\'attente', 'Leave the waiting list')}</button></div>`;
@@ -8261,9 +8288,13 @@ function rtMenuRender() {
   box.innerHTML = `<h3>🏁 ${esc(I.name)} — ${T('course en temps réel', 'live race')}</h3>
     <p class="rtSub">IMOCA · ${I.nm} nm · ${T('le bateau continue même quand le jeu est fermé', 'your boat keeps sailing even when the game is closed')}</p>
     <div class="rtRow"><span>${T('Départ', 'Start')}</span><b>${when}</b></div>
-    <div class="rtRow"><span>${started ? T('En course depuis', 'Racing for') : T('Départ dans', 'Starts in')}</span><b id="rtCd">${rtLeft(Math.abs(t))}</b></div>
+    ${I.status === 'closed' ? `<div class="rtRow"><span>${T('Ligne fermée', 'Line closed')}</span><b>${I.closesAt ? new Date(I.closesAt).toLocaleString(LOC(), { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : '—'}</b></div>`
+      : `<div class="rtRow"><span>${started ? T('En course depuis', 'Racing for') : T('Départ dans', 'Starts in')}</span><b id="rtCd">${rtLeft(Math.abs(t))}</b></div>`}
     <div class="rtRow"><span>${T('Places', 'Places')}</span><b>${I.entered} / ${I.places}${I.waiting ? ` · ${I.waiting} ${T('en attente', 'waiting')}` : ''}</b></div>
     <div class="rtBar"><i style="width:${Math.min(100, Math.round(I.entered / I.places * 100))}%"></i></div>${act}
+    <div class="rtRew"><h4>🏆 ${T('Récompenses', 'Rewards')}</h4>
+      <div><span class="rwI">🥇🥈🥉</span><span>${T('Podium : un titre à vie (« Vainqueur Brest → La Corogne »…) et un pavillon or, argent ou bronze', 'Podium: a title for life ("Brest → A Coruña winner"…) and a gold, silver or bronze flag')}</span></div>
+      <div><span class="rwI">⚓</span><span>${T('Tous les partants : le titre « Pionnier d\'Offing » et son pavillon, la preuve d\'être là depuis le début', 'Every starter: the "Offing pioneer" title and its flag, proof you were here from the start')}</span></div></div>
     <p class="rtSub" style="margin-top:10px">📡 <a href="${NET.base || ''}/live.html" target="_blank" rel="noopener" style="color:#9fd0ff">${T('Carto live : suivre la course, ouverte à tous', 'Live map: follow the race, open to everyone')}</a></p>`;
   const on = (id, f) => { if ($(id)) $(id).onclick = f; };
   on('rtAcct', () => showMenu('multi'));
@@ -8657,8 +8688,9 @@ function rtJBubble() {
     <div class="jpR"><button id="jpNo" class="sec">${T('Annuler', 'Cancel')}</button><button id="jpOk">${T('Confirmer', 'Confirm')}</button></div>`;
   el.style.display = 'block';
   const r = mapCv.getBoundingClientRect(), x = r.left + MX(R.lon), y = r.top + MY(R.lat), w = el.offsetWidth || 250, h = el.offsetHeight || 170, d = RTJ_R() + 22;
-  const left = x + d + w < innerWidth - 8 ? x + d : x - d - w >= 8 ? x - d - w : clamp(x - w / 2, 8, innerWidth - w - 8);
-  el.style.left = Math.round(left) + 'px'; el.style.top = Math.round(clamp(y - h / 2, 8, innerHeight - h - 8)) + 'px';
+  const side = x + d + w < innerWidth - 8 ? x + d : x - d - w >= 8 ? x - d - w : null; // à côté du cercle ; écran étroit (téléphone) : dessous, ou dessus
+  const left = side ?? clamp(x - w / 2, 8, innerWidth - w - 8), top = side !== null ? y - h / 2 : y + d + h < innerHeight - 8 ? y + d : y - d - h;
+  el.style.left = Math.round(left) + 'px'; el.style.top = Math.round(clamp(top, 8, innerHeight - h - 8)) + 'px';
   el.querySelectorAll('[data-jd]').forEach(b => b.onclick = () => { R.hdg = norm360(R.hdg + +b.dataset.jd); rtJBubble(); drawMap(); });
   el.querySelector('#jpTwa').onclick = () => { R.mode = 'twa'; rtJBubble(); }; el.querySelector('#jpCap').onclick = () => { R.mode = 'cap'; rtJBubble(); };
   el.querySelector('#jpNo').onclick = rtJRingClose; el.querySelector('#jpOk').onclick = rtJRingOk;

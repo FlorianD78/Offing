@@ -11,7 +11,7 @@ const E = loadEngine(path.join(__dirname, '..', 'public', 'index.html'));
 const mem = require('./memdb').memDb(); setDb(mem);
 const KIT5 = ['j3', 'j2', 'j1', 'fr0', 'a2']; // course au large : 5 voiles au choix (+ tourmentin)
 
-const RACE = E.rtRaces()[0], START = Date.parse('2027-01-15T19:00:00Z');
+const RACE = E.rtRaces()[0], START = Date.parse('2027-01-04T20:00:00Z');
 const at = (s) => { process.env.TEST_NOW = new Date(START + s * 1000).toISOString(); }; // s : secondes de course (négatif avant le départ)
 mem._rtRace({ id: RACE, course: 'corogne', cls: 'imoca', ver: E.rtVersion, start_at: new Date(START).toISOString(), closes_at: new Date(START + 48 * 3600_000).toISOString(), places: 3 });
 
@@ -112,8 +112,25 @@ const ctl = (mode, v) => [mode, v, 0.25, 1, 1, 1, 0, 0, 0, -0.1, 0.5, 1, 0];
   // ---- fermeture de la ligne ----
   at(48 * 3600 + 60); let n = 0; do { r = await tick(); n++; } while (r.json.races[0].status !== 'closed' && n < 20);
   assert.ok(n > 1, 'après une panne, rattrapage par tranches de 6 h avant de fermer'); assert.equal(r.json.races[0].status, 'closed');
+  { const F = await mem.rtFleet(RACE), Bs = Array.isArray(F.boats) ? F.boats : F.boats.boats; // flotte publique = état de chaque bateau après le rattrapage (pas celui de la 1re tranche)
+    for (const X of [B, C, D]) { const st = mem._rt.states.get(RACE + '|' + X.id).state.b, b = Bs.find(x => x.n === mem._name(X.id)); assert.ok(Math.abs(b.lat - st.lat) < 1e-4 && Math.abs(b.lon - st.lon) < 1e-4, 'flotte à jour après rattrapage'); } }
   r = await post({ a: 'order', ...as(B), o: ['x', null] }); assert.equal(r.status, 409);
   r = await tick(); assert.equal(r.json.races.length, 0, 'plus de calcul après la fermeture');
   console.log('✅ fermeture : ligne fermée à l\'heure prévue, ordres refusés ensuite');
+
+  // ---- récompenses : rang final pour chaque partant, rien pour la liste d'attente ; titres vérifiés par le classement ----
+  r = await call('race.js', { query: { a: 'fleet', race: RACE } }); const fin = r.json.boats;
+  for (const X of [B, C, D]) { const me = (await post({ a: 'me', ...as(X) })).json, b = fin.find(x => x.n === mem._name(X.id));
+    assert.ok(me.closed); assert.deepEqual(me.award, { r: b.r, n: 3, fin: b.T != null }); }
+  for (const X of [A, Em]) { r = await post({ a: 'me', ...as(X) }); assert.ok(r.json.closed); assert.equal(r.json.award, null, 'désinscrit ou liste d\'attente : pas partant, pas de récompense'); }
+  const badge = async (X, ti) => { await call('account.js', { method: 'POST', body: { action: 'prog', id: X.id, token: X.token, prog: { pts: 10 }, badge: { lv: 2, st: 0, ti }, at: Date.now() } }); return (mem._badge(X.id) || {}).ti || null; };
+  const top = fin[0], first = [B, C, D].find(X => mem._name(X.id) === top.n), other = [B, C, D].find(X => X !== first);
+  assert.equal(await badge(other, 'a:rt1_pion'), 'a:rt1_pion', 'partant : titre de pionnier');
+  assert.equal(await badge(Em, 'a:rt1_pion'), null, 'pas partant : pas de titre de pionnier');
+  assert.equal(await badge(first, 'a:rt1_1'), top.T != null ? 'a:rt1_1' : null, 'vainqueur : titre s\'il est arrivé');
+  assert.equal(await badge(other, 'a:rt1_1'), null, 'titre de vainqueur refusé aux autres');
+  { const F = mem._rt.fleet.get(RACE), Bs = Array.isArray(F.boats) ? F.boats : F.boats.boats; Bs.find(x => x.n === top.n).T = 130000; } // arrivée simulée du premier
+  assert.equal(await badge(first, 'a:rt1_1'), 'a:rt1_1', 'vainqueur arrivé : titre accordé'); assert.equal(await badge(first, 'a:rt1_2'), null, 'pas le titre d\'un autre rang');
+  console.log(`✅ récompenses : rang final pour les ${fin.length} partants (${fin.filter(b => b.T != null).length} arrivés), titres de podium et de pionnier vérifiés, rien pour les désinscrits et la liste d'attente`);
   process.exit(0);
 })().catch(e => { console.error('❌', e); process.exit(1); });
