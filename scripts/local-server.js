@@ -7,7 +7,13 @@ const path = require('path');
 const ROOT = path.join(__dirname, '..');
 const PORT = Number(process.env.PORT) || 3000;
 
-if (!process.env.SUPABASE_URL) { require('../api/_lib/db').setDb(require('./memdb').memDb()); console.log('Base en mémoire (aucune variable SUPABASE_URL)'); }
+if (!process.env.SUPABASE_URL) {
+  const mem = require('./memdb').memDb(); require('../api/_lib/db').setDb(mem); console.log('Base en mémoire (aucune variable SUPABASE_URL)');
+  // course temps réel d'essai : départ dans RT_START_MIN minutes (2 par défaut) ou à RT_START_AT (date ISO), 150 places
+  const st = process.env.RT_START_AT ? Date.parse(process.env.RT_START_AT) : Date.now() + (Number(process.env.RT_START_MIN) || 2) * 60_000;
+  mem._rtRace({ id: 'brest-corogne-1', course: 'corogne', cls: 'imoca', ver: 1, start_at: new Date(st).toISOString(), closes_at: new Date(st + 42 * 3600_000).toISOString(), places: 150 });
+  console.log('Course temps réel d\'essai : départ à ' + new Date(st).toLocaleTimeString('fr-FR'));
+}
 process.env.CRON_SECRET = process.env.CRON_SECRET || 'local';
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };

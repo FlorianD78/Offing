@@ -10,6 +10,7 @@
 const { authOk, checkPass, hashPass, verifyPass, handler, HttpError, NAME_RE, UUID_RE, LIMITS, sha256, newToken, safeEq, clientIpHash } = require('./_lib/util');
 const { db } = require('./_lib/db');
 const { meta } = require('./_lib/meta');
+const { titleOK } = require('./_lib/race');
 
 const BAD_LOGIN = 'pseudo ou mot de passe incorrect';
 const cleanName = (n) => { const name = String(n || '').trim().replace(/\s+/g, ' '); if (!NAME_RE.test(name)) throw new HttpError(400, 'pseudo invalide : 3 à 20 lettres, chiffres, espaces, . _ - \''); return name; };
@@ -66,6 +67,7 @@ async function cleanBadge(B, p) {
   let ti = typeof B.ti === 'string' ? B.ti : null; const m = meta();
   if (ti && !(ti.startsWith('g:') ? m.grades.includes(ti.slice(2)) : ti.startsWith('a:') && m.titles.includes(ti.slice(2)))) ti = null;
   if (ti === 'a:vgwin' && !((await db().vgWins(p.id)) || []).length) ti = null; // titre vérifié par le palmarès
+  if (ti && ti.startsWith('a:rt') && !(await titleOK(db(), ti.slice(2), p.name))) ti = null; // titres des courses temps réel : vérifiés par le classement final
   return { lv, st, ti };
 }
 

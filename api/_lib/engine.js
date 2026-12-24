@@ -40,16 +40,14 @@ function memStorage() {
   };
 }
 
-let ENGINE = null;
-function loadEngine(htmlPath) {
-  if (ENGINE) return ENGINE;
-  const file = htmlPath || [path.join(process.cwd(), 'public', 'index.html'), path.join(__dirname, '..', '..', 'public', 'index.html')].find(f => fs.existsSync(f));
-  if (!file) throw new Error('public/index.html introuvable');
-  const html = fs.readFileSync(file, 'utf8');
+// code du jeu (le grand <script> après three.min.js) → sandbox où il tourne, sans rendu ; __ENGINE est le moteur
+function scriptOf(html) {
   const i = html.indexOf('<script>', html.indexOf('three.min.js'));
   const j = html.lastIndexOf('</script>');
   if (i < 0 || j < 0) throw new Error('script du jeu introuvable');
-  const code = html.slice(i + 8, j);
+  return html.slice(i + 8, j);
+}
+function makeSandbox(code) {
   const noop = () => 0;
   const sandbox = {
     console: { log: noop, warn: noop, error: noop, info: noop },
@@ -69,13 +67,40 @@ function loadEngine(htmlPath) {
     devicePixelRatio: 1, innerWidth: 1280, innerHeight: 800,
     structuredClone, atob, btoa, TextEncoder, TextDecoder, URL, URLSearchParams,
     fetch: undefined, AudioContext: undefined, webkitAudioContext: undefined,
+    __HEADLESS: true, // le jeu saute ce qui ne sert qu'à l'image et au menu (chargement ≈ 10× plus rapide)
   };
   sandbox.window = sandbox; sandbox.self = sandbox; sandbox.globalThis = sandbox;
   vm.createContext(sandbox);
   vm.runInContext(code, sandbox, { filename: 'game.js', timeout: 20000 });
   if (!sandbox.__ENGINE) throw new Error('moteur non exposé (window.__ENGINE)');
-  ENGINE = sandbox.__ENGINE;
+  return sandbox;
+}
+
+let ENGINE = null;
+// moteur du jeu tel qu'il est publié (public/index.html) : défis du jour, hebdo, Vendée Globe
+function loadEngine(htmlPath) {
+  if (ENGINE) return ENGINE;
+  const file = htmlPath || [path.join(process.cwd(), 'public', 'index.html'), path.join(__dirname, '..', '..', 'public', 'index.html')].find(f => fs.existsSync(f));
+  if (!file) throw new Error('public/index.html introuvable');
+  ENGINE = makeSandbox(scriptOf(fs.readFileSync(file, 'utf8'))).__ENGINE;
   return ENGINE;
 }
 
-module.exports = { loadEngine };
+/* Course en temps réel : chaque version du moteur de course (RT_VER) est figée dans api/_lib/rt/engine-v<N>.js
+   (npm run rt:freeze), pour qu'une mise à jour du jeu ne change jamais une course en cours. Le serveur calcule une course
+   avec le moteur figé de sa version ; une version pas encore figée (en développement) prend le moteur publié.
+   Les require sont écrits en clair pour que Vercel embarque les fichiers. */
+const FROZEN = {
+  // la ligne de chaque version figée est ajoutée par scripts/rt-freeze.js
+  1: () => require('./rt/engine-v1.js'),
+};
+const RT_ENGINES = new Map();
+function loadRtEngine(ver) {
+  if (RT_ENGINES.has(ver)) return RT_ENGINES.get(ver);
+  const E = FROZEN[ver] ? makeSandbox(FROZEN[ver]()).__ENGINE : loadEngine();
+  RT_ENGINES.set(ver, E);
+  return E;
+}
+const frozenVersions = () => Object.keys(FROZEN).map(Number);
+
+module.exports = { loadEngine, loadRtEngine, frozenVersions, makeSandbox, scriptOf };
