@@ -3,7 +3,8 @@
 const { HttpError } = require('./util');
 
 // burst / refill / journalGap : rappel des règles appliquées en SQL (rt_order, rt_journal) et dans la base en mémoire des tests
-const RT = { burst: 6, refill: 10, journalGap: 30, journalMax: 200, journalDocBytes: 20_000, margin: 30, catchUp: 6 * 3600, budgetMs: 40_000, changesPerHour: 5, tailEvery: 1800, tailPts: 12 };
+const RT = { lateS: 7200, burst: 6, refill: 10, journalGap: 30, journalMax: 200, journalDocBytes: 20_000, margin: 30, catchUp: 6 * 3600, budgetMs: 40_000, changesPerHour: 5, tailEvery: 1800, tailPts: 12 };
+// lateS : départ décalé possible jusqu'à 2 h après le départ (temps toujours compté depuis le départ officiel)
 // budgetMs : temps de calcul au plus par appel (Vercel coupe à 60 s) ; les bateaux non avancés le seront au calcul suivant
 
 // heure du serveur (TEST_NOW en test, pour faire avancer le temps)
@@ -76,6 +77,9 @@ function rankFleet(boats) {
   return boats;
 }
 
+// départ décalé : le bateau quitte la ligne à t (même état qu'au départ officiel, horloge de course avancée) ; même calcul dans le jeu
+function lateStart(st, t, step) { st.t = t; st.K = Math.round(t / step); return st; }
+
 // Calcul des positions d'une course jusqu'à maintenant − 30 s (les ordres arrivés pendant le calcul sont datés après l'horizon)
 async function tick(E, db, raceId, d = clock()) {
   const race = await db.rtRace(raceId);
@@ -95,7 +99,9 @@ async function tick(E, db, raceId, d = clock()) {
   for (const e of entries) {
     const prev = states.get(e.player_id);
     let st = prev && prev.state, fin = prev ? prev.finished : false, T = prev ? prev.finish_s : null, pens = prev ? prev.pens : 0;
-    if (!st) { const sd = E.rtSeed ? E.rtSeed(e.player_id) : 0; try { st = E.rtStart(raceId, e.kit || undefined, sd); } catch (err) { st = E.rtStart(raceId, undefined, sd); } } // sd : tirage des incidents propre au joueur
+    if (!st) { if ((e.start_t || 0) > H) continue; // parti en retard : pas encore sur l'eau à cet horizon
+      const sd = E.rtSeed ? E.rtSeed(e.player_id) : 0; try { st = E.rtStart(raceId, e.kit || undefined, sd); } catch (err) { st = E.rtStart(raceId, undefined, sd); } // sd : tirage des incidents propre au joueur
+      if (e.start_t) lateStart(st, e.start_t, E.rtStep); }
     const budget = +(process.env.NODE_ENV === 'test' && process.env.RT_BUDGET_MS) || RT.budgetMs;
     if (!fin && st.t < H && Date.now() - t0 < budget) {
       try {
@@ -136,4 +142,4 @@ async function titleOK(db, id, name) {
   return k[1] === 0 || (a.fin && a.r === k[1]);
 }
 
-module.exports = { RT, RT_TITLES, clock, raceT, checkOrder, checkJournal, nm, rankFleet, tick, award, titleOK };
+module.exports = { RT, RT_TITLES, clock, raceT, checkOrder, checkJournal, nm, rankFleet, lateStart, tick, award, titleOK };

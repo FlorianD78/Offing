@@ -83,7 +83,8 @@ const ctl = (mode, v) => [mode, v, 0.25, 1, 1, 1, 0, 0, 0, -0.1, 0.5, 1, 0];
   console.log('✅ journal : enregistré, 30 s entre deux envois, 200 points au plus ; points à l\'endroit validés (7 refus), réservés au journal');
 
   // ---- départ ----
-  at(10); r = await post({ a: 'join', ...as(F) }); assert.equal(r.status, 409, 'inscriptions fermées après le départ');
+  at(10); r = await post({ a: 'join', ...as(F) }); assert.equal(r.status, 400, 'départ décalé : garde-robe obligatoire');
+  r = await post({ a: 'join', ...as(F), kit: KIT5 }); assert.equal(r.json.status, 'wait', 'en liste d\'attente au départ : y reste, pas de départ décalé (détail dans test-late)');
   r = await call('race.js', { method: 'POST', query: { a: 'tick' } }); assert.equal(r.status, 401);
   r = await tick(); assert.equal(r.json.races[0].skipped, 'avant le départ', 'marge de 30 s');
   at(3600 + 30); r = await tick(); const t1 = r.json.races[0]; assert.equal(t1.t, 3600); assert.equal(t1.advanced, 3); assert.equal(t1.status, 'running');

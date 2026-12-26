@@ -8281,7 +8281,9 @@ function rtMenuRender() {
   else if (I.status === 'closed') { const A = rtAw(RTC.id);
     act = `<p>${T('Course terminée.', 'Race over.')}${A ? ' ' + (A.fin ? T(`Tu finis <b>${ord(A.r)}</b> sur ${A.n}.`, `You finished <b>${ord(A.r)}</b> of ${A.n}.`) : T(`Classé <b>${ord(A.r)}</b> sur ${A.n} (à la distance).`, `Ranked <b>${ord(A.r)}</b> of ${A.n} (by distance).`))
       + ' ' + T('Choisis ton titre dans 🎖 Progression.', 'Pick your title in 🎖 Progression.') : ''}</p>`; }
-  else if (!me || !me.entered) act = started ? `<p>${T('Inscriptions fermées : la course est partie.', 'Entries closed: the race has started.')}</p>`
+  else if (!me || !me.entered) act = started ? (I.status !== 'closed' && t < (I.lateS || 0) && !full
+      ? `<p>${T(`La course est partie il y a <b>${rtLeft(t)}</b>. Tu peux encore prendre le départ jusqu'à <b>${new Date(Date.parse(I.startAt) + I.lateS * 1000).toLocaleTimeString(LOC(), { hour: '2-digit', minute: '2-digit' })}</b> : ton temps compte depuis le départ officiel.`, `The race started <b>${rtLeft(t)}</b> ago. You can still start until <b>${new Date(Date.parse(I.startAt) + I.lateS * 1000).toLocaleTimeString(LOC(), { hour: '2-digit', minute: '2-digit' })}</b>: your time counts from the official start.`)}</p><div class="go"><button id="rtLate" data-default>⛵ ${T('Prendre le départ', 'Start now')}</button></div>`
+      : `<p>${T(full ? 'Course complète : la course est partie.' : 'Inscriptions fermées : la course est partie.', full ? 'Race full: the race has started.' : 'Entries closed: the race has started.')}</p>`)
     : `<div class="go"><button id="rtJoin" data-default>${full ? T('Rejoindre la liste d\'attente', 'Join the waiting list') : T('S\'inscrire', 'Enter')}</button></div>`;
   else if (me.status === 'wait') act = `<p>${T(`Liste d'attente : <b>${ord(me.pos)}</b>. Tu prends la place du premier inscrit qui se désiste.`, `Waiting list: <b>${ord(me.pos)}</b>. You get the place of the first entrant who withdraws.`)}</p><div class="go"><button id="rtLeave" class="sec">${T('Quitter la liste d\'attente', 'Leave the waiting list')}</button></div>`;
   else act = `<p>✅ ${T('Tu es inscrit.', 'You\'re in.')}</p><div class="go"><button id="rtGo" data-default>⛵ ${started ? T('Rejoindre la course', 'Join the race') : T('Préparer mon bateau', 'Prepare my boat')}</button>${started ? '' : `<button id="rtLeave" class="sec">${T('Se désinscrire', 'Withdraw')}</button>`}</div>`;
@@ -8301,6 +8303,7 @@ function rtMenuRender() {
   on('rtJoin', async () => { try { const r = await rtPost({ a: 'join' }); toast(r.status === 'in' ? T('Inscrit ! Prépare ton bateau avant le départ.', 'You\'re in! Prepare your boat before the start.') : T(`Liste d'attente : ${ord(r.pos)}`, `Waiting list: ${ord(r.pos)}`), 4000); } catch (e) { toast(e.message, 4000); } rtMenuFill(); });
   on('rtLeave', async () => { if (!confirm(T('Te désinscrire ? Ta place ira au premier de la liste d\'attente.', 'Withdraw? Your place goes to the first on the waiting list.'))) return; try { await rtPost({ a: 'leave' }); } catch (e) { toast(e.message, 4000); } rtMenuFill(); });
   on('rtGo', () => rtEnter());
+  on('rtLate', () => { RTC.late = true; rtEnter(); });
   clearInterval(RTC.cdT); RTC.cdT = setInterval(() => { const el = $('rtCd'); if (!el) { clearInterval(RTC.cdT); return; } el.textContent = rtLeft(Math.abs(rtNow())); }, 1000);
 }
 
@@ -8315,13 +8318,18 @@ async function rtPrep() {
   Object.assign(RTC, { seen: 0, out: [], cLast: null, wait: 0, fb: [], fleetT: null, fleetAt: 0, med: [], sel: null, selTr: null, shown: [] });
   DAILY.log = { ev: [] }; DAILY.K = 0; DAILY.acc = 0;
   let me = RTC.me; try { me = RTC.me = await rtPost({ a: 'me' }); } catch (e) { /* réseau : on part de l'état lu au menu */ }
-  if (!me || !me.entered || me.status !== 'in') { RTC.on = false; setTimeout(() => showMenu('rt'), 50); return T('Course indisponible : réessaie depuis le menu.', 'Race unavailable: try again from the menu.'); }
-  RTC.start = rtStart(RTC.id, me.kit || undefined, NET.me ? rtSeed(NET.me.id) : 0); // état officiel au départ (même calcul que le serveur), pris avant tout pas de jeu
-  RTC.sorders = (me.orders || []).map(o => [o.t, o.kind, o.data]); rtJLoad(me);
-  rtResync(me.state);
+  // départ décalé : pas encore inscrit, course partie depuis moins de 2 h ; le bateau attend sur la ligne jusqu'au choix des voiles
+  const I = RTC.info, lateOK = (!me || !me.entered) && RTC.late && I && I.status !== 'closed' && rtNow() >= 0 && rtNow() < (I.lateS || 0); RTC.late = false;
+  if (!lateOK && (!me || !me.entered || me.status !== 'in')) { RTC.on = false; setTimeout(() => showMenu('rt'), 50); return T('Course indisponible : réessaie depuis le menu.', 'Race unavailable: try again from the menu.'); }
+  RTC.lateWait = lateOK;
+  RTC.start = rtStart(RTC.id, (me && me.kit) || undefined, NET.me ? rtSeed(NET.me.id) : 0); // état officiel au départ (même calcul que le serveur), pris avant tout pas de jeu
+  if (me && me.startT) rtLateStart(RTC.start, me.startT);
+  RTC.sorders = ((me && me.orders) || []).map(o => [o.t, o.kind, o.data]); rtJLoad(me);
+  if (!lateOK) rtResync(me.state);
   if (!$('rtCount')) { const d = document.createElement('div'); d.id = 'rtCount'; document.body.appendChild(d); }
   document.body.classList.add('rtOn'); document.body.classList.toggle('rtPre', rtNow() < 0); rtFleetPoll();
   const t = rtNow();
+  if (lateOK) return T(`Départ en retard (${rtLeft(t)}) : choisis tes voiles, ton bateau part quand tu largues les amarres. Ton temps compte depuis le départ officiel.`, `Late start (${rtLeft(t)}): pick your sails, your boat leaves when you cast off. Your time counts from the official start.`);
   return t < 0 ? T(`Préparation : garde-robe et angle de départ. Départ dans ${rtLeft(-t)}.`, `Preparation: sail wardrobe and starting angle. Start in ${rtLeft(-t)}.`)
     : T(`Course en temps réel : ${fmtRace(gameT)} de course. Ton bateau continue même quand le jeu est fermé.`, `Live race: ${fmtRace(gameT)} raced. Your boat keeps sailing even when the game is closed.`);
 }
@@ -8336,7 +8344,19 @@ function rtResync(st) {
   if (moved && dh !== undefined) player.dispHdg = dh; // le cap affiché rejoint le nouveau en douceur
   gameT = s.t; DAILY.K = s.K; DAILY.lastCtl = JSON.stringify(ctlOf(player));
 }
+// départ décalé : le bateau quitte la ligne à t, même état qu'au départ officiel (même calcul que le serveur, lateStart)
+function rtLateStart(st, t) { st.t = t; st.K = Math.round(t / RT_STEP); return st; }
+async function rtLateGo(K) {
+  try {
+    await rtPost({ a: 'join', kit: K }); const me = RTC.me = await rtPost({ a: 'me' });
+    if (!me.entered || me.status !== 'in') throw new Error(T('Inscription refusée', 'Entry refused'));
+    RTC.lateWait = false; RTC.start = rtLateStart(rtStart(RTC.id, K, NET.me ? rtSeed(NET.me.id) : 0), me.startT || 0);
+    RTC.sorders = (me.orders || []).map(o => [o.t, o.kind, o.data]); rtJLoad(me); rtResync(me.state);
+    toast(T(`Parti ! ${rtLeft(RTC.start.t)} de retard sur le départ officiel.`, `You're off! ${rtLeft(RTC.start.t)} behind the official start.`), 5000);
+  } catch (e) { RTC.lateWait = false; toast(e.message, 5000); setTimeout(() => showMenu('rt'), 50); }
+}
 function rtKitChosen(K) {
+  if (RTC.lateWait) { rtLateGo(K); return; }
   if (rtNow() >= 0) return;
   RTC.start = rtStart(RTC.id, K, NET.me ? rtSeed(NET.me.id) : 0); rtResync(null);
   rtPost({ a: 'kit', kit: K }).then(() => toast(T('Garde-robe enregistrée', 'Sail wardrobe saved'), 2000)).catch(e => toast(e.message, 4000));
@@ -8344,9 +8364,10 @@ function rtKitChosen(K) {
 
 // ---- à chaque image : pas de 5 s calés sur l'horloge, envoi des ordres, flotte ----
 function rtFrame() {
-  accel = 1; const tK = Math.floor(rtNow() / RT_STEP), pre = tK <= 0;
+  accel = 1; const tK = Math.floor(rtNow() / RT_STEP), pre = tK <= 0 || RTC.lateWait;
   document.body.classList.toggle('rtPre', pre);
-  if (pre) { // avant le départ : le bateau attend sur la ligne, ses réglages partent comme ordres du départ
+  if (RTC.lateWait) { const el = $('rtCount'); if (el) el.innerHTML = `${T('Départ en retard', 'Late start')}<small>${T('choisis tes voiles et largue les amarres', 'pick your sails and cast off')}</small>`; }
+  else if (pre) { // avant le départ : le bateau attend sur la ligne, ses réglages partent comme ordres du départ
     const c = JSON.stringify(ctlOf(player)); if (c !== DAILY.lastCtl) { DAILY.log.ev.push([0, 'c', ctlOf(player).concat([1, player.plv || 0])]); DAILY.lastCtl = c; player.off = 1; }
     const el = $('rtCount'); if (el) el.innerHTML = `${rtLeft(-rtNow())}<small>${T('avant le départ · choisis ton angle et tes réglages', 'to the start · set your angle and trim')}</small>`;
   } else { let n = 0; const t0 = performance.now(); while (DAILY.K < tK && n++ < 4000) { rtJApply(DAILY.K); dailyStep(); if ((n & 63) === 0 && performance.now() - t0 > 15) break; } }
@@ -8458,11 +8479,17 @@ function rtDrawMap(g) {
   const line = (pts, la, lo) => { g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(MX(p[lo]), MY(p[la])) : g.moveTo(MX(p[lo]), MY(p[la]))); };
   if (RTC.med.length > 1) { g.setLineDash([3, 4]); g.strokeStyle = 'rgba(255,255,255,.6)'; g.lineWidth = 1.3; line(RTC.med, 1, 2); g.stroke(); g.setLineDash([]); }
   if (RTC.selTr && RTC.selTr.pts.length > 1) { const b = st.find(x => x.name === RTC.selTr.n); g.strokeStyle = b ? b.color : '#fff'; g.lineWidth = 1.6; line(RTC.selTr.pts, 1, 2); if (b) g.lineTo(MX(b.lon), MY(b.lat)); g.stroke(); }
-  for (const b of show) { if (b.tl && b.tl.length) { g.strokeStyle = b.color; g.globalAlpha = 0.45; g.lineWidth = 1; line(b.tl, 0, 1); g.lineTo(MX(b.lon), MY(b.lat)); g.stroke(); g.globalAlpha = 1; } }
-  for (const b of show) { const sel = b.name === RTC.sel; g.fillStyle = b.color; g.beginPath(); g.arc(MX(b.lon), MY(b.lat), sel ? 4.5 : 2.8, 0, 7); g.fill(); if (sel) { g.strokeStyle = '#fff'; g.lineWidth = 1.2; g.stroke(); } }
+  // pastilles : au dézoom, 3 bateaux ou plus dans la même case de 26 px fusionnent (sauf le top 3 et le bateau choisi) ; un clic zoome dessus
+  const cells = new Map(), solo = [], cl = [];
+  show.forEach(b => { const r = st.indexOf(b) + 1; if (r <= 3 || b.name === RTC.sel) { solo.push(b); return; } const k = Math.floor(MX(b.lon) / 26) + ',' + Math.floor(MY(b.lat) / 26); if (!cells.has(k)) cells.set(k, []); cells.get(k).push(b); });
+  cells.forEach(L => { if (L.length < 3) solo.push(...L); else cl.push({ L, x: L.reduce((a, b) => a + MX(b.lon), 0) / L.length, y: L.reduce((a, b) => a + MY(b.lat), 0) / L.length }); });
+  for (const b of solo) { if (b.tl && b.tl.length) { g.strokeStyle = b.color; g.globalAlpha = 0.45; g.lineWidth = 1; line(b.tl, 0, 1); g.lineTo(MX(b.lon), MY(b.lat)); g.stroke(); g.globalAlpha = 1; } }
+  for (const c of cl) { const r = 8 + 3 * Math.log10(c.L.length); g.fillStyle = 'rgba(232,241,248,.92)'; g.beginPath(); g.arc(c.x, c.y, r, 0, 7); g.fill(); g.strokeStyle = '#0d2a3f'; g.lineWidth = 1.4; g.stroke();
+    g.fillStyle = '#0d2a3f'; g.font = '700 10px Inter,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(c.L.length, c.x, c.y + 0.5); g.textAlign = 'start'; g.textBaseline = 'alphabetic'; }
+  for (const b of solo) { const sel = b.name === RTC.sel; g.fillStyle = b.color; g.beginPath(); g.arc(MX(b.lon), MY(b.lat), sel ? 4.5 : 2.8, 0, 7); g.fill(); if (sel) { g.strokeStyle = '#fff'; g.lineWidth = 1.2; g.stroke(); } }
   g.font = '600 11px Inter,sans-serif'; g.fillStyle = '#fff';
-  show.forEach(b => { const r = st.indexOf(b) + 1; if (r <= 3 || b.name === RTC.sel) g.fillText(`${r}. ${b.name}`, MX(b.lon) + 6, MY(b.lat) - 5); });
-  RTC.shown = show;
+  solo.forEach(b => { const r = st.indexOf(b) + 1; if (r <= 3 || b.name === RTC.sel) g.fillText(`${r}. ${b.name}`, MX(b.lon) + 6, MY(b.lat) - 5); });
+  RTC.shown = solo; RTC.cl = cl;
   rtJDrawMap(g);
 }
 if ($('rtJrB')) $('rtJrB').onclick = () => rtJToggle();
@@ -8474,6 +8501,8 @@ document.querySelectorAll('#rtFilt [data-rtf]').forEach(b => b.onclick = () => {
     if (!RTC.on || !pd || ROUTE.pick || ROUTE.pickVia || RTJ.pick || RTJ.ring || Math.hypot(e.clientX - pd[0], e.clientY - pd[1]) > 5) return;
     const r = mapCv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; let best = null, bd = 12;
     RTC.shown.forEach(b => { const d = Math.hypot(MX(b.lon) - x, MY(b.lat) - y); if (d < bd) { bd = d; best = b; } });
+    const c = (RTC.cl || []).find(c => Math.hypot(c.x - x, c.y - y) < 13); // pastille sous le doigt : zoom (prime sur un bateau du top 3 au même endroit)
+    if (c) { view.cLon += (c.x - mapCv._w / 2) / view.zoom; view.cMy -= (c.y - mapCv._h / 2) / view.zoom; view.zoom = Math.min(view.zoom * 3, 8000); drawMap(); return; }
     if (!best) { if (RTC.sel) { RTC.sel = null; RTC.selTr = null; drawMap(); } return; }
     RTC.sel = best.name; RTC.selTr = null; const st = standings(), gap = dtf(best) - dtf(player);
     toast(`${st.indexOf(best) + 1}. ${best.name} · ${best.spd.toFixed(1)} ${T('nd', 'kn')} · ${best.finished ? fmtDur(best.finishT) : (gap >= 0 ? '+' : '−') + Math.abs(gap).toFixed(1) + ' nm'}`, 3000);

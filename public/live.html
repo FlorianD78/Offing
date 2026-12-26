@@ -39,6 +39,14 @@ const S = { info: null, infoAt: 0, fleet: null, fleetAt: 0, land: null, sel: nul
 const col = n => { let h = 7; for (const c of String(n)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return `hsl(${h % 360},75%,62%)`; };
 // podium : les 3 premiers arrivés (l'ordre d'arrivée est définitif, tout le monde part à la même heure)
 const med = b => b.T != null && b.r <= 3 ? ['🥇', '🥈', '🥉'][b.r - 1] : '';
+// pastilles : au dézoom, 3 bateaux ou plus dans la même case de 28 px fusionnent (sauf le podium et le bateau choisi)
+const CL = 28;
+function group(B) {
+  const m = new Map(), solo = [];
+  B.forEach(b => { if (b.r <= 3 || b.n === S.sel) { solo.push(b); return; } const k = Math.floor(X(b.lo) / CL) + ',' + Math.floor(Y(b.la) / CL); if (!m.has(k)) m.set(k, []); m.get(k).push(b); });
+  const cl = []; m.forEach(L => { if (L.length < 3) solo.push(...L); else cl.push({ L, x: L.reduce((a, b) => a + X(b.lo), 0) / L.length, y: L.reduce((a, b) => a + Y(b.la), 0) / L.length, best: L.reduce((a, b) => (a.r < b.r ? a : b)) }); });
+  return { solo, cl };
+}
 const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const dur = s => { s = Math.max(0, Math.round(s)); const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); return d ? `${d} j ${h} h ${String(m).padStart(2, '0')}` : `${h} h ${String(m).padStart(2, '0')}`; };
 const left = s => { s = Math.max(0, Math.round(s)); const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), x = s % 60, p = v => String(v).padStart(2, '0'); return d ? `${d} j ${h} h ${p(m)}` : `${p(h)}:${p(m)}:${p(x)}`; };
@@ -68,10 +76,13 @@ function draw() {
   const B = boats(); S.shown = B;
   if (S.fleet && S.fleet.med && S.fleet.med.length > 1) { g.setLineDash([3, 4]); g.strokeStyle = 'rgba(255,255,255,.65)'; g.lineWidth = 1.3; g.beginPath(); S.fleet.med.forEach((p, i) => i ? g.lineTo(X(p[2]), Y(p[1])) : g.moveTo(X(p[2]), Y(p[1]))); g.stroke(); g.setLineDash([]); }
   if (S.tr && S.tr.pts.length > 1) { const b = B.find(x => x.n === S.tr.n); g.strokeStyle = b ? b.c : '#fff'; g.lineWidth = 1.8; g.beginPath(); S.tr.pts.forEach((p, i) => i ? g.lineTo(X(p[2]), Y(p[1])) : g.moveTo(X(p[2]), Y(p[1]))); if (b) g.lineTo(X(b.lo), Y(b.la)); g.stroke(); }
-  B.forEach(b => { if (!b.tl || !b.tl.length) return; g.strokeStyle = b.c; g.globalAlpha = 0.4; g.lineWidth = 1; g.beginPath(); b.tl.forEach((p, i) => i ? g.lineTo(X(p[1]), Y(p[0])) : g.moveTo(X(p[1]), Y(p[0]))); g.lineTo(X(b.lo), Y(b.la)); g.stroke(); g.globalAlpha = 1; });
-  B.forEach(b => { const x = X(b.lo), y = Y(b.la), sel = b.n === S.sel; g.fillStyle = b.c; g.beginPath(); g.arc(x, y, sel ? 5 : 3.2, 0, 7); g.fill(); if (sel) { g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.stroke(); }
+  const G = group(B); S.shown = G.solo; S.cl = G.cl;
+  G.solo.forEach(b => { if (!b.tl || !b.tl.length) return; g.strokeStyle = b.c; g.globalAlpha = 0.4; g.lineWidth = 1; g.beginPath(); b.tl.forEach((p, i) => i ? g.lineTo(X(p[1]), Y(p[0])) : g.moveTo(X(p[1]), Y(p[0]))); g.lineTo(X(b.lo), Y(b.la)); g.stroke(); g.globalAlpha = 1; });
+  G.cl.forEach(c => { const r = 9 + 3 * Math.log10(c.L.length); g.fillStyle = 'rgba(232,241,248,.92)'; g.beginPath(); g.arc(c.x, c.y, r, 0, 7); g.fill(); g.strokeStyle = '#0d2a3f'; g.lineWidth = 1.5; g.stroke();
+    g.fillStyle = '#0d2a3f'; g.font = '700 11px Inter,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(c.L.length, c.x, c.y + 0.5); g.textAlign = 'start'; g.textBaseline = 'alphabetic'; });
+  G.solo.forEach(b => { const x = X(b.lo), y = Y(b.la), sel = b.n === S.sel; g.fillStyle = b.c; g.beginPath(); g.arc(x, y, sel ? 5 : 3.2, 0, 7); g.fill(); if (sel) { g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.stroke(); }
     if (b.T == null) { g.strokeStyle = b.c; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x, y); const h = b.h * D2R; g.lineTo(x + Math.sin(h) * 9, y - Math.cos(h) * 9); g.stroke(); } });
-  g.font = '600 11px Inter,sans-serif'; g.fillStyle = '#fff'; B.forEach(b => { if (b.r <= 3 || b.n === S.sel) g.fillText(`${med(b) || b.r + '.'} ${b.n}`, X(b.lo) + 7, Y(b.la) - 6); });
+  g.font = '600 11px Inter,sans-serif'; g.fillStyle = '#fff'; G.solo.forEach(b => { if (b.r <= 3 || b.n === S.sel) g.fillText(`${med(b) || b.r + '.'} ${b.n}`, X(b.lo) + 7, Y(b.la) - 6); });
 }
 function list() {
   const el = $('list'), B = boats().filter(b => !S.q || b.n.toLowerCase().includes(S.q)); if (!S.fleet) return;
@@ -114,12 +125,16 @@ cv.addEventListener('pointermove', e => {
   if (S.drag) { S.view.cLon -= (e.clientX - S.drag.x) / S.view.z; S.view.cMy += (e.clientY - S.drag.y) / S.view.z; S.drag.x = e.clientX; S.drag.y = e.clientY; draw(); return; }
   const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, tip = $('tip'); let best = null, bd = 12;
   S.shown.forEach(b => { const d = Math.hypot(X(b.lo) - x, Y(b.la) - y); if (d < bd) { bd = d; best = b; } });
+  const c = (S.cl || []).find(c => Math.hypot(c.x - x, c.y - y) < 13);
+  if (c) { tip.style.display = 'block'; tip.style.left = (x + 14) + 'px'; tip.style.top = (y + 10) + 'px'; tip.innerHTML = `<b>${c.L.length} bateaux</b> · meilleur : ${c.best.r}. ${esc(c.best.n)} · clic pour zoomer`; return; }
   if (best) { tip.style.display = 'block'; tip.style.left = (x + 14) + 'px'; tip.style.top = (y + 10) + 'px'; tip.innerHTML = `<b>${med(best) || best.r + "."} ${esc(best.n)}</b> · ${best.T != null ? '🏁 ' + dur(best.T) : best.s.toFixed(1) + ' nd · ' + best.d.toFixed(1) + ' nm'}`; } else tip.style.display = 'none';
 });
 cv.addEventListener('pointerup', e => {
   const moved = S.drag && Math.hypot(e.clientX - S.drag.sx, e.clientY - S.drag.sy) > 4; S.drag = null; cv.style.cursor = 'grab'; if (moved) return;
   const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; let best = null, bd = 14;
   S.shown.forEach(b => { const d = Math.hypot(X(b.lo) - x, Y(b.la) - y); if (d < bd) { bd = d; best = b; } });
+  const c = (S.cl || []).find(c => Math.hypot(c.x - x, c.y - y) < 13); // pastille sous le doigt : zoom (prime sur un bateau du podium au même endroit)
+  if (c) { S.view.cLon = S.view.cLon + (c.x - cv.clientWidth / 2) / S.view.z; S.view.cMy = S.view.cMy - (c.y - cv.clientHeight / 2) / S.view.z; S.view.z = Math.min(4000, S.view.z * 3); draw(); return; }
   if (best) select(best.n, false); else if (S.sel) { S.sel = null; S.tr = null; draw(); list(); header(); }
 });
 cv.addEventListener('wheel', e => { e.preventDefault(); const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, lon = S.view.cLon + (x - cv.clientWidth / 2) / S.view.z, my = S.view.cMy - (y - cv.clientHeight / 2) / S.view.z;
