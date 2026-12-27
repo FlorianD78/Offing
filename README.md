@@ -96,6 +96,14 @@ Pour bloquer la fusion quand un contrôle échoue : GitHub, Settings, Rules, nou
 
 `public/sons` (1,6 Mo, chargé à la demande, module `SMP`) : 6 ambiances, 8 chocs d'étrave, 8 claquements de voile ; auteurs dans `public/sons/CREDITS.txt`. Si un fichier manque, la synthèse d'origine joue seule. Les sifflements (`AUD.aeol`) sont synthétisés : trois câbles de 8, 5 et 3 mm, note f = 0,2 × vent / diamètre, suivie par les rafales (`gustHear`).
 
+**Rendu** (qualités moyenne et haute ; « Basse » garde l'ancien rendu, sauf le ciel) :
+- **Ciel photo** (`PHS`) : `public/ciel/cumulus.webp` (95 Ko), tiré d'un panorama HDR par `scripts/ciel.py`. La carte météo décide de la couverture, le jeu refait la lumière. Pour un ciel plus fin : `python3 scripts/ciel.py panorama_4k.hdr public/ciel/cumulus.webp`.
+- **Occlusion** (`AOV`, `aoBuild`) : volume 3D calculé une fois par bateau, lu par la coque, le pont et la mer ; relief : 8 directions par sommet (`LT`).
+- **Matières PBR** (`PBR`, `surfShader`) : rugosité, métal, vernis, motifs et bruit par matière, greffés dans les nuanceurs standard.
+- **Passe finale** (`FXP`, `LOOKS`) : flou de mouvement par la profondeur (pose de 1/60 s, bateau net) et étalonnage selon l'heure, la couverture et la latitude.
+
+Réglages : Ciel, Couleurs, Flou de mouvement. Finition, pavillon et sillage sont enregistrés par bateau (`COS.by`).
+
 ## First 31.7, rade de Lorient, côtes et mers du Sud
 
 - **First 31.7** (`f31`, module `F31`) : modèle procédural aux cotes réelles (9,5 × 3,23 m, tirant d'eau 1,90 m, I 11,87 / J 3,44 / P 10,80 / E 3,90, quille en L à bulbe, barre franche). Polaire `V0_F31` : valeurs ORC publiées (4 à 24 nd), estimation au-delà. Solo seulement (`SOLO_CLASSES`) : pas de classement en ligne.

@@ -63,6 +63,15 @@ test('course : la mer se dessine, le routeur trace une route jusqu\'à l\'arriv�
   expect(px.bas[1], 'relief de l\'eau').toBeGreaterThan(8); expect(Math.abs(px.haut[0] - px.bas[0]), 'ciel et mer distincts').toBeGreaterThan(8); propre(pb);
 });
 
+test('qualité haute : ciel photo, occlusion, matières, flou et couleurs sans erreur de nuanceur', async ({ page }) => {
+  const nuanceurs = []; page.on('console', m => { if (m.type() === 'error' && /WebGLProgram|Shader/.test(m.text())) nuanceurs.push(m.text().slice(0, 600)); });
+  const pb = await ouvre(page); await page.evaluate(() => window.__G("localStorage.removeItem('gl3d_gfxcap'); GFX_CAP = 'high'; SETTINGS.gfx = 'high'; applyGfx('high'); solo(); setClass('imoca'); setupMode('race', COASTAL[0].id); start(''); GAME.loaded = true; 1"));
+  await attend(page, 'running && !paused && IMOCA_MODEL.hi'); await page.evaluate(() => window.__G('PERF.off = true; renderer.setPixelRatio(0.3); 1'));
+  await attend(page, 'player.vis.ao && AOV.uAoK.value > 0 && PHS.U.uPhOn.value === 1 && FXP.prev'); await page.evaluate(() => window.__G("setCamMode('onboard'); 1")); await attend(page, "FXP.mode === 'onboard'");
+  expect(nuanceurs).toEqual([]); expect(await lit(page, 'renderer.getContext().getError()')).toBe(0);
+  const o = await lit(page, '(() => { const a = player.vis.ao.t.image.data; let m = 0; for (let i = 3; i < a.length; i += 4) m = Math.max(m, a[i]); return m / 255; })()'); expect(o, 'le volume contient des creux').toBeGreaterThan(0.5); propre(pb);
+});
+
 test('sans les fichiers de son, le jeu continue', async ({ page }) => {
   const pb = await ouvre(page, { sansSons: true }); await entrainement(page, 'goLorient'); await page.locator('#rigEng [data-eng="1"]').click(); await attend(page, 'player.spd > 3'); expect(pb.erreurs).toEqual([]);
 });

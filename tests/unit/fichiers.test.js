@@ -7,7 +7,7 @@ const { html, PUBLIC } = require('./_jeu');
 const la = (f) => fs.existsSync(path.join(PUBLIC, f));
 
 test('tous les fichiers cités par la page existent', () => {
-  const cites = new Set(); for (const m of html.matchAll(/["'(`]((?:fonts|img|lib|models|sons)\/[\w./-]+\.(?:woff2|jpg|png|svg|js|json|mp3))["')`]/g)) cites.add(m[1]);
+  const cites = new Set(); for (const m of html.matchAll(/["'(`]((?:ciel|fonts|img|lib|models|sons)\/[\w./-]+\.(?:woff2|webp|jpg|png|svg|js|json|mp3))["')?`]/g)) cites.add(m[1]);
   assert.ok(cites.size > 5, 'liste trop courte'); for (const f of cites) assert.ok(la(f), f);
   for (const k of ['imoca', 'c40', 'mini']) for (const l of ['lo', 'hi']) { assert.ok(la(`models/${k}-${l}.json`)); JSON.parse(fs.readFileSync(path.join(PUBLIC, `models/${k}-${l}.json`), 'utf8')); }
   for (const s of ['cab-port', 'cab-route', 'cab-mer', 'bord', 'marina', 'voile', ...[1, 2, 3, 4, 5, 6, 7, 8].flatMap(i => ['choc' + i, 'claque' + i])]) { const f = path.join(PUBLIC, 'sons', s + '.mp3'); assert.ok(fs.existsSync(f) && fs.statSync(f).size > 4000, s); }

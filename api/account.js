@@ -57,7 +57,8 @@ function cleanProg(P) {
   out.ach = numMap(P.ach); out.cnt = numMap(P.cnt, true);
   if (P.streak && typeof P.streak === 'object') out.streak = { n: N(P.streak.n) ? P.streak.n : 0, best: N(P.streak.best) ? P.streak.best : 0, last: DAY.test(P.streak.last || '') ? P.streak.last : null };
   if (Array.isArray(P.extra)) out.extra = P.extra.slice(0, 40).filter(x => /^[a-z]{1,8}:[a-z0-9_-]{1,24}$/i.test(x));
-  if (P.cos && typeof P.cos === 'object') { out.cos = {}; ['finish', 'flag', 'wake', 'title'].forEach(k => { if (typeof P.cos[k] === 'string' && P.cos[k].length <= 40) out.cos[k] = P.cos[k]; }); }
+  if (P.cos && typeof P.cos === 'object') { out.cos = {}; ['finish', 'flag', 'wake', 'title'].forEach(k => { if (typeof P.cos[k] === 'string' && P.cos[k].length <= 40) out.cos[k] = P.cos[k]; });
+    if (P.cos.by && typeof P.cos.by === 'object') { out.cos.by = {}; ['imoca', 'o50', 'c40', 'mini', 'r30', 'f31'].forEach(c => { const B = P.cos.by[c]; if (!B || typeof B !== 'object') return; const o = {}; ['finish', 'flag', 'wake'].forEach(k => { if (typeof B[k] === 'string' && ID.test(B[k])) o[k] = B[k]; }); if (Object.keys(o).length) out.cos.by[c] = o; }); } } // finition, pavillon et sillage propres à chaque bateau
   if (JSON.stringify(out).length > LIMITS.maxProgBytes) throw new HttpError(413, 'progression trop lourde');
   return out;
 }

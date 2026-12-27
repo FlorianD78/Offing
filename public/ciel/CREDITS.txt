@@ -1,0 +1,2 @@
+cumulus.webp : opacité et luminance des nuages d'un panorama HDR de ciel marin, extraites par scripts/ciel.py.
+Source : fichier hdri/sky.exr du paquet npm @pmndrs/assets 1.7.0 (sélection de panoramas Poly Haven, https://polyhaven.com), CC0 1.0.
