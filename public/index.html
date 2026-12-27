@@ -1594,6 +1594,17 @@ THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
 #endif`;
 const TM = src => src.replace(/void main\(\)\s*\{/, 'void main0(){') + '\nvoid main(){ main0();\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}';
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+/* Garde-fou graphique : certains téléphones refusent un effet (nuanceur, texture, copie d'image) et affichent alors du noir. On le détecte
+   (erreur de nuanceur, erreur WebGL, image noire en plein jeu, contexte perdu) et on coupe l'effet en cause, une fois pour toutes sur cet appareil.
+   fx : passe finale (flou, couleurs) ; surf : matières et occlusion ; sky : ciel photo. Bilan visible dans Réglages > Qualité graphique. */
+const SAFE_V = 1, SAFE = { v: SAFE_V, fx: 0, surf: 0, sky: 0, why: '' }; try { const o = JSON.parse(localStorage.getItem('offing.gpu') || 'null'); if (o && o.v === SAFE_V) for (const k of ['fx', 'surf', 'sky']) SAFE[k] = o[k] ? 1 : 0, SAFE.why = String(o.why || '').slice(0, 160); } catch (e) {}
+const PHONE = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || '') || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent || ''));
+const GPU_NAME = () => { try { const g = renderer.getContext(), x = g.getExtension('WEBGL_debug_renderer_info'); return String(g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER)).slice(0, 60); } catch (e) { return '?'; } };
+function gpuOff(keys, why) { let n = 0; for (const k of keys) if (!SAFE[k]) { SAFE[k] = 1; n++; } if (!n) return; SAFE.why = String(why).replace(/\s+/g, ' ').slice(0, 160); console.warn('graphismes : effet coupé', keys.join(','), SAFE.why, GPU_NAME()); try { localStorage.setItem('offing.gpu', JSON.stringify(SAFE)); } catch (e) {}
+  if (keys.includes('surf')) { oceanMat.defines = {}; oceanMat.needsUpdate = true; } if (keys.includes('sky')) { SKY_MATS().forEach(m => { m.defines = {}; m.needsUpdate = true; }); ENVMAP.st = null; } SAFE.redo = true; }
+renderer.debug.onShaderError = (gl, pr, vs, fs) => { const l = (gl.getShaderInfoLog(fs) || gl.getShaderInfoLog(vs) || gl.getProgramInfoLog(pr) || 'refus sans message'); console.error('THREE.WebGLProgram', l.slice(0, 500)); const t = gl.getShaderSource(fs) || ''; gpuOff(/uExp;/.test(t) ? ['fx'] : /uPhT/.test(t) && !/uFG/.test(t) ? ['sky'] : ['surf'], 'nuanceur : ' + l); };
+canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); SAFE.lost = (SAFE.lost || 0) + 1; gpuOff(['fx', 'surf'], 'contexte graphique perdu'); GFX_CAP = 'low'; try { localStorage.setItem('gl3d_gfxcap', 'low'); } catch (e2) {} });
+canvas.addEventListener('webglcontextrestored', () => { setTimeout(() => { try { applyGfx('low'); ENVMAP.on = false; ENVMAP.st = null; } catch (e) {} }, 0); });
 const scene = new THREE.Scene();
 const HORIZON = new THREE.Color(0xc4dbe8), ZENITH = new THREE.Color(0x2c6db3);
 scene.fog = new THREE.FogExp2(HORIZON.getHex(), 0.000095);
@@ -1802,7 +1813,7 @@ const ownKey = m => { const k = m.customProgramCacheKey; return k === THREE.Mate
 const SURFED = new WeakSet(); // et non userData : une copie du matériau (accents, fantômes) reprend userData mais pas la greffe
 function surfMat(m, kind) {
   if (!m || !m.isMeshStandardMaterial || SURFED.has(m) || m.transparent) return; SURFED.add(m); const kd = () => PBR['f_' + m.userData.fin] ? 'f_' + m.userData.fin : kind;
-  const prev = m.onBeforeCompile, pk = ownKey(m), off = () => GFX.level === 'low' || !AOV.uAoT.value;
+  const prev = m.onBeforeCompile, pk = ownKey(m), off = () => GFX.level === 'low' || SAFE.surf || !AOV.uAoT.value;
   m.onBeforeCompile = (sh, r) => { prev.call(m, sh, r); if (!off()) surfShader(sh, kd()); };
   m.customProgramCacheKey = () => pk() + (off() ? '|s0' : '|surf:' + kd()); m.needsUpdate = true;
 }
@@ -1839,7 +1850,7 @@ function aoBuild(V) { // remplit le volume pour ce bateau ; ~0,1 à 0,2 s, une f
 }
 const _aoM = new THREE.Matrix4();
 function surfFrame() { // une fois par image : volume du bateau du joueur, matériaux greffés après chaque changement de modèle
-  const V = player && player.vis; if (GFX.level === 'low' || !V || V.ghost) { AOV.uAoK.value = 0; return; }
+  const V = player && player.vis; if (GFX.level === 'low' || SAFE.surf || !V || V.ghost) { AOV.uAoK.value = 0; return; }
   if (!N3.tex) { N3.tex = makeNoise3D(); CLOUDU.uN3.value = N3.tex; } AOV.uN3.value = N3.tex;
   if (V.aoFor !== V.merged || !V.ao) { if (V.ao) { V.ao.t.dispose(); V.ao = null; } V.aoFor = V.merged; if (V.root.visible && !aoBuild(V)) V.ao = null;
     if (V.ao) { AOV.uAoT.value = V.ao.t; V.root.traverse(o => { if (o.isMesh && o.material && !Array.isArray(o.material) && o.material.isMeshStandardMaterial) surfMat(o.material, surfKind(o.material)); }); } }
@@ -1900,14 +1911,17 @@ Object.assign(CLOUDU, PHS.U);
 if (!HEADLESS) { const im = new Image(); im.onload = () => { const t = new THREE.Texture(im); t.flipY = false; t.wrapS = THREE.RepeatWrapping; t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true; PHS.U.uPhT.value = t; PHS.ok = true; ENVMAP.t = -99; ENVMAP.st = null; }; im.src = 'ciel/cumulus.webp?1'; }
 PHS.k = () => PHS.U.uPhOn.value ? 0.8 : 0.34; // la photo ne coûte que deux lectures de texture : presque en pleine résolution
 function photoSky(rdt) { // suit l'azimut du soleil (3°/s au plus : pas de saut à la mi-journée sous les tropiques), avec une lente dérive
-  const on = PHS.ok && SETTINGS.sky !== 'calc' ? 1 : 0; if (on !== PHS.U.uPhOn.value) { PHS.U.uPhOn.value = on; ENVMAP.st = null; } if (!on) return;
+  const on = PHS.ok && SETTINGS.sky !== 'calc' && !SAFE.sky ? 1 : 0; if (on !== PHS.U.uPhOn.value) { PHS.U.uPhOn.value = on; ENVMAP.st = null; } if (!on) return;
   const tg = Math.atan2(SUN.x, -SUN.z) + 0.2 * Math.sin(realT * 0.005); if (PHS.rot === null) PHS.rot = tg;
   const d = Math.atan2(Math.sin(tg - PHS.rot), Math.cos(tg - PHS.rot)), m = 0.052 * rdt; PHS.rot += Math.abs(d) > 0.6 && rdt > 0.09 ? d : clamp(d, -m, m); PHS.U.uPhR.value = PHS.rot;
 }
 CLOUDU.uN3 = { value: null }; CLOUDU.uCS = CLOUDU.uCS || { value: 28 };
 const SKY_CLOUDS = `uniform vec2 uCloudOff; uniform vec2 uBoatOff; uniform float uEnv; varying vec3 vDir; varying vec4 vClip;
     uniform sampler2D uCM0; uniform sampler2D uCM1; uniform vec4 uCMO; uniform float uCMix; uniform float uCMR; uniform sampler2D uNzS; uniform float uFogC; uniform float uCQ; uniform vec2 uWD; uniform float uCS;
-    uniform highp sampler3D uN3; uniform sampler2D uPhT; uniform float uPhOn; uniform float uPhR;
+    uniform highp sampler3D uN3;
+    #ifdef PHOTO
+    uniform sampler2D uPhT; uniform float uPhOn; uniform float uPhR;
+    #endif
     // distance (m) jusqu'à une couche de nuages d'altitude H, Terre ronde : au ras de l'horizon la couche file vers l'horizon au lieu de l'infini
     float layerD(float e, float H){ const float RT = 6.371e6; return -RT * e + sqrt(RT * RT * e * e + 2.0 * RT * H + H * H); }
     // carte de nébulosité autour du bateau (R : couche stratiforme, G : cirrus, B : cumulus, A : convection / pluie), 2 cartes en fondu
@@ -1955,6 +1969,7 @@ const SKY_CLOUDS = `uniform vec2 uCloudOff; uniform vec2 uBoatOff; uniform float
           float rel = clamp(1.0 + (f0 - fb(q + vec2(uSun.x, -uSun.z) * 0.005)) * 2.4 * sunUp * uDay * uCQ * (1.0 - 0.6 * th), 0.76, 1.24);
           vec3 lc = amb * mix(1.0, 0.42, th) * (0.86 + 0.28 * n) * rel * (1.0 - 0.45 * rn) + uSunCol * fwd * uDay * (1.0 - th) * 0.5;
           ov(acc, T, mix(lc, hzc(d), 1.0 - exp(-D * uFogC)), a); } }
+      #ifdef PHOTO
       if (uPhOn > 0.5) {
         float D = layerD(e, 1100.0); vec4 m = cmap(hd * D); float cb = m.a, cv = clamp(max(m.b, cb), 0.0, 1.0);
         if (cv > 0.02) {
@@ -1968,7 +1983,9 @@ const SKY_CLOUDS = `uniform vec2 uCloudOff; uniform vec2 uBoatOff; uniform float
           lc *= 1.0 - 0.40 * smoothstep(0.35, 0.95, m.r) * (1.0 - 0.35 * lit) - 0.10 * smoothstep(0.1, 0.5, cb); // sous un ciel couvert ou un grain : nuages bas gris sombre
           lc += vec3(0.30, 0.09, 0.03) * low * uSunVis * uSunVis * uDay * (0.35 + 0.65 * mu) * (1.0 - 0.6 * lit); // dessous rougis au lever et au coucher
           ov(acc, T, mix(lc, hzc(d), 1.0 - exp(-D * uFogC * 1.2)), a); } }
-      else if (uCQ > 0.5) {
+      else
+      #endif
+      if (uCQ > 0.5) {
         // cumulus en volume : le rayon traverse la tranche base (800 m) - sommet (0,7 à 2 km, cumulonimbus jusqu'à 7 km dans les grains)
         // en 10 à 40 pas ; à chaque point nuageux, 3 échantillons vers le soleil donnent l'ombre propre (sommets et flancs au soleil
         // éclatants, faces à l'ombre gris bleuté, bases plates sombres) ; liseré argenté à contre-jour
@@ -2031,6 +2048,7 @@ const skyFullMat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: 
 const skyCloudMat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false, toneMapped: false, uniforms: SKYU, vertexShader: SKY_VS,
   fragmentShader: SKY_FN + SKY_CLOUDS + `
     void main(){ vec3 d = normalize(vDir); gl_FragColor = d.y < 0.0 ? vec4(0.0, 0.0, 0.0, 1.0) : clouds(d); }` });
+const SKY_MATS = () => [skyFullMat, skyCloudMat, sky.material]; // ciel photo compilé seulement s'il est permis sur cet appareil
 const CLP = { rt: null, sc: new THREE.Scene(), w: 0, h: 0, on: false, sz: new THREE.Vector2() };
 const SKYC = { uCT: { value: null }, uCOn: { value: 0 }, uCTs: { value: new THREE.Vector2(1 / 512, 1 / 512) }, uPVP: { value: new THREE.Matrix4() } };
 const sky = new THREE.Mesh(new THREE.SphereGeometry(50000, 48, 24), new THREE.ShaderMaterial({
@@ -2057,7 +2075,7 @@ function renderClouds() {
   CLP.mesh.position.copy(camera.position); const rt0 = renderer.getRenderTarget(), sh = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false;
   renderer.setRenderTarget(CLP.rt); renderer.render(CLP.sc, camera); renderer.setRenderTarget(rt0); renderer.shadowMap.autoUpdate = sh; SKYC.uCOn.value = 1;
 }
-sky.renderOrder = -1; sky.frustumCulled = false; scene.add(sky);
+sky.renderOrder = -1; sky.frustumCulled = false; scene.add(sky); if (!SAFE.sky) SKY_MATS().forEach(m => { m.defines = { PHOTO: 1 }; });
 /* Reflets d'environnement : le ciel courant (soleil, nuages, mer sombre sous l'horizon) est cuit en carte PMREM et sert de lumière
    d'ambiance et de reflet à tous les matériaux standard (coques, foils, accastillage). Recalculé seulement quand le ciel change
    (soleil > 1°, nuages, pluie), au plus une fois toutes les 2 s ; coupé en qualité basse. */
@@ -2543,7 +2561,7 @@ const WAVE_DECL = `uniform float uTime; uniform float uAmp; uniform float uSwell
     return R;
   }`;
 const oceanMat = new THREE.ShaderMaterial({
-  side: THREE.DoubleSide, fog: false, uniforms: oceanU, extensions: { derivatives: true },
+  side: THREE.DoubleSide, fog: false, defines: SAFE.surf ? {} : { BOAT_AO: 1 }, uniforms: oceanU, extensions: { derivatives: true },
   vertexShader: WAVE_DECL + `
     varying vec3 vWorld; varying float vAtt; varying float vAttS; varying float vCrest; varying vec2 vP0;
     void main(){
@@ -2579,7 +2597,9 @@ const oceanMat = new THREE.ShaderMaterial({
     uniform float uFog; uniform vec2 uG; uniform vec3 uWind; uniform float uRain; uniform float uGustT;
     uniform sampler2D uSdf; uniform vec2 uSdfC; uniform float uSdfS; uniform float uSdfOn; uniform vec4 uLag; uniform float uSurf;
     varying vec3 vWorld; varying float vAtt; varying float vAttS; varying float vCrest; varying vec2 vP0;
+    #ifdef BOAT_AO
     ${AO_GLSL}
+    #endif
     void main(){
       vec2 p = vWorld.xz; float dx = 0.0, dz = 0.0, foamF = 0.0;
       { float cD = length(cameraPosition - vWorld), fogF = 1.0 - exp(-cD * uFog); // pixel noyé dans la brume (pluie, horizon lointain) : couleur d'horizon directe
@@ -2716,7 +2736,10 @@ const oceanMat = new THREE.ShaderMaterial({
           col = mix(col, vec3(0.93, 0.97, 1.0) * (light * 0.9 + 0.1), clamp(surf, 0.0, 1.0) * 0.9 * uSurf);
         }
       }
-      col *= 1.0 - 0.6 * boatOcc(vWorld, vec3(0.0, 1.0, 0.0)); // la coque et les bras cachent le ciel à l'eau qu'ils surplombent
+      #ifdef BOAT_AO
+      col *= 1.0 - 0.6 * boatOcc(vWorld, vec3(0.0, 1.0, 0.0));
+      #endif
+      // la coque et les bras cachent le ciel à l'eau qu'ils surplombent
       vec3 fdw = normalize(vec3(vWorld.x, 0.0, vWorld.z) - vec3(cameraPosition.x, 0.0, cameraPosition.z) + 1e-4);
       col = mix(col, uHorizon + uSunCol * (0.3 * pow(max(dot(fdw, uSun), 0.0), 8.0)) * smoothstep(-0.05, 0.08, uSun.y) * uSunVis * (1.0 - uRain * 0.5) * uDay, 1.0 - exp(-camD * uFog));
       gl_FragColor = vec4(col, 1.0);
@@ -8157,11 +8180,11 @@ function showMenu(view) {
   else if (view === 'settings') { const lv = SETTINGS.gfx, seg = (k, opts) => `<div class="seg">${opts.map(([v, l]) => `<button data-set="${k}" data-val="${v}" class="${String(SETTINGS[k]) === String(v) ? 'on' : ''}">${l}</button>`).join('')}</div>`;
     html += `${BACK}<h3>⚙ ${T('Réglages', 'Settings')}</h3>
     <div class="setrow"><div><b>${T('Langue', 'Language')}</b></div>${seg('lang', [['fr', 'Français'], ['en', 'English']])}</div>
-    <div class="setrow"><div><b>${T('Qualité graphique', 'Graphics quality')}</b><small>${T(`Actuelle : ${GFX.level === 'low' ? 'basse' : GFX.level === 'med' ? 'moyenne' : 'haute'}. Basse : résolution réduite, sans ombres, mer allégée.`, `Current: ${GFX.level}. Low: reduced resolution, no shadows, lighter sea mesh.`)}</small></div>${seg('gfx', [['auto', 'Auto'], ['low', T('Basse', 'Low')], ['med', T('Moyenne', 'Medium')], ['high', T('Haute', 'High')]])}</div>
+    <div class="setrow"><div><b>${T('Qualité graphique', 'Graphics quality')}</b><small>${T(`Actuelle : ${GFX.level === 'low' ? 'basse' : GFX.level === 'med' ? 'moyenne' : 'haute'}. Basse : résolution réduite, sans ombres, mer allégée.`, `Current: ${GFX.level}. Low: reduced resolution, no shadows, lighter sea mesh.`)}${SAFE.fx || SAFE.surf || SAFE.sky ? `<br>⚠ ${T('Effets coupés sur cet appareil', 'Effects turned off on this device')} : ${[SAFE.fx && T('couleurs', 'colours'), SAFE.surf && T('matières', 'materials'), SAFE.sky && T('ciel photo', 'photo sky')].filter(Boolean).join(', ')} (${esc(SAFE.why)} · ${esc(GPU_NAME())}) <button class="chip" id="gpuRetry">${T('Réessayer', 'Retry')}</button>` : ''}</small></div>${seg('gfx', [['auto', 'Auto'], ['low', T('Basse', 'Low')], ['med', T('Moyenne', 'Medium')], ['high', T('Haute', 'High')]])}</div>
     <div class="setrow"><div><b>${T('Images par seconde', 'Frame rate')}</b><small>${T('60 : fluide et économe. Éco : 30 i/s, moitié moins de calcul (portable sur batterie). Max : fréquence de l\'écran (120 Hz, 144 Hz…).', '60: smooth and frugal. Eco: 30 fps, half the work (laptop on battery). Max: screen refresh rate (120 Hz, 144 Hz…).')}</small></div>${seg('fps', [['30', T('Éco', 'Eco')], ['60', '60'], ['max', 'Max']])}</div>
     <div class="setrow"><div><b>${T('Ciel', 'Sky')}</b><small>${T('Photo : cumulus tirés d’un panorama HDR, éclairés selon l’heure et la météo. Calculé : nuages en volume.', 'Photo: cumulus from an HDR panorama, lit by time of day and weather. Computed: volumetric clouds.')}</small></div>${seg('sky', [['photo', 'Photo'], ['calc', T('Calculé', 'Computed')]])}</div>
     <div class="setrow"><div><b>${T('Couleurs', 'Colours')}</b><small>${T('Étalonnage de l’image, adapté à l’heure et au temps. Sans effet en qualité basse.', 'Colour grading, adapted to time and weather. No effect at low quality.')}</small></div>${seg('look', [['nat', T('Naturel', 'Natural')], ['cine', T('Cinéma', 'Cinema')], ['vif', T('Vif', 'Vivid')], ['off', T('Brut', 'Raw')]])}</div>
-    <div class="setrow"><div><b>${T('Flou de mouvement', 'Motion blur')}</b><small>${T('Léger, sur la mer et quand la caméra tourne ; le bateau reste net. Sans effet en qualité basse.', 'Subtle, on the sea and when the camera turns; the boat stays sharp. No effect at low quality.')}</small></div>${seg('blur', [[true, T('Oui', 'On')], [false, T('Non', 'Off')]])}</div>
+    <div class="setrow"><div><b>${T('Flou de mouvement', 'Motion blur')}</b><small>${T('Léger, sur la mer et quand la caméra tourne ; le bateau reste net. Sans effet en qualité basse ni sur téléphone.', 'Subtle, on the sea and when the camera turns; the boat stays sharp. No effect at low quality or on phones.')}</small></div>${seg('blur', [[true, T('Oui', 'On')], [false, T('Non', 'Off')]])}</div>
     <div class="setrow"><div><b>${T('Halo des bouées', 'Mark halos')}</b><small>${T('Disque lumineux sur la zone de validation de chaque marque.', 'Glowing disc over each mark\'s rounding zone.')}</small></div>${seg('halo', [[true, T('Oui', 'On')], [false, T('Non', 'Off')]])}</div>
     <div class="setrow"><div><b>${T('Hauts-fonds', 'Shallows')}</b><small>${T('Eau turquoise et ressac près des côtes, alerte « terre devant ».', 'Turquoise water and surf near coasts, “land ahead” warning.')}</small></div>${seg('shore', [[true, T('Oui', 'On')], [false, T('Non', 'Off')]])}</div>
     <div class="setrow"><div><b>${T('Interface', 'Layout')}</b></div><div class="seg"><button id="mobToggle" class="${isMobile() ? 'on' : ''}">📱 ${T('Téléphone', 'Phone')}</button></div></div>
@@ -8178,6 +8201,7 @@ function showMenu(view) {
   on('tutoGo', tutoStart); on('tutoNo', () => { tutoMark('skip'); showMenu('home'); }); on('tutoGo2', tutoStart);
   on('goRT', () => showMenu('rt')); if (view === 'rt') rtMenuFill();
   on('back', () => showMenu(running && GAME.loaded ? 'pause' : 'home')); on('quitGame', () => { unloadGame(); showMenu('home'); }); on('goSolo', () => showMenu('solo')); on('goMulti', () => showMenu('multi')); on('goXmas', () => { RX_SEL.multi = EVENT.course; showMenu('multi'); }); on('goHelp', () => showHelp(view));
+  on('gpuRetry', () => { try { localStorage.removeItem('offing.gpu'); } catch (e) {} location.reload(); });
   on('mobToggle', () => { setMobile(!isMobile()); showMenu(view); }); on('sndToggle', () => { setSound(!AUD.on); showMenu(view); });
   $('card').querySelectorAll('[data-vol]').forEach(r => { r.oninput = () => { if (AUD.on) initAudio(); setVol(r.dataset.vol, r.value / 100); };
     r.onchange = () => { const k = r.dataset.vol; if (k === 'ui') sfxChime(); else if (k === 'sfx' || k === 'master') sfxCloth(0.8); }; }); // aperçu du niveau
@@ -10710,21 +10734,32 @@ function gradeTick(rdt) {
   const k = FXP.g && FXP.look === SETTINGS.look ? Math.min(1, rdt * 0.8) : 1; if (!FXP.g || k === 1) FXP.g = c; else for (let i = 0; i < c.length; i++) FXP.g[i] += (c[i] - FXP.g[i]) * k; FXP.look = SETTINGS.look;
   const g = FXP.g, U = FXP.U; U.uExp.value = g[0]; U.uWb.value.set(g[1], g[2], g[3]); U.uTone.value.set(g[4], g[5], g[6], g[7]); U.uSh.value.set(g[8], g[9], g[10]); U.uHi.value.set(g[11], g[12], g[13]); U.uVig.value = g[14];
 }
+/* Image noire ? Neuf points relus juste après le dessin, trois fois en début de partie puis après chaque changement de réglage (quelques µs). */
+const GCK = { n: 0, key: '' }, _gp = new Uint8Array(4);
+function gpuBlack() { const g = renderer.getContext(), W = g.drawingBufferWidth, H = g.drawingBufferHeight; g.bindFramebuffer(g.FRAMEBUFFER, null); let m = 0; for (const y of [0.12, 0.6, 0.93]) for (const x of [0.1, 0.45, 0.9]) { g.readPixels(Math.floor(W * x), Math.floor(H * y), 1, 1, g.RGBA, g.UNSIGNED_BYTE, _gp); m = Math.max(m, _gp[0], _gp[1], _gp[2]); } renderer.resetState(); return m <= 2; }
+function gpuCheck(fx) {
+  if (SAFE.redo) { SAFE.redo = false; GCK.n = 0; scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => { m.needsUpdate = true; }); }); toast(T('Un effet graphique ne marche pas sur cet appareil : je l’ai coupé.', 'One graphics effect does not work on this device: it has been turned off.'), 4000); return; }
+  const key = GFX.level + SETTINGS.look + SETTINGS.blur + SETTINGS.sky + (fx ? 1 : 0) + PORT.on; if (key !== GCK.key) { GCK.key = key; GCK.n = 0; }
+  if (!running || paused || PORT.on || GCK.n > 90) return; const n = ++GCK.n; if (n !== 4 && n !== 25 && n !== 90) return;
+  const g = renderer.getContext(); if (g.isContextLost()) return; if (!gpuBlack()) return;
+  if (fx) { renderer.setRenderTarget(null); renderer.render(scene, camera); if (!gpuBlack()) { gpuOff(['fx'], 'passe finale noire'); return; } } // la même scène sans la passe finale est bonne : c'est elle
+  if (ENV.dayF > 0.4) { if (!SAFE.surf) gpuOff(['surf', 'fx'], 'image noire'); else if (!SAFE.sky) gpuOff(['sky'], 'image noire'); } }
 const _fxM = new THREE.Matrix4();
 function fxRender(rdt, bvx, bvz) {
-  if (GFX.level === 'low' || (!SETTINGS.blur && !LOOKS[SETTINGS.look])) { FXP.prev = false; renderer.render(scene, camera); return; }
+  const blur = SETTINGS.blur && !PHONE; // téléphone : pas de flou (il impose de copier la profondeur anticrénelée, coûteux et mal géré par certaines puces)
+  if (GFX.level === 'low' || SAFE.fx || (!blur && !LOOKS[SETTINGS.look])) { FXP.prev = false; if (FXP.rt) { if (FXP.rt.depthTexture) FXP.rt.depthTexture.dispose(); FXP.rt.dispose(); FXP.rt = null; } renderer.render(scene, camera); gpuCheck(false); return; }
   gradeTick(rdt); renderer.getDrawingBufferSize(FXP.sz); const w = FXP.sz.x, h = FXP.sz.y, U = FXP.U;
-  if (!FXP.rt || FXP.w !== w || FXP.h !== h) { if (FXP.rt) { FXP.rt.depthTexture.dispose(); FXP.rt.dispose(); } const d = new THREE.DepthTexture(w, h, THREE.UnsignedIntType);
-    FXP.rt = new THREE.WebGLRenderTarget(w, h, { samples: 4, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthTexture: d, stencilBuffer: false }); FXP.rt.texture.colorSpace = THREE.LinearSRGBColorSpace; FXP.rt.isXRRenderTarget = true; // les matériaux gardent leur rendu écran (épaule douce comprise)
+  if (!FXP.rt || FXP.w !== w || FXP.h !== h || FXP.blur !== blur) { if (FXP.rt) { if (FXP.rt.depthTexture) FXP.rt.depthTexture.dispose(); FXP.rt.dispose(); } const d = blur ? new THREE.DepthTexture(w, h, THREE.UnsignedIntType) : null; FXP.blur = blur;
+    FXP.rt = new THREE.WebGLRenderTarget(w, h, { samples: 4, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthTexture: d, stencilBuffer: false, resolveDepthBuffer: blur }); FXP.rt.texture.colorSpace = THREE.LinearSRGBColorSpace; FXP.rt.isXRRenderTarget = true; // les matériaux gardent leur rendu écran (épaule douce comprise)
     FXP.w = w; FXP.h = h; U.tC.value = FXP.rt.texture; U.tD.value = d; U.uPx.value.set(1 / w, 1 / h); }
   camera.updateMatrixWorld(); FXP.vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
   const V = player && player.vis, jump = FXP.pp.distanceTo(camera.position) > 6 || Math.abs(FXP.pq.dot(camera.quaternion)) < 0.985; // changement de caméra : pas de flou sur la première image
-  U.uK.value = SETTINGS.blur && FXP.prev && !jump && FXP.mode === cam.mode && !PORT.on && V && !(paused && running) ? Math.min(2, (1 / 60) / Math.max(rdt, 0.004)) : 0;
+  U.uK.value = blur && FXP.prev && !jump && FXP.mode === cam.mode && !PORT.on && V && !(paused && running) ? Math.min(2, (1 / 60) / Math.max(rdt, 0.004)) : 0;
   if (V) { V.root.updateMatrixWorld(); U.uBI.value.copy(V.root.matrixWorld).invert(); if (V.bbFor !== V.merged || !V.bb) { V.bbFor = V.merged; const f = hullFootprint(V), sc = V.root.scale.x || 1, hw = V.tri ? 8.2 : Math.max(...f.hb) + 0.7; V.bb = [[-hw / sc, 0.05, -(f.L * 0.5 + 3.5) / sc], [hw / sc, 32 / sc, (f.L * 0.5 + 1.5) / sc]]; }
     U.uB0.value.set(...V.bb[0]); U.uB1.value.set(...V.bb[1]); }
   if (U.uK.value > 0) { U.uInv.value.copy(FXP.vp).invert(); U.uPrev.value.copy(FXP.pvp); U.uPrevB.value.multiplyMatrices(FXP.pvp, _fxM.multiplyMatrices(FXP.pb, U.uBI.value)); U.uSea.value.set(bvx * rdt, 0, bvz * rdt); U.uNF.value.set(camera.near, camera.far); }
   renderer.setRenderTarget(FXP.rt); renderer.render(scene, camera); renderer.setRenderTarget(null);
-  const sh = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false; renderer.render(FXP.sc, FXP.cam); renderer.shadowMap.autoUpdate = sh;
+  const sh = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false; renderer.render(FXP.sc, FXP.cam); renderer.shadowMap.autoUpdate = sh; gpuCheck(true);
   FXP.pvp.copy(FXP.vp); FXP.pp.copy(camera.position); FXP.pq.copy(camera.quaternion); if (V) FXP.pb.copy(V.root.matrixWorld); FXP.mode = cam.mode; FXP.prev = true;
 }
 let last = performance.now(), hudAcc = 0, mapAcc = 0, polAcc = 0, projAcc = 0;

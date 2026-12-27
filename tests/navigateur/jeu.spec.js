@@ -74,6 +74,12 @@ test('qualité haute : ciel photo, occlusion, matières, flou et couleurs sans e
   const o = await lit(page, '(() => { const a = player.vis.ao.t.image.data; let m = 0; for (let i = 3; i < a.length; i += 4) m = Math.max(m, a[i]); return m / 255; })()'); expect(o, 'le volume contient des creux').toBeGreaterThan(0.5); propre(pb);
 });
 
+test('carte graphique capricieuse : la passe finale sort noire, le jeu la coupe et reste visible', async ({ page }) => {
+  await ouvre(page); await page.evaluate(() => window.__G("FXP.mat.fragmentShader = FXP.mat.fragmentShader.replace(/gl_FragColor = [^;]+;/, 'gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);'); FXP.mat.needsUpdate = true; GFX_CAP = 'high'; SETTINGS.gfx = 'med'; applyGfx('med'); solo(); setClass('imoca'); setupMode('race', COASTAL[0].id); START_H = 13; start(''); GAME.loaded = true; PERF.off = true; renderer.setPixelRatio(0.3); 1"));
+  await attend(page, 'SAFE.fx === 1 && !FXP.rt'); expect(await lit(page, "(() => { renderer.setRenderTarget(null); renderer.render(scene, camera); return gpuBlack(); })()")).toBe(false);
+  expect(await lit(page, '[SAFE.surf, SAFE.sky]')).toEqual([0, 0]); expect(await page.evaluate(() => JSON.parse(localStorage.getItem('offing.gpu')).fx)).toBe(1);
+});
+
 test('sans les fichiers de son, le jeu continue', async ({ page }) => {
   const pb = await ouvre(page, { sansSons: true }); await entrainement(page, 'goLorient'); await page.locator('#rigEng [data-eng="1"]').click(); await attend(page, 'player.spd > 3'); expect(pb.erreurs).toEqual([]);
 });
