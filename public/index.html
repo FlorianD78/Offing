@@ -4979,7 +4979,7 @@ function cabAudio(ctx, out, rnd = Math.random) {
       // houle : passage des vagues le long de la coque (période ~ 3 à 6 s), plus un bruit lent
       st.ph += dt * 2 * Math.PI / (6 - 3 * sea); st.sv += (rnd() - 0.5) * dt * 3 - st.sv * dt * 0.8; st.swell = Math.max(-1, Math.min(1, st.swell + st.sv * dt));
       const wave = 0.5 + 0.3 * Math.sin(st.ph) * (0.4 + 0.6 * sea) + 0.25 * st.swell + Math.min(0.6, Math.abs(s.pitchV || 0) * 1.5);
-      st.gv += (rnd() - 0.5) * dt * 4 - st.gv * dt * 1.2; st.gust = Math.max(-1, Math.min(1, st.gust + st.gv * dt));
+      st.gv += (rnd() - 0.5) * dt * 4 - st.gv * dt * 1.2; st.gust = s.gust ?? Math.max(-1, Math.min(1, st.gust + st.gv * dt)); // en jeu : la même rafale que dehors
       const v = Math.min(1.4, bsp / 16), bg = (s.bg ?? 1) * pf.rush;
       const vr = Math.min(1, v); set(rushL.g.gain, bg * (0.05 + 0.2 * vr) * (0.7 + 0.35 * wave), 0.25); set(rushR.g.gain, bg * (0.05 + 0.2 * vr) * (0.7 + 0.35 * (1 - wave * 0.6)), 0.25);
       // écoulement le long du bordé : régulier, il épaissit avec la vitesse ; seule une variation lente et irrégulière (pas de balayage périodique)
@@ -4990,7 +4990,7 @@ function cabAudio(ctx, out, rnd = Math.random) {
       set(windIn.g.gain, (s.bgw ?? bg) * 0.08 * w * w, 0.25);
       const air = 0.07 * w * w * (0.75 + 0.35 * st.gust); set(airL.g.gain, air, 0.3); set(airR.g.gain, air * 0.85, 0.3);
       const wk = Math.pow(Math.max(0, Math.min(1, (aws - 16) / 20)), 1.3); set(wh1.g.gain, 1.3 * wk * (0.55 + 0.45 * Math.max(0, st.gust + 0.3)), 0.6); set(wh2.g.gain, 0.8 * wk * (0.5 + 0.5 * Math.max(0, st.gust)), 0.8);
-      const wf = 1 + 0.06 * w + 0.03 * st.gust; set(wh1.f[0].frequency, 820 * wf, 0.8); set(wh1.f[1].frequency, 820 * wf, 0.8); set(wh2.f[0].frequency, 1310 * wf, 0.9); set(wh2.f[1].frequency, 1310 * wf, 0.9);
+      const wf = Math.max(0.62, Math.min(1.7, 0.3 + 0.7 * w)); // la note monte avec le vent apparent set(wh1.f[0].frequency, 820 * wf, 0.8); set(wh1.f[1].frequency, 820 * wf, 0.8); set(wh2.f[0].frequency, 1310 * wf, 0.9); set(wh2.f[1].frequency, 1310 * wf, 0.9);
       set(cloth.g.gain, 0.16 * w * (0.6 + 0.4 * Math.abs(st.gust)), 0.3);
       // chute qui frémit : épisodes de 1 à 3 s, plus fréquents dans les rafales ; la toile reclaque quand la rafale retombe
       st.fluT -= dt * (0.6 + 1.5 * Math.max(0, st.gust)); if (st.fluT <= 0 && st.flu <= 0 && aws > 9) { st.flu = 1 + rnd() * 2; st.fluF = 9 + rnd() * 6; st.fluT = 5 + rnd() * 9; set(fltO.frequency, st.fluF, 0.05); }
@@ -5241,17 +5241,48 @@ function cabAlerts(rdt) { const P = player, c = CAL, now = realT; if (!P) return
   const hd = P.dispHdg ?? P.hdg ?? 0; if (c.hd == null) c.hd = hd; const dh = norm180(hd - c.hd); c.hd = hd; c.dh = (c.dh || 0) + dh;
   if (Math.abs(c.dh) > 0.35 && now > (c.ram || 0) && AUD.cab && AUD.on && cabOn()) { const len = clamp(0.18 + Math.abs(c.dh) * 0.09, 0.18, 1.4); AUD.cab.pilot(len, Math.sign(c.dh)); c.ram = now + len + 0.12; c.dh = 0; }
   amb('ais', 70, 200, 'ais'); amb('msg', 90, 260, 'msg'); amb('grib', 150, 400, 'grib'); amb('power', 300, 700, 'power'); }
-function cabImpact(p) { const V = player && player.vis; if (!V || !V.cab || !cabOn()) return; if (V.cab.wetHit) V.cab.wetHit(p * 0.6); if (AUD.cab && AUD.on) AUD.cab.slam(Math.min(1.3, p)); }
+function cabImpact(p) { const V = player && player.vis; if (!V || !V.cab || !cabOn()) return; if (V.cab.wetHit) V.cab.wetHit(p * 0.6); if (!AUD.cab || !AUD.on) return;
+  const w = smpShot('choc', clamp(0.85 * p, 0.1, 0.95), AUD.cabX, 0.5, 520); if (w) smpShot('choc', clamp(0.15 * p, 0.02, 0.18), AUD.cabX, 0.85, 1800); AUD.cab.slam(Math.min(1.3, p) * (w ? 0.6 : 1)); }
 
 const AUD = { ctx: null, on: true, master: null, clickT: 0, v: 0 };
 try { AUD.on = localStorage.getItem('gl3d_snd') !== '0'; } catch (e) {}
 // volumes par bus (réglages) : général, ambiance (vent, mer, pluie), effets (chocs, manœuvres, faune), interface (carillons)
 const VOL = { master: 0.9, amb: 1, sfx: 1, ui: 1 }; try { Object.assign(VOL, JSON.parse(localStorage.getItem('gl3d_vol') || '{}')); } catch (e) {}
 function volApply(tc = 0.08) { if (!AUD.ctx) return; const t = AUD.ctx.currentTime; AUD.out.gain.setTargetAtTime(AUD.on ? VOL.master : 0, t, tc);
-  AUD.amb.gain.setTargetAtTime(VOL.amb, t, tc); AUD.sfx.gain.setTargetAtTime(VOL.sfx, t, tc); AUD.ui.gain.setTargetAtTime(VOL.ui, t, tc); }
+  AUD.amb.gain.setTargetAtTime(VOL.amb, t, tc); AUD.sfx.gain.setTargetAtTime(VOL.sfx, t, tc); AUD.cabA.gain.setTargetAtTime(VOL.amb, t, tc); AUD.cabX.gain.setTargetAtTime(VOL.sfx, t, tc); AUD.ui.gain.setTargetAtTime(VOL.ui, t, tc); }
 function setVol(k, v) { VOL[k] = clamp(v, 0, 1); try { localStorage.setItem('gl3d_vol', JSON.stringify(VOL)); } catch (e) {} volApply(); }
 // plafond de voix : au-delà de 28 sons ponctuels simultanés, les sons secondaires (clapot, cliquetis, faune) sont sautés
 function vOK(prio, dur) { if (AUD.v >= 28 && prio < 2) return false; AUD.v++; setTimeout(() => { AUD.v = Math.max(0, AUD.v - 1); }, dur * 1000 + 50); return true; }
+/* ----- Enregistrements réels (public/sons, 1,6 Mo, chargés à la demande) : 6 boucles de 24 s, 8 chocs d'étrave, 8 claquements de voile.
+   Ils prennent le dessus sur les bruits synthétiques d'eau et de voile ; si un fichier manque, la synthèse reste seule. ----- */
+const SMP = { b: {}, l: {}, last: {}, flapT: 0 };
+function smpBuf(n) { // décodage par rappel : les anciens Safari ne rendent pas de promesse
+  return SMP.b[n] || (SMP.b[n] = fetch(`sons/${n}.mp3`).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status)).then(a => new Promise((ok, ko) => { AUD.ctx.decodeAudioData(a, ok, ko); })).catch(e => { SMP.bad = SMP.bad || {}; SMP.bad[n] = realT; SMP.b[n] = null; throw e; }));
+}
+const smpOn = n => { const o = SMP.l[n]; return !!(o && o.gn); };
+function smpLoop(n, v, out, rate = 1, lp = 18000, tc = 0.5) {
+  let o = SMP.l[n]; const c = AUD.ctx, t = c.currentTime;
+  if (!o) { if (v < 0.01 || (SMP.bad && realT - SMP.bad[n] < 30) || typeof fetch !== 'function') return; o = SMP.l[n] = {};
+    smpBuf(n).then(b => { const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), a = Math.max(0.05, (b.duration - 24) / 2); s.buffer = b; s.loop = true; s.loopStart = a; s.loopEnd = a + 24; f.type = 'lowpass'; f.frequency.value = lp; g.gain.value = 0; s.connect(f); f.connect(g); g.connect(out); s.start(0, a + Math.random() * 23); Object.assign(o, { s, f, gn: g }); }).catch(() => { delete SMP.l[n]; }); return; }
+  if (!o.gn) return; o.gn.gain.setTargetAtTime(v, t, tc); o.s.playbackRate.setTargetAtTime(rate, t, tc); o.f.frequency.setTargetAtTime(lp, t, tc);
+  if (v >= 0.004) o.z = 0; else if (!o.z) o.z = realT; else if (realT - o.z > 20) { try { o.s.stop(); } catch (e) {} o.gn.disconnect(); delete SMP.l[n]; delete SMP.b[n]; } // muette depuis 20 s : on libère la mémoire
+}
+function smpShot(pfx, vol, out, rate = 1, lp = 18000, pan = 0) { // vrai si le son part ; au premier appel, il se charge et la synthèse joue à sa place
+  if (!AUD.ctx || typeof fetch !== 'function') return false; let i; do i = 1 + Math.floor(Math.random() * 8); while (i === SMP.last[pfx]); SMP.last[pfx] = i;
+  const n = pfx + i, B = SMP[n]; if (!B) { if (!(SMP.bad && realT - SMP.bad[n] < 30)) smpBuf(n).then(b => { SMP[n] = b; }).catch(() => {}); return false; } if (!vOK(2, 1.8)) return true;
+  const c = AUD.ctx, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = B; s.playbackRate.value = rate * (0.93 + Math.random() * 0.14); f.type = 'lowpass'; f.frequency.value = lp; g.gain.value = vol; s.connect(f); f.connect(g); let e = g; if (c.createStereoPanner) { e = c.createStereoPanner(); e.pan.value = clamp(pan, -1, 1); g.connect(e); } e.connect(out); s.start(); return true;
+}
+// proximité d'une marina de la rade de Lorient (Kernével, La Base, Port-Louis, Pen Mané) : 1 dedans, 0 au large
+const PORT_XY = [[669, 748], [706, 676], [792, 795], [803, 640]], portNear = P => { if (!SITE) return 0; let d = 9; for (const q of PORT_XY) { const a = PXL(q[0], q[1]); d = Math.min(d, gcDist(P.lat, P.lon, a[0], a[1])); } return 1 - smooth(0.1, 0.5, d); };
+/* Rafales entendues, de -1 (molle) à 1 (pointe). Temps lent : la rafale du jeu, celle de la jauge de charge. Temps accéléré : des rafales au
+   rythme réel, sinon elles défileraient plusieurs fois par seconde. */
+const GST = { g: 0, e: 0, tgt: 0, t: 2 };
+function gustHear(P, tws, rdt) {
+  if ((GST.t -= rdt) <= 0) { GST.up = !GST.up; GST.tgt = GST.up ? 0.45 + 0.55 * Math.random() : -0.25 - 0.65 * Math.random(); GST.t = GST.up ? 2 + Math.random() * 3.5 : 3 + Math.random() * 7; }
+  GST.e += (GST.tgt - GST.e) * Math.min(1, rdt / (GST.tgt > GST.e ? 0.9 : 2.2)); // une rafale arrive vite et retombe lentement
+  const ph = ((DAILY.on ? DAILY.seed : P.gph || hash32(P.name || 'b')) >>> 0) % 6283 / 1000, t = gameT, k = 0.55 * Math.sin(t / 38.2 + ph) + 0.3 * Math.sin(t / 15.4 + 2.1 * ph) + 0.15 * Math.sin(t / 6.5 + 3.7 * ph), w = running && !paused ? 1 - smooth(3, 10, accel) : 0;
+  const v = k * 1.3 * w + GST.e * (1 - 0.65 * w); GST.g += (clamp(v, -1, 1) - GST.g) * Math.min(1, rdt * 4); return GST.g;
+}
 function initAudio() {
   if (AUD.ctx) { if (AUD.ctx.state === 'suspended') AUD.ctx.resume().catch(() => {}); return; }
   try {
@@ -5261,7 +5292,7 @@ function initAudio() {
     // tout le son « extérieur » passe par ce bus : étouffé (gain + passe-bas) quand on est dans la cabine
     const ext = ctx.createGain(), extF = ctx.createBiquadFilter(); extF.type = 'lowpass'; extF.frequency.value = 20000; extF.Q.value = 0.5; ext.connect(extF); extF.connect(master); AUD.master = ext; AUD.extF = extF;
     // ambiance et effets passent par le bus extérieur (étouffé en cabine) ; l'interface reste nette
-    const amb = ctx.createGain(), sfx = ctx.createGain(), ui = ctx.createGain(); amb.connect(ext); sfx.connect(ext); ui.connect(master); AUD.amb = amb; AUD.sfx = sfx; AUD.ui = ui;
+    const amb = ctx.createGain(), sfx = ctx.createGain(), ui = ctx.createGain(); amb.connect(ext); sfx.connect(ext); ui.connect(master); AUD.amb = amb; AUD.sfx = sfx; AUD.ui = ui; AUD.cabA = ctx.createGain(); AUD.cabX = ctx.createGain(); AUD.cabA.connect(master); AUD.cabX.connect(master);
     // compresseur (cohésion du mélange) puis limiteur doux : les chocs cumulés (gerbes + tonnerre) ne saturent jamais
     const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.knee.value = 12; comp.ratio.value = 3.5; comp.attack.value = 0.008; comp.release.value = 0.3; master.connect(comp);
     const trim = ctx.createGain(); trim.gain.value = 0.9; const lim = ctx.createWaveShaper(), N = 2048, cv = new Float32Array(N);
@@ -5274,7 +5305,7 @@ function initAudio() {
     for (let i = 0; i < d.length; i++) { const wn = Math.random() * 2 - 1; br = 0.985 * br + 0.015 * wn; d[i] = wn * 0.35 + br * 4; }
     AUD.noise = buf;
     const loop = (type, f, q) => { const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true; src.playbackRate.value = 0.8 + Math.random() * 0.4; const fl = ctx.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const gn = ctx.createGain(); gn.gain.value = 0; const pn = ctx.createStereoPanner ? ctx.createStereoPanner() : null; src.connect(fl); fl.connect(gn); gn.connect(pn || amb); if (pn) pn.connect(amb); src.start(0, Math.random() * 2); return { pn, fl, gn }; };
-    AUD.wind = loop('bandpass', 500, 0.7); AUD.whistle = loop('bandpass', 1900, 10); AUD.water = loop('lowpass', 400, 0.6); AUD.wash = loop('bandpass', 850, 0.7); AUD.flap = loop('lowpass', 220, 1.2); AUD.rain = loop('highpass', 2600, 0.4); AUD.swell = loop('lowpass', 85, 0.7); AUD.hiss = loop('highpass', 5200, 0.5);
+    AUD.wind = loop('bandpass', 500, 0.7); AUD.aeol = [[0.008, 17, 1, -0.35], [0.005, 21, 0.75, 0.3], [0.003, 25, 0.42, 0.05]].map(([d, q, a, pan]) => { const o = loop('bandpass', 400, q), f2 = ctx.createBiquadFilter(); f2.type = 'bandpass'; f2.Q.value = q * 0.6; o.fl.disconnect(); o.fl.connect(f2); f2.connect(o.gn); if (o.pn) o.pn.pan.value = pan; return { ...o, f2, d, a, w: 0, wt: 0, tt: 0 }; }); AUD.water = loop('lowpass', 400, 0.6); AUD.wash = loop('bandpass', 850, 0.7); AUD.flap = loop('lowpass', 220, 1.2); AUD.rain = loop('highpass', 2600, 0.4); AUD.swell = loop('lowpass', 85, 0.7); AUD.hiss = loop('highpass', 5200, 0.5);
     volApply(0);
     try { AUD.cab = cabAudio(ctx, master); AUD.cab.level(0); AUD.cabWas = 0; } catch (e) { AUD.cab = null; }
   } catch (e) { AUD.ctx = null; }
@@ -5288,6 +5319,7 @@ function sfxSplash(power) {
   if (power < 0.6 && Math.random() < 0.55) return;
   AUD.splT = now; AUD.splP = power; power *= 0.6;
   cabImpact(power);
+  if (AUD.ctx && AUD.on && !cabOn() && smpShot('choc', clamp(0.62 * power, 0.08, 0.7), AUD.sfx, 1.1 - 0.22 * Math.min(1, power), 18000, (Math.random() - 0.5) * 0.4)) return;
   if (!AUD.ctx || !AUD.on || !vOK(2, 1.3)) return; const ctx = AUD.ctx, t = ctx.currentTime, src = ctx.createBufferSource(); src.buffer = AUD.noise;
   const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 600 + Math.random() * 600; f.Q.value = 0.5; const g = ctx.createGain();
   g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.4 * power, t + 0.025); g.gain.exponentialRampToValueAtTime(0.001, t + 0.45 + power * 0.5);
@@ -5300,7 +5332,7 @@ function sfxThunder(p) {
   src.connect(f); f.connect(g); g.connect(AUD.sfx); src.start(t, Math.random() * 1.5); src.stop(t + 5.5);
 }
 /* ----- Effets d'ambiance : clapot contre la coque, cliquetis de gréement, faune (dauphins, oiseaux, baleine).
-   Tous synthétisés (bruit filtré, oscillateurs) : aucun fichier à charger. ----- */
+   Synthétisés (bruit filtré, oscillateurs) : aucun fichier à charger. ----- */
 function aOut(g, pan, wet) { const ctx = AUD.ctx; let n = g; AUD.n = (AUD.n || 0) + 1; if (ctx.createStereoPanner && pan) { const p = ctx.createStereoPanner(); p.pan.value = clamp(pan, -1, 1); g.connect(p); n = p; } n.connect(AUD.sfx); if (AUD.verb && wet) { const w = ctx.createGain(); w.gain.value = wet; n.connect(w); w.connect(AUD.verb); } }
 function aNoise(t, dur, type, f, q, rate = 1) { const ctx = AUD.ctx, src = ctx.createBufferSource(); src.buffer = AUD.noise; src.playbackRate.value = rate; const fl = ctx.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; src.connect(fl); src.start(t, Math.random() * 2); src.stop(t + dur + 0.05); return fl; }
 function sfxSlap(p, pan) { // clapot sur la coque : choc sourd, bref, un peu de résonance de coque
@@ -5355,24 +5387,38 @@ function sfxChime() {
   if (!AUD.ctx || !AUD.on) return; const ctx = AUD.ctx, t = ctx.currentTime;
   [[784, 0], [1175, 0.16], [1568, 0.32]].forEach(([f, dt]) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t + dt); g.gain.linearRampToValueAtTime(0.18, t + dt + 0.02); g.gain.exponentialRampToValueAtTime(0.001, t + dt + 1.2); o.connect(g); g.connect(AUD.ui); o.start(t + dt); o.stop(t + dt + 1.3); });
 }
+function smpMix(P, rdt, cin, live, near, aws, air, flapping) { // ambiances enregistrées selon le lieu, la vitesse et la mer
+  if (!running && !smpOn('bord') && !smpOn('cab-route')) return; const act = running && !paused, vR = CLS.id === 'f31' ? 8 : CLS.foils ? 24 : 14, v = clamp((P.spd || 0) / vR, 0, 1), sea = clamp((seaAmp + swellAmp * 0.5) / 1.6, 0, 1), port = portNear(P), mv = Math.max(smooth(0.02, 0.25, v), 0.35 * (1 - port)), big = smooth(0.3, 0.85, sea), L = live * (running ? 1 : 0);
+  smpLoop('cab-port', cin * L * 0.75 * port * (1 - smooth(0.02, 0.25, v)), AUD.cabA);
+  smpLoop('cab-route', cin * L * mv * (0.35 + 0.6 * v) * (1 - 0.55 * big) * (1 - 0.35 * air), AUD.cabA, 0.9 + 0.25 * v, 900 + 9000 * v);
+  smpLoop('cab-mer', cin * L * mv * big * (0.5 + 0.4 * sea), AUD.cabA, 0.95 + 0.1 * v);
+  smpLoop('bord', (1 - cin) * L * smooth(0.02, 0.25, v) * (0.25 + 0.75 * v) * near * (1 - 0.75 * air), AUD.amb, 0.82 + 0.4 * v, 2500 + 14000 * v);
+  smpLoop('marina', L * port * (0.25 + 0.45 * smooth(6, 26, P.tws || 0)), AUD.amb, 0.94 + 0.12 * smooth(8, 30, P.tws || 0));
+  smpLoop('voile', flapping ? L * 0.75 * (0.5 + 0.5 * smooth(4, 22, aws)) * near : 0, AUD.amb, 0.95 + 0.15 * smooth(8, 28, aws), 18000, 0.15);
+  if (flapping && act && (SMP.flapT -= rdt) <= 0) { SMP.flapT = (0.35 + Math.random() * 1.1) / (0.6 + aws / 25); smpShot('claque', 0.3 * clamp(0.4 + aws / 30, 0.4, 1.5) * near, AUD.sfx, 1, 18000, (Math.random() - 0.5) * 0.5); }
+}
 function updateAudio(rdt) {
   if (!AUD.ctx) return; const t = AUD.ctx.currentTime, P = player, live = running && !paused ? 1 : 0.25;
   // vue cabine : l'extérieur est étouffé par le rouf, l'ambiance intérieure prend le relais
   const cin = cabOn() ? 1 : 0; AUD.master.gain.setTargetAtTime(cin ? 0.32 : 1, t, 0.25); AUD.extF.frequency.setTargetAtTime(cin ? 750 : 20000, t, 0.25);
   if (AUD.cab) { if (AUD.cabCls !== CLS.id) { AUD.cab.profile(CLS.id); AUD.cabCls = CLS.id; } if (cin !== AUD.cabWas) { AUD.cab.level(cin * live); AUD.cabWas = cin; } if (cin) { const rx = P.vis ? P.vis.root.rotation.x : 0, pv = (rx - (AUD.prx ?? rx)) / Math.max(rdt, 1e-3); AUD.prx = rx;
-    AUD.cab.update(rdt, { bsp: P.dspd || P.spd || 0, tws: P.tws || 0, sea: clamp((seaAmp + swellAmp * 0.5) / 1.6, 0, 1), rain: ENV.rain || 0, pitchV: pv, autoPilot: running && !paused, grind: SW.g, ease: SW.e, twa: norm180((P.twd || 0) - (P.hdg || 0)) }); } cabAlerts(rdt); }
-  const a = Math.abs(P.twa || 0) * D2R, tws = P.tws || 0, aws = Math.sqrt(tws * tws + P.spd * P.spd + 2 * tws * P.spd * Math.cos(a)), near = 1 - clamp(cam.dist / 500, 0, 0.75);
-  AUD.wind.fl.frequency.setTargetAtTime(220 + aws * 22, t, 0.5);
-  AUD.whistle.gn.gain.setTargetAtTime(smooth(20, 40, aws) * 0.1 * live, t, 0.5); AUD.whistle.fl.frequency.setTargetAtTime(1400 + aws * 22, t, 0.6);
+    AUD.cab.update(rdt, { bsp: P.dspd || P.spd || 0, tws: P.tws || 0, sea: clamp((seaAmp + swellAmp * 0.5) / 1.6, 0, 1), rain: ENV.rain || 0, bg: smpOn('cab-route') || smpOn('cab-port') ? 0.35 : 1, bgw: 1, gust: GST.g, pitchV: pv, autoPilot: running && !paused, grind: SW.g, ease: SW.e, twa: norm180((P.twd || 0) - (P.hdg || 0)) }); } cabAlerts(rdt); }
+  const a = Math.abs(P.twa || 0) * D2R, tws = P.tws || 0, aws = Math.sqrt(tws * tws + P.spd * P.spd + 2 * tws * P.spd * Math.cos(a)), near = 1 - clamp(cam.dist / 500, 0, 0.75), gu = gustHear(P, tws, rdt), awG = aws * (1 + 2.2 * gustAmp(tws) * gu);
+  AUD.wind.fl.frequency.setTargetAtTime(220 + awG * 22, t, 0.3);
+  // gréement qui siffle : la note d'un câble suit la loi de Strouhal, f = 0,2 × vent / diamètre ; elle monte et s'amplifie dans la rafale
+  AUD.aeol.forEach((c, i) => { if ((c.tt -= rdt) <= 0) { c.tt = 0.4 + Math.random() * 1.4; c.wt = Math.random() * 2 - 1; } c.w += (c.wt - c.w) * Math.min(1, rdt * 2.5); // chaque câble hésite un peu
+    const U = awG * 0.5144, f = clamp(0.2 * U / c.d * (1 + 0.025 * c.w), 90, 5200), k = Math.pow(smooth(9 + 2 * i, 48, awG), 0.8); c.fl.frequency.setTargetAtTime(f, t, 0.22); c.f2.frequency.setTargetAtTime(f * 1.01, t, 0.22);
+    c.gn.gain.setTargetAtTime(c.a * k * (0.55 + 0.42 * gu + 0.15 * c.w) * 1.9 * live * (cin ? 0.55 : 1) * (0.35 + 0.65 * near), t, 0.25); });
   const air = clamp(Math.max(P.airK || 0, (P.lift || 0) / 1.2), 0, 1); // en vol, la coque quitte l'eau : le ruissellement s'efface
-  AUD.water.gn.gain.setTargetAtTime(clamp(P.spd / 24, 0, 1) * 0.55 * near * live * (1 - 0.75 * air), t, 0.3); AUD.water.fl.frequency.setTargetAtTime(220 + P.spd * 28, t, 0.4);
+  AUD.water.gn.gain.setTargetAtTime(clamp(P.spd / 24, 0, 1) * 0.55 * near * live * (1 - 0.75 * air) * (smpOn('bord') ? 0.4 : 1), t, 0.3); AUD.water.fl.frequency.setTargetAtTime(220 + P.spd * 28, t, 0.4);
   AUD.wash.gn.gain.setTargetAtTime((0.03 + 0.08 * (seaAmp + swellAmp * 0.5)) * near * live * (0.55 + 0.45 * Math.sin(realT * 0.9)), t, 0.4);
-  const flapping = (isTurnMan(P.man) && P.man.t / P.man.dur < 0.3) || (P.man && P.man.type === 'sail') || Math.abs(P.twa || 0) < 30 || (P.trim - topt(Math.abs(P.twa || 0))) > 0.22;
-  AUD.flap.gn.gain.setTargetAtTime(flapping ? clamp(aws / 25, 0.2, 1) * 0.4 * live * (0.4 + 0.6 * Math.abs(Math.sin(realT * 22))) : 0, t, 0.02);
+  const rg = P.rig, noSail = !!rg && rg.m + rg.h < 0.1, flapping = !noSail && ((rg && rg.m > 0.04 && rg.m < 0.97) || (isTurnMan(P.man) && P.man.t / P.man.dur < 0.3) || (P.man && P.man.type === 'sail') || Math.abs(P.twa || 0) < 30 || (P.trim - topt(Math.abs(P.twa || 0))) > 0.22);
+  AUD.flap.gn.gain.setTargetAtTime(flapping ? clamp(aws / 25, 0.2, 1) * 0.4 * live * (0.4 + 0.6 * Math.abs(Math.sin(realT * 22))) * (smpOn('voile') ? 0.2 : 1) : 0, t, 0.02);
+  smpMix(P, rdt, cin, live, near, aws, air, flapping);
   if (AUD.rain) AUD.rain.gn.gain.setTargetAtTime(ENV.rain * 0.22 * (running && !paused ? 1 : 0.4), t, 0.6);
   const night = ENV.night || 0, side = (P.twa || 0) >= 0 ? 1 : -1, act = running && !paused;
   if (AUD.wind.pn) AUD.wind.pn.pan.setTargetAtTime(side * 0.45 * smooth(25, 120, Math.abs(P.twa || 0)), t, 0.6); if (AUD.water.pn) AUD.water.pn.pan.setTargetAtTime(-side * 0.25, t, 0.6);
-  AUD.wind.gn.gain.setTargetAtTime(clamp(aws / 45, 0, 1) * 0.5 * live * (1 - 0.2 * night), t, 0.4);
+  AUD.wind.gn.gain.setTargetAtTime(clamp(awG / 45, 0, 1) * (1 + 0.35 * gu * smooth(8, 22, aws)) * 0.5 * live * (1 - 0.2 * night), t, 0.3);
   AUD.swell.gn.gain.setTargetAtTime((0.05 + 0.12 * clamp(swellAmp + seaAmp * 0.4, 0, 2)) * live * (1 + 0.35 * night), t, 0.8);
   AUD.hiss.gn.gain.setTargetAtTime(smooth(14, 32, P.spd) * 0.05 * (1 + 0.6 * air) * near * live, t, 0.3);
   // empannage : la bôme passe d'un bord à l'autre vers le milieu de la manœuvre

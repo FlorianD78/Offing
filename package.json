@@ -9,6 +9,8 @@
   },
   "scripts": {
     "test": "node scripts/check-engine.js && node scripts/test-api.js && node scripts/test-race.js && node scripts/test-late.js && node scripts/test-first.js",
+    "test:unit": "node --test tests/unit/*.test.js",
+    "test:browser": "playwright test",
     "dev": "vercel dev",
     "local": "node scripts/local-server.js",
     "rehearsal": "node scripts/rehearsal.js",
@@ -18,5 +20,8 @@
   "dependencies": {
     "@supabase/supabase-js": "^2.49.0",
     "@vercel/analytics": "^1.4.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1"
   }
 }
