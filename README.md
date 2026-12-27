@@ -97,6 +97,9 @@ Pour bloquer la fusion quand un contrôle échoue : GitHub, Settings, Rules, nou
 `public/sons` (1,6 Mo, chargé à la demande, module `SMP`) : 6 ambiances, 8 chocs d'étrave, 8 claquements de voile ; auteurs dans `public/sons/CREDITS.txt`. Si un fichier manque, la synthèse d'origine joue seule. Les sifflements (`AUD.aeol`) sont synthétisés : trois câbles de 8, 5 et 3 mm, note f = 0,2 × vent / diamètre, suivie par les rafales (`gustHear`).
 
 **Rendu** (qualités moyenne et haute ; « Basse » garde l'ancien rendu, sauf le ciel) :
+- **Nuages en lancer de rayons** (`SKY_CLOUDS`, `cuDen`) : cumulus en volume (28 à 44 pas par rayon, 5 mesures vers le soleil, diffusion multiple approchée en 3 octaves), calculés à demi-résolution et accumulés d'une image à l'autre (`renderClouds`). « Auto » : volume sur ordinateur, photo sur téléphone et en qualité basse.
+- **Écume au jacobien** (`fftCompute`, `uJt`) : la mousse naît là où la surface se replie, reste 2 à 7 s, et les embruns partent des mêmes crêtes (`foamAt`). Seuil calé sur la couverture de moutons observée en mer (0,4 % à 15 nd, 2,7 % à 26 nd, 7 % à 35 nd).
+- **Absorption selon la profondeur** (`uAbs`, `uBot`, `uWeed`) : Beer-Lambert par couleur, un jeu de valeurs par région ; fond de sable et d'herbiers, caustiques, carène et foils visibles sous l'eau (`uSub`). La profondeur est déduite de la distance à la côte : ce n'est pas une carte bathymétrique.
 - **Ciel photo** (`PHS`) : `public/ciel/cumulus.webp` (95 Ko), tiré d'un panorama HDR par `scripts/ciel.py`. La carte météo décide de la couverture, le jeu refait la lumière. Pour un ciel plus fin : `python3 scripts/ciel.py panorama_4k.hdr public/ciel/cumulus.webp`.
 - **Occlusion** (`AOV`, `aoBuild`) : volume 3D calculé une fois par bateau, lu par la coque, le pont et la mer ; relief : 8 directions par sommet (`LT`).
 - **Matières PBR** (`PBR`, `surfShader`) : rugosité, métal, vernis, motifs et bruit par matière, greffés dans les nuanceurs standard.
@@ -105,7 +108,7 @@ Pour bloquer la fusion quand un contrôle échoue : GitHub, Settings, Rules, nou
 - **Élagage hors champ** : mer en 3 couronnes et secteurs (`oceanCull`), relief en 36 tuiles, bâtiments, arbres et bateaux de Lorient par cellules de 700 m (`decoupe`), voiles par sphère englobante.
 - **Garde-fou** (`SAFE`, `gpuCheck`) : nuanceur refusé, image noire ou contexte perdu → l'effet en cause est coupé et mémorisé (`offing.gpu`). Bilan et bouton « Réessayer » dans Réglages > Qualité graphique. Pas de flou sur téléphone (`PHONE`) : il impose de copier une profondeur anticrénelée.
 
-Réglages : Ciel, Couleurs, Flou de mouvement. Finition, pavillon et sillage sont enregistrés par bateau (`COS.by`).
+Réglages : Nuages, Couleurs, Flou de mouvement. Finition, pavillon et sillage sont enregistrés par bateau (`COS.by`).
 
 ## First 31.7, rade de Lorient, côtes et mers du Sud
 

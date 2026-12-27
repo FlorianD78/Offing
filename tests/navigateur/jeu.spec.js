@@ -59,15 +59,18 @@ test('course : la mer se dessine, le routeur trace une route jusqu\'à l\'arriv�
   const pb = await ouvre(page); await page.evaluate(() => window.__G("solo(); setClass('imoca'); setupMode('race', COASTAL[0].id); start(''); GAME.loaded = true; 1"));
   await attend(page, 'ROUTE.nodes && ROUTE.nodes.length > 3 && !ROUTE.busy'); await attend(page, 'player.spd > 3'); expect(await lit(page, 'active.length')).toBeGreaterThan(1);
   // image réelle : le ciel (haut) et l'eau (bas) ont des couleurs différentes, et l'eau n'est pas un aplat
-  const px = await lit(page, `(() => { renderer.render(scene, camera); const g = renderer.getContext(), W = g.drawingBufferWidth, H = g.drawingBufferHeight, b = new Uint8Array(W * 4), l = y => { g.readPixels(0, Math.floor(H * y), W, 1, g.RGBA, g.UNSIGNED_BYTE, b); let s = 0, m = 255, M = 0; for (let i = 0; i < W; i++) { const v = (b[i * 4] + b[i * 4 + 1] + b[i * 4 + 2]) / 3; s += v; m = Math.min(m, v); M = Math.max(M, v); } return [s / W, M - m]; }; return { bas: l(0.15), haut: l(0.9) }; })()`);
-  expect(px.bas[1], 'relief de l\'eau').toBeGreaterThan(8); expect(Math.abs(px.haut[0] - px.bas[0]), 'ciel et mer distincts').toBeGreaterThan(8); propre(pb);
+  const px = await lit(page, `(() => { renderer.render(scene, camera); const g = renderer.getContext(), W = g.drawingBufferWidth, H = g.drawingBufferHeight, b = new Uint8Array(W * 4), l = y => { g.readPixels(0, Math.floor(H * y), W, 1, g.RGBA, g.UNSIGNED_BYTE, b); let s = 0, m = 255, M = 0; for (let i = 0; i < W; i++) { const v = (b[i * 4] + b[i * 4 + 1] + b[i * 4 + 2]) / 3; s += v; m = Math.min(m, v); M = Math.max(M, v); } return [s / W, M - m]; }; return { bas: l(0.15), eau: l(0.45), haut: l(0.9) }; })()`);
+  expect(px.eau[1], 'relief de l\'eau').toBeGreaterThan(8); expect(Math.abs(px.haut[0] - px.bas[0]), 'ciel et mer distincts').toBeGreaterThan(8); propre(pb);
 });
 
-test('qualité haute : ciel photo, occlusion, matières, flou et couleurs sans erreur de nuanceur', async ({ page }) => {
+test('qualité haute : nuages, occlusion, matières, flou et couleurs sans erreur de nuanceur', async ({ page }) => {
   const nuanceurs = []; page.on('console', m => { if (m.type() === 'error' && /WebGLProgram|Shader/.test(m.text())) nuanceurs.push(m.text().slice(0, 600)); });
   const pb = await ouvre(page); await page.evaluate(() => window.__G("localStorage.removeItem('gl3d_gfxcap'); GFX_CAP = 'high'; SETTINGS.gfx = 'high'; applyGfx('high'); solo(); setClass('imoca'); setupMode('race', COASTAL[0].id); start(''); GAME.loaded = true; 1"));
   await attend(page, 'running && !paused && IMOCA_MODEL.hi'); await page.evaluate(() => window.__G('PERF.off = true; renderer.setPixelRatio(0.3); 1'));
-  await attend(page, 'player.vis.ao && AOV.uAoK.value > 0 && PHS.U.uPhOn.value === 1 && FXP.prev'); await page.evaluate(() => window.__G("setCamMode('onboard'); 1")); await attend(page, "FXP.mode === 'onboard'");
+  await attend(page, 'player.vis.ao && AOV.uAoK.value > 0 && PHS.U.uPhOn.value === 0 && CLP.vol && CLP.rh && FXP.prev'); // auto sur ordinateur : nuages en volume, avec leur image précédente
+  await page.evaluate(() => window.__G("SETTINGS.nuages = 'photo'; 1")); await attend(page, 'PHS.U.uPhOn.value === 1 && !CLP.vol'); await page.evaluate(() => window.__G("SETTINGS.nuages = 'auto'; 1")); await attend(page, 'CLP.vol');
+  expect(await lit(page, 'oceanU.uAbs.value.x > oceanU.uAbs.value.y'), 'l\'eau absorbe d\'abord le rouge').toBe(true); expect(await lit(page, 'oceanMat.blending === THREE.NormalBlending'), 'mélange de la carène remis à la normale').toBe(true);
+  await page.evaluate(() => window.__G("setCamMode('onboard'); 1")); await attend(page, "FXP.mode === 'onboard'");
   expect(await lit(page, 'player.vis.mainMesh.geometry.userData.su.uCl.value'), 'grand-voile simulée').toBe(1);
   const mer = await lit(page, 'OC_ALL.map(o => [o.geometry.drawRange.count, o.geometry.userData.NS * o.geometry.userData.per])'); expect(mer[2][0], 'mer hors champ non dessinée').toBeLessThan(mer[2][1] * 0.75); expect(mer[2][0]).toBeGreaterThan(0);
   expect(nuanceurs).toEqual([]); expect(await lit(page, 'renderer.getContext().getError()')).toBe(0);
