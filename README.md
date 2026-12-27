@@ -101,6 +101,8 @@ Pour bloquer la fusion quand un contrôle échoue : GitHub, Settings, Rules, nou
 - **Occlusion** (`AOV`, `aoBuild`) : volume 3D calculé une fois par bateau, lu par la coque, le pont et la mer ; relief : 8 directions par sommet (`LT`).
 - **Matières PBR** (`PBR`, `surfShader`) : rugosité, métal, vernis, motifs et bruit par matière, greffés dans les nuanceurs standard.
 - **Passe finale** (`FXP`, `LOOKS`) : flou de mouvement par la profondeur (pose de 1/60 s, bateau net) et étalonnage selon l'heure, la couverture et la latitude.
+- **Voiles** (`CLOTH`, `clothSails`) : simulation de tissu pour les voiles du joueur (315 points par voile, 120 pas/s, ≈ 0,6 ms par voile et par image). La forme réglée donne la coupe ; vent apparent, poids et mouvements du bateau donnent le reste. Les autres bateaux gardent la forme calculée par le nuanceur.
+- **Élagage hors champ** : mer en 3 couronnes et secteurs (`oceanCull`), relief en 36 tuiles, bâtiments, arbres et bateaux de Lorient par cellules de 700 m (`decoupe`), voiles par sphère englobante.
 
 Réglages : Ciel, Couleurs, Flou de mouvement. Finition, pavillon et sillage sont enregistrés par bateau (`COS.by`).
 

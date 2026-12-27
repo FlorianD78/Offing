@@ -2232,9 +2232,20 @@ function makeOceanGeo(A = 288, K = 1.032) {
   // au-delà de 6 km l'eau n'a plus de relief (houle atténuée à zéro) : quelques anneaux suffisent pour le plan et le brouillard
   while (r < 30000) { r *= r < 6000 ? K : 1.18; radii.push(r); }
   const pos = []; for (let i = 0; i < radii.length; i++) for (let j = 0; j <= A; j++) { const a = j / A * Math.PI * 2; pos.push(Math.cos(a) * radii[i], 0, Math.sin(a) * radii[i]); }
-  const idx = []; for (let i = 0; i < radii.length - 1; i++) for (let j = 0; j < A; j++) { const a = i * (A + 1) + j, b = a + 1, c = a + A + 1, d = c + 1; idx.push(a, c, b, b, c, d); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); return g;
+  /* Élagage par le champ de vision : trois couronnes (0-40 m, 40-400 m, 400 m et au-delà) partagent les mêmes sommets. Dans les deux grandes, les
+     triangles sont rangés par secteur et l'index est écrit deux fois de suite : l'arc visible, même à cheval sur 0°, reste une seule plage à dessiner. */
+  const at = new THREE.Float32BufferAttribute(pos, 3), NS = [36, 44, 40, 32, 30, 24, 20, 16, 1].find(n => A % n === 0), w = A / NS, cut = [0, radii.findIndex(q => q >= 40), radii.findIndex(q => q >= 400), radii.length - 1], G = [];
+  for (let k = 0; k < 3; k++) { const idx = [], i0 = cut[k], i1 = cut[k + 1]; for (let s = 0; s < (k ? 2 * NS : NS); s++) { const sj = (s % NS) * w; for (let i = i0; i < i1; i++) for (let j = sj; j < sj + w; j++) { const a = i * (A + 1) + j, b = a + 1, c = a + A + 1, d = c + 1; idx.push(a, c, b, b, c, d); } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', at); g.setIndex(idx); g.userData = { NS, per: (i1 - i0) * w * 6, r0: radii[i0], r1: radii[i1], arc: k > 0 }; G.push(g); }
+  return G;
 }
+const _ocF = new THREE.Frustum(), _ocM = new THREE.Matrix4();
+function oceanCull(rd, sc, cam) { // appelé juste avant de dessiner une couronne, pour la caméra en cours (écran, écrans du bord, photo)
+  const g = this.geometry, u = g.userData; if (!u.arc) return; _ocF.setFromProjectionMatrix(_ocM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); const P = _ocF.planes, N = u.NS, e = this.matrixWorld.elements, ox = e[12], oz = e[14], h = Math.PI / N, R1 = u.r1 / Math.cos(h) + 25, R0 = Math.max(0, u.r0 - 25);
+  const vis = s => { const a0 = (s / N) * 2 * Math.PI, a1 = a0 + 2 * h, c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1); // secteur entièrement derrière un des plans du champ : invisible
+    for (let q = 0; q < 6; q++) { const n = P[q].normal, d = P[q].constant + n.x * ox + n.z * oz + Math.abs(n.y) * 18, f0 = n.x * c0 + n.z * s0, f1 = n.x * c1 + n.z * s1; if (Math.max(f0 * R0, f0 * R1, f1 * R0, f1 * R1) + d < -12) return false; } return true; };
+  let run = 0, best = 0, end = 0, any = false; for (let s = 0; s < 2 * N; s++) { if (vis(s % N)) { any = true; run = 0; } else if (++run > best && run <= N) { best = run; end = s + 1; } }
+  if (!any) g.setDrawRange(0, 0); else if (!best) g.setDrawRange(0, N * u.per); else g.setDrawRange((end % N) * u.per, (N - best) * u.per); }
 /* ----- Mer du vent par FFT : spectre de Phillips piloté par le vent, 2 cascades 64×64 (256 m et 37 m), calcul CPU, textures demi-flottants.
    Canaux : R = déplacement x, G = hauteur, B = déplacement z, A = écume (jacobien + rémanence). Purement visuel : la physique n'en dépend pas. ----- */
 const FFT_N = 64, FFT_G = 9.81;
@@ -2711,7 +2722,9 @@ const oceanMat = new THREE.ShaderMaterial({
       gl_FragColor = vec4(col, 1.0);
     }`),
 });
-const ocean = new THREE.Mesh(makeOceanGeo(), oceanMat); ocean.frustumCulled = false; ocean.renderOrder = 2; scene.add(ocean);
+const ocean = new THREE.Mesh(new THREE.BufferGeometry(), oceanMat), OC_ALL = [ocean, new THREE.Mesh(ocean.geometry, oceanMat), new THREE.Mesh(ocean.geometry, oceanMat)]; ocean.add(OC_ALL[1], OC_ALL[2]);
+OC_ALL.forEach(m => { m.frustumCulled = false; m.renderOrder = 2; m.onBeforeRender = oceanCull; }); const oceanGeo = (A, K) => makeOceanGeo(A, K).forEach((g, k) => { OC_ALL[k].geometry.dispose(); OC_ALL[k].geometry = g; }), oceanMats = m => OC_ALL.forEach(o => { o.material = m; });
+if (!HEADLESS) oceanGeo(); scene.add(ocean);
 // Applique un niveau graphique : résolution, ombres, maillage de la mer, densité des particules
 function applyGfx(level) {
   const lv = level === 'auto' || !GFX_PRESETS[level] ? autoGfx() : level, P = GFX_PRESETS[lv]; GFX.level = lv; GFX.halo = SETTINGS.halo; GFX.shore = SETTINGS.shore;
@@ -2719,7 +2732,7 @@ function applyGfx(level) {
   renderer.shadowMap.enabled = !!P.shadows; sunLight.castShadow = !!P.shadows;
   if (P.shadows && sunLight.shadow.mapSize.x !== P.shadows) { sunLight.shadow.mapSize.set(P.shadows, P.shadows); if (sunLight.shadow.map) { sunLight.shadow.map.dispose(); sunLight.shadow.map = null; } }
   scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => { m.needsUpdate = true; }); });
-  if (GFX.oceanA !== P.oceanA) { const old = ocean.geometry; ocean.geometry = makeOceanGeo(P.oceanA, P.oceanK); old.dispose(); GFX.oceanA = P.oceanA; }
+  if (GFX.oceanA !== P.oceanA) { oceanGeo(P.oceanA, P.oceanK); GFX.oceanA = P.oceanA; }
   GFX.parts = P.parts; GFX.fogK = P.fogK;
   if (typeof pGeo !== 'undefined') pGeo.setDrawRange(0, Math.round(NP * P.parts) * 2);
   if (typeof IMOCA_VIS !== 'undefined') IMOCA_VIS.forEach(applyImocaModel);
@@ -2741,7 +2754,7 @@ function makeSailGeo() {
   const pos = new Float32Array((SNU + 1) * (SNV + 1) * 3), uv = [], idx = [];
   for (let j = 0; j <= SNV; j++) for (let i = 0; i <= SNU; i++) uv.push(i / SNU, j / SNV);
   for (let j = 0; j < SNV; j++) for (let i = 0; i < SNU; i++) { const a = j * (SNU + 1) + i, b = a + 1, c = a + SNU + 1, d = c + 1; idx.push(a, b, c, b, d, c); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); return g;
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 14, 0), 25); return g; // hors champ, la voile n'est pas dessinée
 }
 function rotAxis(p, o, k, ang) { // rotation de p autour de l'axe (o, k unitaire)
   const vx = p[0] - o[0], vy = p[1] - o[1], vz = p[2] - o[2], c = Math.cos(ang), sn = Math.sin(ang), d = (k[0] * vx + k[1] * vy + k[2] * vz) * (1 - c);
@@ -2772,15 +2785,17 @@ vec3 sailP(float u, int j) {
   if (uS3.w > 0.0) off += uS3.w * ch * 0.03 * (0.6 * sin(uSPh.x * 0.23 + v * 4.0 + u * 3.0 + sd) + 0.4 * sin(uSPh.y * 0.17 - v * 6.0 + u * 2.0 + sd * 1.3)) * sh * (0.4 + 0.6 * v);
   return L + e * u + n * off;
 }`;
-const SAIL_VN = `int sJ = int(aSU.y * ${SNV}.0 + 0.5); float sU = aSU.x, sDu = 1.0 / ${SNU}.0;
-  vec3 sailPos = sailP(sU, sJ), sGu = sailP(min(sU + sDu, 1.0), sJ) - sailP(max(sU - sDu, 0.0), sJ), sGv = sailP(sU, sJ < ${SNV} ? sJ + 1 : sJ) - sailP(sU, sJ > 0 ? sJ - 1 : sJ), sN = cross(sGu, sGv);
-  vec3 objectNormal = dot(sN, sN) > 1e-14 ? normalize(sN) : vec3(uS0.y, 0.0, 0.0);`;
+const SAIL_VN = `vec3 sailPos, objectNormal;
+  if (uCl > 0.5) { sailPos = position; objectNormal = normal; } else { // voile simulée : positions et normales calculées par CLOTH
+  int sJ = int(aSU.y * ${SNV}.0 + 0.5); float sU = aSU.x, sDu = 1.0 / ${SNU}.0;
+  sailPos = sailP(sU, sJ); vec3 sGu = sailP(min(sU + sDu, 1.0), sJ) - sailP(max(sU - sDu, 0.0), sJ), sGv = sailP(sU, sJ < ${SNV} ? sJ + 1 : sJ) - sailP(sU, sJ > 0 ? sJ - 1 : sJ), sN = cross(sGu, sGv);
+  objectNormal = dot(sN, sN) > 1e-14 ? normalize(sN) : vec3(uS0.y, 0.0, 0.0); }`;
 function sailGPU(m) {
   if (!SAIL_GPU) return m;
-  const S = { uST: { value: new Float32Array(3) }, uSK: { value: new Float32Array(3) }, uS0: { value: new Float32Array(4) }, uS1: { value: new Float32Array(4) }, uS2: { value: new Float32Array(4) }, uS3: { value: new Float32Array(4) }, uSPh: { value: new Float32Array(4) }, uSR: { value: new Float32Array((SNV + 1) * 4) } };
+  const S = { uCl: { value: 0 }, uST: { value: new Float32Array(3) }, uSK: { value: new Float32Array(3) }, uS0: { value: new Float32Array(4) }, uS1: { value: new Float32Array(4) }, uS2: { value: new Float32Array(4) }, uS3: { value: new Float32Array(4) }, uSPh: { value: new Float32Array(4) }, uSR: { value: new Float32Array((SNV + 1) * 4) } };
   const g = m.geometry, uv = g.attributes.uv; g.setAttribute('aSU', new THREE.BufferAttribute(new Float32Array(uv.array), 2)); g.userData.su = S;
-  const patch = (sh, normal) => { Object.assign(sh.uniforms, S); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + SAIL_GLSL)
-    .replace('#include <beginnormal_vertex>', normal ? SAIL_VN : '#include <beginnormal_vertex>').replace('#include <begin_vertex>', normal ? 'vec3 transformed = sailPos;' : 'vec3 transformed = sailP(aSU.x, int(aSU.y * ' + SNV + '.0 + 0.5));'); };
+  const patch = (sh, normal) => { Object.assign(sh.uniforms, S); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uCl;\n' + SAIL_GLSL)
+    .replace('#include <beginnormal_vertex>', normal ? SAIL_VN : '#include <beginnormal_vertex>').replace('#include <begin_vertex>', normal ? 'vec3 transformed = sailPos;' : 'vec3 transformed = uCl > 0.5 ? position : sailP(aSU.x, int(aSU.y * ' + SNV + '.0 + 0.5));'); };
   m.material.onBeforeCompile = sh => patch(sh, true); m.material.customProgramCacheKey = () => 'sailgpu';
   const dm = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }); dm.onBeforeCompile = sh => patch(sh, false); dm.customProgramCacheKey = () => 'sailgpu-d';
   m.customDepthMaterial = dm; return m;
@@ -2835,11 +2850,67 @@ function updateSailGeo(geo, D, angDeg, side, hoist, flutter, t, seed, chord = 1,
   geo.attributes.position.needsUpdate = true; geo.computeVertexNormals(); geo.computeBoundingSphere();
   return clew;
 }
+/* ----- Simulation de tissu des voiles du joueur (dynamique par positions, qualités moyenne et haute) -----
+   Chaque voile est une nappe de 15 × 21 points. Ses fibres gardent leur longueur : c'est la coupe (creux, vrillage, rond de chute) donnée par le réglage
+   en cours. Le guindant est tenu par le mât ou l'étai, le point d'écoute par l'écoute ; un spi n'est tenu que par ses trois coins. Entre ces
+   points, la forme vient des forces : pression du vent apparent sur chaque panneau selon son angle, poids, inertie quand le bateau roule, tangue ou
+   tape. Une voile trop choquée ou face au vent n'est plus portée : elle faseye d'elle-même, et change de bord quand le vent passe de l'autre côté.
+   Un rappel léger vers la forme réglée évite les plis impossibles. Visuel seulement : la vitesse du bateau n'en dépend pas. */
+const CLOTH = (() => {
+  const W = SNU + 1, H = SNV + 1, N = W * H, DT = 1 / 120, IT = 7, A = [], B = [], K = [];
+  const link = (a, b, k) => { A.push(a); B.push(b); K.push(k); };
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const o = j * W + i; if (i < SNU) link(o, o + 1, 1); if (j < SNV) link(o, o + W, 1); if (i < SNU && j < SNV) { link(o, o + W + 1, 0.45); link(o + 1, o + W, 0.45); } if (i < SNU - 1) link(o, o + 2, 2); if (j < SNV - 1) link(o, o + 2 * W, 0.12); }
+  const M = A.length, noise = (x, y) => Math.sin(x * 1.7 + y * 2.3) * 0.5 + Math.sin(x * 3.1 - y * 1.9 + 1.3) * 0.3 + Math.sin(x * 5.3 + y * 4.7 + 0.7) * 0.2;
+  const make = kind => { const w = new Float32Array(N).fill(1), spi = kind === 'spi'; // w : 0 = point tenu
+    for (let j = 0; j < H; j++) if (!spi) w[j * W] = 0; w[0] = 0; w[SNU] = 0; for (let i = 0; i < W; i++) w[SNV * W + i] = spi || i < 2 ? 0 : 0.6;
+    return { kind, w, x: new Float32Array(N * 3), p: new Float32Array(N * 3), t: new Float32Array(N * 3), n: new Float32Array(N * 3), L: new Float32Array(M), acc: 0, time: 0, on: false }; };
+  // forme réglée, sans battement : mêmes formules que le nuancier (lignes de la voile dans S.uSR)
+  function target(S, T) { const R = S.uSR.value, T0 = S.uST.value, Kv = S.uSK.value, P0 = S.uS0.value, kl = Math.hypot(Kv[0], Kv[1], Kv[2]) || 1, kx = Kv[0] / kl, ky = Kv[1] / kl, kz = Kv[2] / kl; let o = 0;
+    for (let j = 0; j < H; j++) { const q = j * 4, ex = R[q], ey = R[q + 1], ez = R[q + 2], cc = R[q + 3] * Math.hypot(ex, ey, ez), h = j / SNV * P0[0]; let nx = ky * ez - kz * ey, ny = kz * ex - kx * ez, nz = kx * ey - ky * ex; const l = Math.hypot(nx, ny, nz) || 1, g = (nx * P0[1] < 0 ? -1 : 1) / l; nx *= g; ny *= g; nz *= g;
+      for (let i = 0; i < W; i++) { const u = i / SNU, f = cc * (u > 0 ? Math.sin(Math.PI * Math.pow(u, 0.85)) : 0); T[o++] = T0[0] + Kv[0] * h + ex * u + nx * f; T[o++] = T0[1] + Kv[1] * h + ey * u + ny * f; T[o++] = T0[2] + Kv[2] * h + ez * u + nz * f; } } }
+  function normals(X, Nn) { for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const o = (j * W + i) * 3, a = i < SNU ? o + 3 : o, b = i ? o - 3 : o, c = j < SNV ? o + 3 * W : o, d = j ? o - 3 * W : o, ux = X[a] - X[b], uy = X[a + 1] - X[b + 1], uz = X[a + 2] - X[b + 2], vx = X[c] - X[d], vy = X[c + 1] - X[d + 1], vz = X[c + 2] - X[d + 2], nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l = Math.hypot(nx, ny, nz); if (l > 1e-9) { Nn[o] = nx / l; Nn[o + 1] = ny / l; Nn[o + 2] = nz / l; } } }
+  const reset = st => { st.x.set(st.t); st.p.set(st.t); st.acc = 0; st.on = true; normals(st.x, st.n); };
+  /* un pas d'image. e : { wx, wz : vent apparent dans le repère du bateau (m/s, là où il va) ; gx, gy, gz : pesanteur ; flog : 0-1.6 voile déventée ; shock ; mv : déplacement du repère (3 × 4) ; sc : échelle } */
+  function step(st, e, dt) {
+    const { x, p, t, n, w, L } = st, spi = st.kind === 'spi', main = st.kind === 'main'; if (!st.on) reset(st);
+    for (let c = 0; c < M; c++) { const a = A[c] * 3, b = B[c] * 3; L[c] = Math.hypot(t[a] - t[b], t[a + 1] - t[b + 1], t[a + 2] - t[b + 2]); }
+    if (e.mv) { const m = e.mv, k = 0.45, mx = 0.12 / e.sc; for (let o = 0; o < N * 3; o += 3) { if (!w[o / 3]) continue; const X = x[o], Y = x[o + 1], Z = x[o + 2]; for (let q = 0; q < 3; q++) { const d = clamp((m[q] * X + m[q + 3] * Y + m[q + 6] * Z + m[q + 9] - x[o + q]) * k, -mx, mx); x[o + q] += d * 0.6; p[o + q] += d * 0.6 - d * 0.4; } } }
+    st.acc = Math.min(st.acc + dt, DT * 5); const aw = Math.hypot(e.wx, e.wz), ux = e.wx / (aw || 1), uz = e.wz / (aw || 1), q0 = Math.min(150, 0.95 * aw * aw) / e.sc, flog = Math.min(1, e.flog || 0), mem = (spi ? 0.030 : 0.020) * (1 - 0.75 * flog), damp = 0.985 - 0.006 * Math.min(1, aw / 20) - (spi ? 0.004 : 0);
+    while (st.acc >= DT) { st.acc -= DT; st.time += DT; const T = st.time, d2 = DT * DT, tb = T * (2.5 + aw * 0.55), pump = 1 - 0.55 * (e.shock || 0) * (0.5 + 0.5 * Math.cos((e.shockPh || 0) * 0.45)); normals(x, n);
+      for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const k = j * W + i, o = k * 3; if (!w[k]) { x[o] = p[o] = t[o]; x[o + 1] = p[o + 1] = t[o + 1]; x[o + 2] = p[o + 2] = t[o + 2]; continue; }
+        const u = i / SNU, v = j / SNV, vn = ((x[o] - p[o]) * n[o] + (x[o + 1] - p[o + 1]) * n[o + 1] + (x[o + 2] - p[o + 2]) * n[o + 2]) / DT * e.sc, s = clamp(ux * n[o] + uz * n[o + 2] - vn / Math.max(aw, 3), -1.2, 1.2); // la toile qui fuit devant le vent est moins poussée : c'est ce qui l'amortit. Angle du panneau avec le vent : faible = écoulement attaché (portance), nul = voile déventée
+        const pr = q0 * (0.85 + 0.25 * v) * (s * (2.4 - 1.4 * Math.abs(s)) * pump + (0.05 + 0.30 * flog) * noise(u * 5 - tb, v * 6 + T * 0.7) * (0.35 + 0.65 * u));
+        const ax = pr * n[o] + e.gx, ay = pr * n[o + 1] + e.gy, az = pr * n[o + 2] + e.gz;
+        for (let q = 0; q < 3; q++) { const c = x[o + q], a = q === 0 ? ax : q === 1 ? ay : az; let nv = c + (c - p[o + q]) * damp + a * d2; nv += (t[o + q] - nv) * mem; p[o + q] = c; x[o + q] = nv; } }
+      for (let it = 0; it < IT; it++) for (let c0 = 0; c0 < M; c0++) { const c = it & 1 ? M - 1 - c0 : c0, ia = A[c], ib = B[c], wa = w[ia], wb = w[ib], sw = wa + wb; if (!sw) continue; let k = K[c]; const a = ia * 3, b = ib * 3; if (k === 2) k = main ? ((ia / W | 0) % 4 === 0 ? 0.6 : 0.25) : 0.08; // lattes de grand-voile
+        const dx = x[b] - x[a], dy = x[b + 1] - x[a + 1], dz = x[b + 2] - x[a + 2], l = Math.sqrt(dx * dx + dy * dy + dz * dz); if (l < 1e-7) continue; const f = (l - L[c]) / l / sw * (l < L[c] ? k * 0.35 : k), fa = f * wa, fb = f * wb; // la toile résiste à l'étirement, presque pas à la compression : elle plisse
+        x[a] += dx * fa; x[a + 1] += dy * fa; x[a + 2] += dz * fa; x[b] -= dx * fb; x[b + 1] -= dy * fb; x[b + 2] -= dz * fb; } }
+    let far = 0; for (let o = 0; o < N * 3; o += 3) { const d = Math.abs(x[o] - t[o]) + Math.abs(x[o + 1] - t[o + 1]) + Math.abs(x[o + 2] - t[o + 2]); if (!(d < 40)) { reset(st); break; } if (d > far) far = d; }
+    st.far = far; normals(x, n); return st; }
+  // maillage du jeu : état de la voile, envoi des positions et des normales à la carte graphique
+  function run(m, D, chord, e, dt) { const g = m.geometry, S = g.userData.su; if (!S) return; let st = g.userData.cl; if (chord < 0.6 || S.uS0.value[0] < 0.35 || !m.visible) { S.uCl.value = 0; if (st) st.on = false; return; } // enroulée ou presque affalée : forme calculée
+    if (!st || st.kind !== D.kind) { st = g.userData.cl = make(D.kind); g.attributes.position.setUsage(THREE.DynamicDrawUsage); g.setAttribute('normal', new THREE.BufferAttribute(st.n, 3).setUsage(THREE.DynamicDrawUsage)); }
+    target(S, st.t); step(st, e, dt); g.attributes.position.array.set(st.x); g.attributes.position.needsUpdate = true; g.attributes.normal.needsUpdate = true; S.uCl.value = 1; }
+  const off = m => { const g = m && m.geometry; if (g && g.userData.su && g.userData.su.uCl.value) { g.userData.su.uCl.value = 0; if (g.userData.cl) g.userData.cl.on = false; } };
+  return { make, target, step, run, off, reset, N, W, H, links: () => [A, B, K] };
+})();
+const _clM = new THREE.Matrix4(), _clP = new THREE.Matrix4();
+function clothSails(b, v, SD, fx, flutter, aws, rdt) {
+  const ms = [v.mainMesh].concat(v.heads || []); if (GFX.level === 'low' || !SAIL_GPU) { ms.forEach(CLOTH.off); return; }
+  const cur = svi(b), sc = v.root.scale.x || 1, a = v.awa || 0, wv = aws * KN, dt = Math.min(rdt, 0.05); v.root.updateMatrixWorld(); const E = v.root.matrixWorld.elements;
+  // déplacement du repère depuis l'image précédente (roulis, tangage, pilonnement) : la toile, elle, reste sur sa lancée
+  let mv = null; if (v.clM && dt > 0) { const m = _clM.copy(v.root.matrixWorld).invert().multiply(_clP.copy(v.clM)).elements; mv = [m[0], m[1], m[2], m[4], m[5], m[6], m[8], m[9], m[10], m[12] * 0, m[13], m[14] * 0]; } (v.clM ||= new THREE.Matrix4()).copy(v.root.matrixWorld);
+  const g = -3.5 / sc / sc, e = { wx: -Math.sin(a) * wv, wz: Math.cos(a) * wv, gx: g * E[1], gy: g * E[5], gz: g * E[9], shock: fx.shock, shockPh: fx.shockPh, mv, sc };
+  if (dt <= 0) return;
+  const furl = m => { const S = m.geometry.userData.su; return S ? S.uS0.value[2] : 1; }, fl = clamp(flutter, 0, 1.6);
+  CLOTH.run(v.mainMesh, SD.main, furl(v.mainMesh), { ...e, flog: Math.max(fl, fx.luff * 0.5) }, dt);
+  (v.heads || []).forEach((h, i) => { if (i === cur && h.visible) CLOTH.run(h, SD[HEAD_KEYS[i]], furl(h), { ...e, flog: Math.max(fl, fx.luff) }, dt); else CLOTH.off(h); });
+}
 /* Penons (brins de laine) : 3 paires près du guindant de la voile d'avant, 4 au bord de fuite de la grand-voile. Ils filent vers l'arrière
    quand le réglage est bon ; au vent ils se lèvent et tournent si la voile est trop choquée, sous le vent ils décrochent si elle est trop bordée.
    Calculés sur la forme courante des voiles (bateau du joueur, caméra proche). */
 const TT_N = 10, TT_SEG = 3, _tq = [0, 0, 0];
-function sailPt(g, i, j) { if (g.userData.su) return sailVtx(g.userData.su, i / SNU, j, [0, 0, 0]); const P = g.attributes.position.array, o = (j * (SNU + 1) + i) * 3; return [P[o], P[o + 1], P[o + 2]]; }
+function sailPt(g, i, j) { const cl = g.userData.cl; if (cl && g.userData.su.uCl.value) { const o = (j * (SNU + 1) + i) * 3, X = cl.x; return [X[o], X[o + 1], X[o + 2]]; } if (g.userData.su) return sailVtx(g.userData.su, i / SNU, j, [0, 0, 0]); const P = g.attributes.position.array, o = (j * (SNU + 1) + i) * 3; return [P[o], P[o + 1], P[o + 2]]; }
 function updateTelltales(b, v, cd, side, fx) {
   if (!v.tt) { const g = new THREE.BufferGeometry(), n = TT_N * TT_SEG * 2; g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); const col = new Float32Array(n * 3);
     for (let r = 0; r < TT_N; r++) { const c = r < 6 ? (r % 2 ? [0.15, 0.85, 0.35] : [0.95, 0.2, 0.2]) : [0.95, 0.75, 0.15]; for (let k = 0; k < TT_SEG * 2; k++) col.set(c, (r * TT_SEG * 2 + k) * 3); }
@@ -3906,7 +3977,7 @@ function makeBoat(hull, accent, name, isPlayer) {
   const boomPivot = new THREE.Group(); boomPivot.position.set(0, 3.1, -0.12); root.add(boomPivot);
   const boom = new THREE.Mesh(BOOM_GEO, MAT.dark); boom.rotation.x = Math.PI / 2; boom.position.z = 4.3; boomPivot.add(boom);
   const sm = (kind, base) => { const tx = sailTexture(kind, base, (isPlayer || PORT_BUILD) && sailAcc('imoca') !== null ? sailAcc('imoca') : accent, num, res, (isPlayer || PORT_BUILD) ? sailCloth('imoca', kind) : null, (isPlayer || PORT_BUILD) ? sailPat('imoca') : null); return new THREE.MeshStandardMaterial({ map: tx, emissiveMap: tx, emissive: 0xffffff, emissiveIntensity: 0, roughness: kind === 'main' ? 0.5 : 0.62, metalness: kind === 'main' ? 0.12 : 0.02, side: THREE.DoubleSide }); };
-  const mkSail = (mat) => { const m = sailGPU(new THREE.Mesh(makeSailGeo(), mat)); m.frustumCulled = false; root.add(m); return m; };
+  const mkSail = (mat) => { const m = sailGPU(new THREE.Mesh(makeSailGeo(), mat)); root.add(m); return m; };
   const mainMesh = mkSail(sm('main', 0x3a3f45));
   const heads = [mkSail(sm('jib', 0x4a5058)), mkSail(sm('jib', 0x30353b)), mkSail(sm('spi', 0))];
   heads.forEach(h => h.visible = false);
@@ -3994,7 +4065,7 @@ function makeMini(hull, accent, name, isPlayer, proto, c40) {
   const boomPivot = new THREE.Group(); boomPivot.position.set(0, 1.5, -0.45); root.add(boomPivot);
   const boom = new THREE.Mesh(K.BOOM, MAT.dark); boom.rotation.x = Math.PI / 2; boom.position.z = 1.5; boomPivot.add(boom);
   const sm = (kind, base) => { const tx = sailTexture(kind, base, (isPlayer || PORT_BUILD) && sailAcc((c40 ? 'c40' : 'mini')) !== null ? sailAcc((c40 ? 'c40' : 'mini')) : accent, num, res, (isPlayer || PORT_BUILD) ? sailCloth((c40 ? 'c40' : 'mini'), kind) : null, (isPlayer || PORT_BUILD) ? sailPat(c40 ? 'c40' : 'mini') : null); return new THREE.MeshStandardMaterial({ map: tx, emissiveMap: tx, emissive: 0xffffff, emissiveIntensity: 0, roughness: kind === 'main' ? 0.55 : 0.65, metalness: 0.02, side: THREE.DoubleSide }); };
-  const mkSail = mat => { const m = sailGPU(new THREE.Mesh(makeSailGeo(), mat)); m.frustumCulled = false; root.add(m); return m; };
+  const mkSail = mat => { const m = sailGPU(new THREE.Mesh(makeSailGeo(), mat)); root.add(m); return m; };
   const mainMesh = mkSail(sm('main', 0xe9ecef));
   const heads = [mkSail(sm('jib', 0xeef0f2)), mkSail(sm('jib', 0xdfe3e8)), mkSail(sm('spi', 0))]; heads.forEach(h => h.visible = false);
   const sheetGeo = new THREE.BufferGeometry(); sheetGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(12), 3));
@@ -4244,7 +4315,7 @@ const R30 = (() => {
     const boomPivot = new THREE.Group(); boomPivot.position.set(...CD_R30.boomPivot); root.add(boomPivot);
     const boom = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.06, 4.2, 10), M.carbon); boom.rotation.x = Math.PI / 2; boom.position.z = 2.1; boomPivot.add(boom);
     const smat = (kind, base) => { const tx = OWN ? sailTexture(kind, base, sailAcc('r30') !== null ? sailAcc('r30') : accent, num, isPlayer ? 512 : 256, sailCloth('r30', kind), sailPat('r30')) : sailTexture(kind, base, accent, num, isPlayer ? 512 : 256, null, null); return new THREE.MeshStandardMaterial({ map: tx, emissiveMap: tx, emissive: 0xffffff, emissiveIntensity: 0, roughness: kind === 'main' ? 0.55 : 0.65, metalness: 0.02, side: THREE.DoubleSide }); };
-    const mkSail = mat => { const m = sailGPU(new THREE.Mesh(makeSailGeo(), mat)); m.frustumCulled = false; root.add(m); return m; };
+    const mkSail = mat => { const m = sailGPU(new THREE.Mesh(makeSailGeo(), mat)); root.add(m); return m; };
     const mainMesh = mkSail(smat('main', 0xe9ecef)), heads = [mkSail(smat('jib', 0xeef0f2)), mkSail(smat('jib', 0xdfe3e8)), mkSail(smat('spi', 0))]; heads.forEach(h => h.visible = false);
     const sheetGeo = new THREE.BufferGeometry(); sheetGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(12), 3)); const sheets = new THREE.LineSegments(sheetGeo, MAT.sheet); sheets.frustumCulled = false; root.add(sheets);
     const bowWave = makeBowWave(); root.add(bowWave);
@@ -4380,7 +4451,7 @@ const F31 = (() => {
     // grand-voile affalée : ferlée sur la bôme, visible quand elle est en bas
     const flaked = new THREE.Group(); boomPivot.add(flaked); { const pos = [], idx = [], m = 22, n = 9; for (let i = 0; i <= m; i++) { const u = i / m, r = 0.16 * (1 - 0.55 * u) * (0.9 + 0.1 * Math.sin(u * 40)); for (let k = 0; k < n; k++) { const a = Math.PI * 2 * k / (n - 1); pos.push(Math.cos(a) * r * 0.8, 0.09 + r * 0.9 + Math.sin(a) * r * 1.15, 0.12 + u * 3.7); } } for (let i = 0; i < m; i++) for (let k = 0; k < n - 1; k++) { const a = i * n + k, b = a + 1, c = a + n, d = c + 1; idx.push(a, b, c, b, d, c); } add(bg(pos, idx), M.blue, 0, 0, 0, flaked); for (let i = 0; i < 5; i++) { const t = add(new THREE.TorusGeometry(0.15 - i * 0.015, 0.012, 5, 14), M.rope, 0, 0.2 - i * 0.012, 0.5 + i * 0.75, flaked); t.scale.y = 1.15; } } flaked.visible = false;
     const smat = (kind, base, cloth) => { const tx = sailTexture(kind, base, acc, kind === 'spi' ? '' : num, isPlayer ? 512 : 256, cloth, null); return new THREE.MeshStandardMaterial({ map: tx, emissiveMap: tx, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.62, metalness: 0, side: THREE.DoubleSide }); };
-    const mkSail = mat => { const m = sailGPU(new THREE.Mesh(makeSailGeo(), mat)); m.frustumCulled = false; root.add(m); return m; }, mainMesh = mkSail(smat('main', 0xf1f1ec, 0xf1f1ec)), heads = [mkSail(smat('jib', 0xf1f1ec, 0xf1f1ec)), mkSail(smat('jib', 0xf4f4f2, 0xf4f4f2)), mkSail(smat('spi', 0, isPlayer ? 0x2459b3 : accent))]; heads.forEach(h => h.visible = false);
+    const mkSail = mat => { const m = sailGPU(new THREE.Mesh(makeSailGeo(), mat)); root.add(m); return m; }, mainMesh = mkSail(smat('main', 0xf1f1ec, 0xf1f1ec)), heads = [mkSail(smat('jib', 0xf1f1ec, 0xf1f1ec)), mkSail(smat('jib', 0xf4f4f2, 0xf4f4f2)), mkSail(smat('spi', 0, isPlayer ? 0x2459b3 : accent))]; heads.forEach(h => h.visible = false);
     const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(12), 3)); const sheets = new THREE.LineSegments(sg, MAT.sheet); sheets.frustumCulled = false; root.add(sheets); const bowWave = makeBowWave(); root.add(bowWave);
     const foilS = new THREE.Group(), foilP = new THREE.Group(); root.add(foilS); root.add(foilP);
     // pare-battages : au port seulement
@@ -4661,7 +4732,7 @@ function makeTri(hull, accent, name, isPlayer) {
   const boomPivot = new THREE.Group(); boomPivot.position.set(0, 2.35, 0.45); root.add(boomPivot);
   const boom = new THREE.Mesh(K.BOOM, MAT.dark); boom.rotation.x = Math.PI / 2; boom.position.z = 3.4; boomPivot.add(boom); // jusqu'à l'arrière du cockpit
   const sm = (kind, base) => { const tx = sailTexture(kind, base, (isPlayer || PORT_BUILD) && sailAcc('o50') !== null ? sailAcc('o50') : accent, num, res, (isPlayer || PORT_BUILD) ? sailCloth('o50', kind) : null, (isPlayer || PORT_BUILD) ? sailPat('o50') : null); return new THREE.MeshStandardMaterial({ map: tx, emissiveMap: tx, emissive: 0xffffff, emissiveIntensity: 0, roughness: kind === 'main' ? 0.5 : 0.62, metalness: kind === 'main' ? 0.1 : 0.02, side: THREE.DoubleSide }); };
-  const mkSail = mat => { const m = sailGPU(new THREE.Mesh(makeSailGeo(), mat)); m.frustumCulled = false; root.add(m); return m; };
+  const mkSail = mat => { const m = sailGPU(new THREE.Mesh(makeSailGeo(), mat)); root.add(m); return m; };
   const mainMesh = mkSail(sm('main', 0x353a40));
   const heads = [mkSail(sm('jib', 0x454b53)), mkSail(sm('jib', 0x2d3238)), mkSail(sm('spi', 0))]; heads.forEach(h => h.visible = false);
   const sheetGeo = new THREE.BufferGeometry(); sheetGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(12), 3));
@@ -4782,17 +4853,19 @@ const LT = (() => {
       const rock = Math.max(smooth(0.26, 0.55, sl), smooth(500, 1300, h) * 0.7, CK[o] > 6 ? smooth(210, 60, D[o]) * 0.92 : 0), sand = (1 - smooth(3.5, 7, h)) * (1 - smooth(70, 190, D[o])) * (1 - smooth(4, 12, CK[o])), snowL = RL.cm === 4 ? 620 : RL.cm === 2 ? 1e5 : 1900 - 25 * Math.max(0, Math.abs(player.lat) - 40), snow = smooth(snowL, snowL + 260, h + 160 * f2);
       for (let q = 0; q < 3; q++) { let v = P[0][q] + (P[1][q] - P[0][q]) * wood; v += (P[2][q] - v) * field * 0.7; v += (P[3][q] - v) * rock; v += (P[4][q] - v) * sand; v += ([0.9, 0.93, 0.97][q] - v) * snow; col[o * 3 + q] = v; } }
     if (SITE && SITE.tint) SITE.tint(col, Z, D, N, (x, y) => [la0 + y * dLa, lo0 + x * dLo], k);
-    const idx = []; for (let y = 0; y < N - 1; y++) for (let x = 0; x < N - 1; x++) { const a = y * N + x, b = a + 1, e = a + N, f = e + 1; if (Z[a] < -6 && Z[b] < -6 && Z[e] < -6 && Z[f] < -6) continue; if (hid(x, y) && hid(x + 1, y + 1)) continue; if ((x + y) & 1) idx.push(a, b, e, b, f, e); else idx.push(a, b, f, a, f, e); }
+    const NT = 6, tiles = Array.from({ length: NT * NT }, () => []); for (let y = 0; y < N - 1; y++) for (let x = 0; x < N - 1; x++) { const a = y * N + x, b = a + 1, e = a + N, f = e + 1; if (Z[a] < -6 && Z[b] < -6 && Z[e] < -6 && Z[f] < -6) continue; if (hid(x, y) && hid(x + 1, y + 1)) continue; const TI = tiles[Math.floor(y * NT / (N - 1)) * NT + Math.floor(x * NT / (N - 1))]; if ((x + y) & 1) TI.push(a, b, e, b, f, e); else TI.push(a, b, f, a, f, e); }
     // occlusion ambiante : part de ciel cachée par le relief voisin, dans 8 directions et à 4 distances (vallons, pieds de falaise, criques)
     const AO = new Float32Array(N * N).fill(1); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const o = y * N + x, h = Math.max(0, Z[o]); if (Z[o] < -1) continue; let v = 0;
       for (let q = 0; q < 8; q++) { const dx = [1, 1, 0, -1, -1, -1, 0, 1][q], dy = [0, 1, 1, 1, 0, -1, -1, -1][q], l = (q & 1 ? 1.4142 : 1) * m; let t = 0;
         for (let k = 1; k <= 8; k *= 2) { const X = x + dx * k, Y = y + dy * k; if (X < 0 || Y < 0 || X >= N || Y >= N) break; t = Math.max(t, (Z[Y * N + X] - h) / (l * k)); }
         v += t / Math.sqrt(1 + t * t); }
       AO[o] = 1 - Math.min(0.85, 1.7 * v / 8); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('ao', new THREE.BufferAttribute(AO, 1)); g.setIndex(idx); g.computeVertexNormals();
-    drop(s); if (!k) S.z = { Z, N, la0, lo0, dLa, dLo }; s.i0 = i0; s.j0 = j0; s.any = true; s.rla = i0 * dLa; s.rlo = j0 * dLo; s.mesh = new THREE.Mesh(g, material()); s.mesh.frustumCulled = false; scene.add(s.mesh); s.cb = cb;
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('ao', new THREE.BufferAttribute(AO, 1)); g.setIndex([].concat(...tiles)); g.computeVertexNormals();
+    drop(s); if (!k) S.z = { Z, N, la0, lo0, dLa, dLo }; s.i0 = i0; s.j0 = j0; s.any = true; s.rla = i0 * dLa; s.rlo = j0 * dLo; s.mesh = new THREE.Group(); // une tuile par morceau de terre (6 × 6), mêmes sommets : three.js ignore celles qui sont hors champ
+    for (const T6 of tiles) { if (!T6.length) continue; const t = new THREE.BufferGeometry(); for (const k6 in g.attributes) t.setAttribute(k6, g.attributes[k6]); t.setIndex(T6); const B = new THREE.Box3(), v = new THREE.Vector3(); for (let i = 0; i < T6.length; i += 3) B.expandByPoint(v.set(pos[T6[i] * 3], pos[T6[i] * 3 + 1], pos[T6[i] * 3 + 2])); t.boundingSphere = B.getBoundingSphere(new THREE.Sphere()); t.boundingSphere.radius += 2 * m; s.mesh.add(new THREE.Mesh(t, material())); }
+    g.dispose(); scene.add(s.mesh); s.cb = cb;
   }
-  function drop(s) { if (s.mesh) { scene.remove(s.mesh); s.mesh.geometry.dispose(); s.mesh = null; } s.any = false; }
+  function drop(s) { if (s.mesh) { scene.remove(s.mesh); s.mesh.children.forEach(t => t.geometry.dispose()); s.mesh = null; } s.any = false; }
   return { S, reset() { LV = SITE ? LVS : LVG; S.z = null; S.lv.forEach(s => { drop(s); s.ok = false; }); }, ready: () => !!S.z,
     sample(la, lo) { const q = S.z; if (!q) return 0; const x = clamp((lo - q.lo0) / q.dLo, 0, q.N - 1.001), y = clamp((la - q.la0) / q.dLa, 0, q.N - 1.001), i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, a = j * q.N + i, Z = q.Z; return (Z[a] * (1 - u) + Z[a + 1] * u) * (1 - v) + (Z[a + q.N] * (1 - u) + Z[a + q.N + 1] * u) * v; },
     update() { let done = false; // une grille par image au plus ; la grille lointaine suit la grille proche (trou central)
@@ -4805,8 +4878,13 @@ function buildIslandMesh(isl) { // le relief est dans LT ; ici, seulement l'éti
 }
 /* ----- Rade de Lorient : bâtiments, pontons, balises (posés une fois, repère local en mètres autour de SITE.lat0 / lon0) ----- */
 const SITEV = (() => {
-  let G = null, buoys = [];
-  function clear() { if (G) { scene.remove(G); G.traverse(o => { if (o.geometry) o.geometry.dispose(); }); G = null; buoys = []; } }
+  let G = null, buoys = [], cells = [];
+  // découpe un maillage instancié en cellules de 700 m, chacune élaguée par le champ de vision ; low : forme allégée au-delà de `near` ; far : distance où l'objet ne se voit plus
+  function decoupe(P, src, { low = null, near = 900, far = 1e9 } = {}) {
+    const H = new Map(), m = new THREE.Matrix4(), c = new THREE.Color(); for (let i = 0; i < src.count; i++) { src.getMatrixAt(i, m); const k = Math.floor(m.elements[12] / 700) + '|' + Math.floor(m.elements[14] / 700); (H.get(k) || H.set(k, []).get(k)).push(i); }
+    for (const L of H.values()) { const o = new THREE.InstancedMesh(src.geometry, src.material, L.length); L.forEach((i, j) => { src.getMatrixAt(i, m); o.setMatrixAt(j, m); if (src.instanceColor) { src.getColorAt(i, c); o.setColorAt(j, c); } }); o.computeBoundingSphere(); P.add(o); cells.push({ o, hi: src.geometry, low, near, far, s: o.boundingSphere }); }
+    src.dispose(); }
+  function clear() { if (G) { scene.remove(G); G.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); }); cells.forEach(c => { c.hi.dispose(); if (c.low) c.low.dispose(); }); G = null; buoys = []; cells = []; } }
   function build() {
     const S = SITE, G0 = new THREE.Group(), cl = Math.cos(S.lat0 * D2R), XY = ll => [(ll[1] - S.lon0) * 60 * NM * cl, -(ll[0] - S.lat0) * 60 * NM], X = (x, y) => XY(PXL(x, y)), M = (c, r = 0.9, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: r, ...o });
     const hAt = (x, z) => LT.sample(S.lat0 - z / (60 * NM), S.lon0 + x / (60 * NM * cl)); let sd = 7; const rnd = () => { sd = (sd * 1664525 + 1013904223) >>> 0; return sd / 4294967296; }, gs = () => (rnd() + rnd() + rnd() - 1.5) / 0.75;
@@ -4840,17 +4918,17 @@ const SITEV = (() => {
     T_.forEach(([px, py, r, n, k]) => { for (let i = 0; i < n; i++) { const la = PXL(px + gs() * r, py + gs() * r), [x, z] = XY(la); if (!isLand(la[0], la[1]) || [0, 60, 120, 180, 240, 300].some(a => { const q = moveLL(la[0], la[1], a, 0.018); return !isLand(q[0], q[1]); })) continue; const big = k === 1 && rnd() < 0.3; H.push([x, hAt(x, z), z, k === 2 ? 30 + rnd() * 40 : big ? 22 + rnd() * 24 : 9 + rnd() * 5, k === 2 ? 9 : big ? 12 + rnd() * 16 : 5 + rnd() * 2, k === 2 ? 22 : big ? 13 : 7.5 + rnd() * 2, rnd() * Math.PI, big || k === 2]); } });
     { const roof = new THREE.BufferGeometry(); roof.setAttribute('position', new THREE.Float32BufferAttribute([-.5, 0, .5, .5, 0, .5, .42, 1, 0, -.5, 0, .5, .42, 1, 0, -.42, 1, 0, .5, 0, -.5, -.5, 0, -.5, -.42, 1, 0, .5, 0, -.5, -.42, 1, 0, .42, 1, 0, .5, 0, .5, .5, 0, -.5, .42, 1, 0, -.5, 0, -.5, -.5, 0, .5, -.42, 1, 0], 3)); roof.computeVertexNormals();
       const iw = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), murs, H.length), ir = new THREE.InstancedMesh(roof, slate, H.length), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), c = new THREE.Color(); const PC = [0xd9d6cc, 0xe3e0d6, 0xcfc8b8, 0xc9b79a, 0xbfc4c6];
-      H.forEach(([x, y, z, w, h, d, a, flat], i) => { q.setFromAxisAngle(up, a); m.compose(new THREE.Vector3(x, y - 1.5, z), q, new THREE.Vector3(w, h + 1.5, d)); iw.setMatrixAt(i, m); iw.setColorAt(i, c.setHex(PC[(rnd() * 5) | 0])); m.compose(new THREE.Vector3(x, y + h, z), q, new THREE.Vector3(w * 1.06, flat ? 0.8 : d * 0.52, d * 1.08)); ir.setMatrixAt(i, m); }); iw.frustumCulled = ir.frustumCulled = false; G0.add(iw); G0.add(ir); }
+      H.forEach(([x, y, z, w, h, d, a, flat], i) => { q.setFromAxisAngle(up, a); m.compose(new THREE.Vector3(x, y - 1.5, z), q, new THREE.Vector3(w, h + 1.5, d)); iw.setMatrixAt(i, m); iw.setColorAt(i, c.setHex(PC[(rnd() * 5) | 0])); m.compose(new THREE.Vector3(x, y + h, z), q, new THREE.Vector3(w * 1.06, flat ? 0.8 : d * 0.52, d * 1.08)); ir.setMatrixAt(i, m); }); decoupe(G0, iw); decoupe(G0, ir); }
     // arbres : pins et chênes en boules, épars sur les terres autour de la rade
     { const TR = []; for (let i = 0; i < 9000 && TR.length < 4200; i++) { const la = PXL(420 + rnd() * 620, 420 + rnd() * 560); if (!isLand(la[0], la[1])) continue; const [x, z] = XY(la), g = 0.5 + 0.5 * Math.sin(x * 0.006 + 1.3 * Math.sin(z * 0.004)) * Math.sin(z * 0.0071 + 2); if (rnd() > g * 1.5) continue; const n = 1 + (rnd() * 3 | 0); for (let k = 0; k < n; k++) { const x2 = x + gs() * 26, z2 = z + gs() * 26, q = [S.lat0 - z2 / (60 * NM), S.lon0 + x2 / (60 * NM * cl)]; const e = 45 / 111195; if (!isLand(q[0] + e, q[1]) || !isLand(q[0] - e, q[1]) || !isLand(q[0], q[1] + e * 1.5) || !isLand(q[0], q[1] - e * 1.5)) continue; TR.push([x2, z2]); } }
-      const it = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), pied(M(0xffffff, 1), 1), TR.length), m = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color(), CT = [0x2c4024, 0x35492a, 0x3f5230, 0x26371f]; TR.forEach(([x, z], i) => { const h = 5 + rnd() * 6, w = 3.5 + rnd() * 4; m.compose(new THREE.Vector3(x, hAt(x, z) + h * 0.62, z), q, new THREE.Vector3(w, h * 0.7, w * (0.8 + rnd() * 0.4))); it.setMatrixAt(i, m); it.setColorAt(i, c.setHex(CT[rnd() * 4 | 0])); }); it.frustumCulled = false; G0.add(it); }
+      const it = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), pied(M(0xffffff, 1), 1), TR.length), m = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color(), CT = [0x2c4024, 0x35492a, 0x3f5230, 0x26371f]; TR.forEach(([x, z], i) => { const h = 5 + rnd() * 6, w = 3.5 + rnd() * 4; m.compose(new THREE.Vector3(x, hAt(x, z) + h * 0.62, z), q, new THREE.Vector3(w, h * 0.7, w * (0.8 + rnd() * 0.4))); it.setMatrixAt(i, m); it.setColorAt(i, c.setHex(CT[rnd() * 4 | 0])); }); decoupe(G0, it, { low: new THREE.IcosahedronGeometry(1, 0), near: 700 }); }
     // grues du port de commerce de Kergroise
     [[757, 575], [762, 560], [768, 545]].forEach(([px, py]) => { const [x, z] = X(px, py), y = Math.max(2, hAt(x, z)), b = M(0x2f6ea5, 0.5); for (const a of [-6, 6]) for (const c of [-6, 6]) box(0.9, 26, 0.9, b, x + a, y, z + c); box(14, 2, 14, b, x, y + 26, z); box(4, 5, 6, white, x, y + 28, z); const j = box(1.4, 1.4, 42, b, x + 12, y + 34, z, 0.9); j.rotation.x = -0.35; });
     // pontons et bateaux amarrés : Kernével, Port-Louis, Lorient La Base (grands mâts)
     const B = []; const marina = (px, py, ang, n, len, big) => { const [cx, cz] = X(px, py), dx = Math.sin(ang), dz = -Math.cos(ang), nx = Math.cos(ang), nz = Math.sin(ang); for (let k = 0; k < n; k++) { const ox = cx + nx * k * (big ? 42 : 30), oz = cz + nz * k * (big ? 42 : 30); const p = box(2.4, 0.5, len, wood, ox, 0.25, oz, -ang); p.userData.pont = true; for (let s = -len / 2 + 4; s < len / 2 - 3; s += big ? 8 : 4.6) for (const sd2 of [1, -1]) { if (rnd() < 0.18) continue; const L = big ? 14 + rnd() * 4 : 7 + rnd() * 5; const bx = ox + dx * s + nx * sd2 * (L / 2 + 1.8), bz = oz + dz * s + nz * sd2 * (L / 2 + 1.8); if (isLand(S.lat0 - bz / (60 * NM), S.lon0 + bx / (60 * NM * cl))) continue; B.push([bx, bz, L, Math.atan2(nx * sd2, -nz * sd2), big]); } } };
     marina(669, 742, 0.05, 3, 120); marina(669, 757, 0.05, 2, 90); marina(792, 795, 0.5, 3, 80); marina(706, 676, 0.1, 2, 70, true); marina(803, 640, 0.2, 2, 70);
     { const hs = new THREE.Shape(); hs.moveTo(0, 0.5); hs.quadraticCurveTo(0.17, 0.2, 0.165, -0.12); hs.lineTo(0.13, -0.5); hs.lineTo(-0.13, -0.5); hs.lineTo(-0.165, -0.12); hs.quadraticCurveTo(-0.17, 0.2, 0, 0.5); const hg = new THREE.ExtrudeGeometry(hs, { depth: 0.12, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, 0.0, 0), ih = new THREE.InstancedMesh(hg, wall, B.length), im = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.0055, 0.008, 1.25, 5).translate(0, 0.72, -0.08), alu, B.length), ib = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.014, 0.014, 0.4, 6).rotateX(Math.PI / 2).translate(0, 0.26, 0.13), M(0x2a4a80), B.length), ic = new THREE.InstancedMesh(new THREE.BoxGeometry(0.17, 0.06, 0.36).translate(0, 0.14, -0.02), wall, B.length), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), c = new THREE.Color(), HC = [0xf0f1ef, 0xf0f1ef, 0xe8e6df, 0x24406e, 0x8f2430, 0xf0f1ef], HB = [0xd8242c, 0x1d5fa8, 0xf0b429, 0x111820, 0x2f9e6e];
-      B.forEach(([x, z, L, a, big], i) => { q.setFromAxisAngle(up, -a); m.compose(new THREE.Vector3(x, 0.1, z), q, new THREE.Vector3(L, L, L)); [ih, im, ib, ic].forEach(o => o.setMatrixAt(i, m)); ih.setColorAt(i, c.setHex((big ? HB : HC)[(rnd() * (big ? HB : HC).length) | 0])); ic.setColorAt(i, c.setHex(0xe9ebeb)); }); [ih, im, ib, ic].forEach(o => { o.frustumCulled = false; G0.add(o); }); }
+      B.forEach(([x, z, L, a, big], i) => { q.setFromAxisAngle(up, -a); m.compose(new THREE.Vector3(x, 0.1, z), q, new THREE.Vector3(L, L, L)); [ih, im, ib, ic].forEach(o => o.setMatrixAt(i, m)); ih.setColorAt(i, c.setHex((big ? HB : HC)[(rnd() * (big ? HB : HC).length) | 0])); ic.setColorAt(i, c.setHex(0xe9ebeb)); }); decoupe(G0, ih); decoupe(G0, im, { far: 3500 }); decoupe(G0, ib, { far: 1200 }); decoupe(G0, ic, { far: 1800 }); }
     // digue de Kernével, quai de Keroman
     { const [x, z] = X(684, 740), d = box(7, 3.4, 230, M(0x6f6a60), x + 28, -1, z, 0.05); d.userData.pont = true; }
     // bouées latérales (région A) : rouge cylindrique à bâbord, verte conique à tribord, en entrant
@@ -4860,6 +4938,7 @@ const SITEV = (() => {
     G0.traverse(o => { if (o.isMesh) o.receiveShadow = false; }); scene.add(G0); G = G0;
   }
   return { clear, update() { if (!SITE) { if (G) clear(); return; } if (!G && LT.ready()) build(); if (!G) return; const q = rel(SITE.lat0, SITE.lon0); G.position.set(q[0], 0, q[1]);
+    for (const c of cells) { const d = Math.hypot(q[0] + c.s.center.x - camera.position.x, q[1] + c.s.center.z - camera.position.z) - c.s.radius; c.o.visible = d < c.far; if (c.low) { const g = d > c.near ? c.low : c.hi; if (c.o.geometry !== g) c.o.geometry = g; } }
     buoys.forEach(b => { const x = q[0] + b.x, z = q[1] + b.z; if (Math.hypot(x, z) > 3500) return; b.g.position.y = waveH(x, z) - 0.2; b.g.rotation.z = Math.sin(realT * 1.3 + b.ph) * 0.05; b.g.rotation.x = Math.cos(realT * 1.05 + b.ph) * 0.05; b.lm.opacity = ENV.night * ((realT + b.ph) % 2.5 < 0.5 ? 1 : 0); }); } };
 })();
 /* ----- Marques ----- */
@@ -5288,7 +5367,7 @@ function irMats() {
 function irRender(rt, cam) {
   irMats(); const cc = renderer.getClearColor(IRP.c).getHex(), ca = renderer.getClearAlpha(), ac = renderer.autoClear;
   renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 1); renderer.clear();
-  ocean.material = IRP.oMat; renderer.render(ocean, cam); ocean.material = oceanMat;
+  oceanMats(IRP.oMat); renderer.render(ocean, cam); oceanMats(oceanMat);
   const roots = active.map(b => b.vis && b.vis.root).filter(r => r && r.visible); if (player && player.vis && !roots.includes(player.vis.root)) roots.push(player.vis.root);
   IRP.sc.overrideMaterial = IRP.hMat; IRP.sc.children = roots; renderer.autoClear = false; renderer.render(IRP.sc, cam); IRP.sc.children = [];
   renderer.autoClear = ac; renderer.setClearColor(cc, ca);
@@ -9975,6 +10054,7 @@ function updateBoatVisual(b, rdt) {
       inf: b.sInf, flat: smooth(22, 38, aws), shock: Math.min(1.3, b.shock), shockPh: b.shockPh };
     updateSailGeo(v.mainMesh.geometry, dm, mA, mSide, (1 - 0.16 * VS.r) * Math.max(0.07, upM), Math.max(flutter * 0.6, mA < 8 && mt ? 0.7 : 0, upM < 0.98 ? 0.8 : 0), realT, seed, 1, { ...fx, luff: fx.luff * 0.6 });
     const clew = updateHeads(b, v, cd, SD, tr, hSide, Math.max(flutter, (1 - swing) * 1.5), seed, rdt, fx, Math.max(0.04, swing));
+    if (b.isPlayer && !b.isGhost) clothSails(b, v, SD, fx, Math.max(flutter, (1 - swing) * 1.5), aws, rdt);
     if (b.isPlayer && Math.hypot(px - camera.position.x, pz - camera.position.z) < 160 * Math.max(0.5, cd.k || 1)) updateTelltales(b, v, cd, side, fx); else if (v.tt) v.tt.visible = false;
     if (RG && v.tt && (RG.m < 0.6 || RG.h < 0.6)) v.tt.visible = false;
     // écoutes : grand-voile (bôme → chariot), voile d'avant (point d'écoute → poulie sous le vent)
