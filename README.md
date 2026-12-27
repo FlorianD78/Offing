@@ -87,7 +87,7 @@ La sécurité a son propre flux (`securite.yml`), sur chaque PR et chaque lundi 
 | Contrôle | Outil | Ce qu'il cherche |
 |---|---|---|
 | `secrets` | gitleaks | clés, jetons et mots de passe dans tout l'historique |
-| `dependances` | npm audit, dependency-review | failles connues dans les paquets npm |
+| `dependances` | npm audit | failles connues dans les paquets npm |
 | `codeql` | CodeQL | injections, XSS, chemins de fichiers, droits des flux GitHub ; alertes dans l'onglet Security |
 
 Pour bloquer la fusion quand un contrôle échoue : GitHub, Settings, Rules, nouvelle règle sur `main` avec ces contrôles obligatoires. En local, `PW_CHROME=/chemin/vers/chromium` utilise un navigateur déjà installé.

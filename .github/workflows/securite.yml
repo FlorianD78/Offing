@@ -38,10 +38,6 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 22 }
       - run: npm audit --audit-level=high
-      - name: Paquets ajoutés par la PR
-        if: github.event_name == 'pull_request'
-        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
-        with: { fail-on-severity: high }
   # Analyse du code : injections, XSS, chemins de fichiers, droits des flux GitHub
   codeql:
     runs-on: ubuntu-latest

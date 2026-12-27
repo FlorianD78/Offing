@@ -843,7 +843,7 @@ const SITES = { lorient: () => {
     marks: [['R', 606, 1015], ['G', 672, 1016], ['R', 622, 935], ['G', 667, 930], ['R', 640, 862], ['G', 671, 862], ['R', 660, 804], ['G', 681, 806], ['R', 741, 722], ['G', 772, 706], ['R', 742, 668], ['G', 775, 655], ['G', 806, 582]].map(([t, x, y], i) => ({ t, n: '', ll: PXL(x, y) })).concat([{ t: 'R', n: 'N° 8', ll: [47 + 44.5 / 60, -(3 + 21 / 60)] }]),
   };
 } };
-const SITE_C = {}, siteOf = id => id ? SITE_C[id] || (SITE_C[id] = SITES[id]()) : null;
+const SITE_C = {}, siteOf = id => id && Object.prototype.hasOwnProperty.call(SITES, id) ? SITE_C[id] || (SITE_C[id] = SITES[id]()) : null;
 function isLand(lat, lon) {
   lon = wrapLon(lon);
   if (SITE) { for (const p of SITE.land) { const b = p.bb; if (lat >= b[0] && lat <= b[1] && lon >= b[2] && lon <= b[3] && inPolyP(lat, lon, p)) return true; } return false; }
@@ -6609,7 +6609,7 @@ function saveGame() {
 function loadSave() { try { const d = JSON.parse(localStorage.getItem(SAVE_KEY)); return d && d.v === 3 ? d : null; } catch (e) { return null; } }
 function restoreGame(d) {
   SS.to = null;
-  setClass(d.cls || 'imoca'); if (d.DAILY) Object.assign(DAILY, d.DAILY); else solo(); SITE_REQ = d.mode === 'train' && SITES[d.site] ? d.site : null; setupMode(d.mode, d.course, true);
+  setClass(d.cls || 'imoca'); if (d.DAILY) Object.assign(DAILY, d.DAILY); else solo(); SITE_REQ = d.mode === 'train' && siteOf(d.site) ? d.site : null; setupMode(d.mode, d.course, true);
   if (DAILY.on && GHOST.list.length) active = [player];
   gameT = d.gameT; realRaceT = d.realRaceT || 0; if (d.FC) Object.assign(FC, d.FC); WX_OFF = d.WX_OFF || 0; WX_DOY = d.WX_DOY || doyOf(parisDay()); START_H = d.START_H || 13; windDirty = true; if (d.LEG) Object.assign(LEG, d.LEG); accel = ACCELS.includes(d.accel) ? d.accel : accel; Object.assign(TW, d.TW || {});
   (d.buoys || []).forEach((x, i) => { if (TRAIN_BUOYS[i]) TRAIN_BUOYS[i].done = x; });
@@ -6791,7 +6791,7 @@ function hud2Menu() {
   const M = $('moreM'), tg = (id, lbl, key, on) => `<div class="tg${on ? ' on' : ''}" data-h2="${id}"><span>${lbl}${key ? `<kbd>${key}</kbd>` : ''}</span><span class="sw"></span></div>`;
   M.innerHTML = `<h4>${T('Assistances', 'Assists')}</h4>` + tg('aSail', T('Voile auto', 'Auto sail'), 'A', player.autoSail) + (!CLS.foils ? '' : tg('aFoil', T('Foils auto', 'Auto foils'), 'G', player.autoFoil))
     + (CLS.foils ? tg('balAuto', T('Matossage auto', 'Auto stacking'), 'U', player.autoBal) : '') + tg('rFollow', T('Pilote routeur', 'Router autopilot'), 'L', !!ROUTE.follow)
-    + `<h4>${T('Caméra', 'Camera')}</h4><div class="row2"><button data-h2="camBtn">🎥 ${$('camBtn').textContent.replace(/^🎥\s*/, '')}</button><button data-h2="zIn">＋</button><button data-h2="zOut">－</button></div>`
+    + `<h4>${T('Caméra', 'Camera')}</h4><div class="row2"><button data-h2="camBtn">🎥 ${esc($('camBtn').textContent.replace(/^🎥\s*/, ''))}</button><button data-h2="zIn">＋</button><button data-h2="zOut">－</button></div>`
     + `<h4>${T('Afficher', 'Show')}</h4><div class="row2"><button data-h2t="polOpen">📈 ${T('Polaire', 'Polar')}</button>${MODE === 'race' ? `<button data-h2t="bdOpen">🏆 ${T('Classement', 'Standings')}</button>` : ''}<button data-h2="mapBig">🗺 ${T('Grande carte', 'Big map')}</button><button data-h2t="tlOpen">📋 ${T('Détail course', 'Race details')}</button></div>`
     + `<h4>${T('Vue', 'View')}</h4><div class="row2">${[['course', T('Course', 'Race')], ['full', T('Complet', 'Full')], ['imm', T('Immersion', 'Immersion')]].map(([k, l]) => `<button data-h2v="${k}" class="${H2.v === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
   M.querySelectorAll('[data-h2t]').forEach(b => b.classList.toggle('on', document.body.classList.contains(b.dataset.h2t)));
@@ -6810,7 +6810,7 @@ function hud2Update(w, twa, a, adv) {
   hud2Apply(); if (!H2.on) return;
   $('ckF').style.display = CLS.foils ? '' : 'none'; $('ckR').style.display = CLS.reef ? '' : 'none';
   const it = (h, cls) => `<div class="it${cls ? ' ' + cls : ''}">${h}</div>`, title = $('tlTitle').textContent || '';
-  let h = it(`<span class="k">${CLS.name}</span><b>${title.length > 38 ? title.slice(0, 37) + '…' : title}</b>`);
+  let h = it(`<span class="k">${CLS.name}</span><b>${esc(title.length > 38 ? title.slice(0, 37) + '…' : title)}</b>`);
   if (MODE === 'race') {
     const st = standings(), r = st.indexOf(player) + 1, d = dtf(player), nmk = curMarks()[player.mi];
     const nb = r > 1 ? st[r - 2] : st[r], gap = nb ? Math.abs(dtf(nb) - d) : 0;
@@ -7521,6 +7521,7 @@ const presetLocked = p => (p.vg && !vgWins().length) || (p.lv && myLv() < p.lv);
 let LIV_SEL = 'imoca', LIV_COL = '#ffffff', LIV_BW = 0.008, LIV_TOOL = 'pen', LIV_GUIDE = true; const LIV_HIST = {}, LIV_FUT = {};
 const LIV_PAL = ['#ffffff', '#c0c7cf', '#111418', '#d62839', '#ff4fa8', '#ff7f11', '#f4a261', '#ffd60a', '#8ac926', '#0b5d3b', '#2a9d8f', '#00b4d8', '#4ea8de', '#1d3557', '#8e44ad'];
 let LIV_REC = []; try { LIV_REC = JSON.parse(localStorage.getItem('gl3d_livrec') || '[]').slice(0, 6); } catch (e) {} // couleurs libres récentes
+const hexCol = c => '#' + ((parseInt(String(c).replace('#', ''), 16) || 0) & 0xffffff).toString(16).padStart(6, '0'); LIV_REC = LIV_REC.map(hexCol); // couleur venue d'un champ ou du stockage : toujours #rrggbb
 const livRecAdd = c => { if (LIV_PAL.includes(c)) return; LIV_REC = [c].concat(LIV_REC.filter(x => x !== c)).slice(0, 6); try { localStorage.setItem('gl3d_livrec', JSON.stringify(LIV_REC)); } catch (e) {} };
 const LIV_BRUSHES = [['XS', 0.0035], ['S', 0.008], ['M', 0.018], ['L', 0.035]]; // fraction de la largeur du patron
 const edRefresh = () => { liveryRefresh(LIV_SEL); liveryDeckRefresh(LIV_SEL); liveryBotRefresh(LIV_SEL); };
@@ -7640,9 +7641,9 @@ function initLivery() {
   const cv = $('livCv'); if (!cv) return; liveryTex(LIV_SEL); liveryDeckMat(LIV_SEL); liveryBotMat(LIV_SEL);
   const Lo = patLayout(LIV_SEL), draw = () => patCompose(cv, Lo); draw(); if ($('livGd')) patGuide($('livGd'), Lo);
   $('card').querySelectorAll('[data-lcls]').forEach(b => b.onclick = () => { LIV_SEL = b.dataset.lcls; showMenu('livery'); });
-  $('card').querySelectorAll('[data-lcol]').forEach(b => b.onclick = () => { LIV_COL = b.dataset.lcol; if (LIV_TOOL !== 'fill') LIV_TOOL = 'pen'; showMenu('livery'); });
+  $('card').querySelectorAll('[data-lcol]').forEach(b => b.onclick = () => { LIV_COL = hexCol(b.dataset.lcol); if (LIV_TOOL !== 'fill') LIV_TOOL = 'pen'; showMenu('livery'); });
   $('card').querySelectorAll('[data-lw]').forEach(b => b.onclick = () => { LIV_BW = +b.dataset.lw; LIV_TOOL = 'pen'; showMenu('livery'); });
-  $('livCustom').oninput = e => { LIV_COL = e.target.value; }; $('livCustom').onchange = e => { livRecAdd(e.target.value); };
+  $('livCustom').oninput = e => { LIV_COL = hexCol(e.target.value); }; $('livCustom').onchange = e => { livRecAdd(hexCol(e.target.value)); };
   $('card').querySelectorAll('[data-scol]').forEach(i => i.onchange = e => { (SAILC[LIV_SEL] ||= {})[i.dataset.scol] = e.target.value; sailSave(); if (i.dataset.scol === 'bot') { liveryBotRefresh(LIV_SEL); draw(); } livPortSync(); });
   $('card').querySelectorAll('[data-spat]').forEach(i => i.onchange = e => { (SAILC[LIV_SEL] ||= {}).pat = e.target.value; sailSave(); });
   $('card').querySelectorAll('[data-spatc]').forEach(i => i.onchange = e => { (SAILC[LIV_SEL] ||= {}).patc = e.target.value; sailSave(); });
@@ -9333,7 +9334,7 @@ function renderResults() {
   const A = player.award; $('card').innerHTML = `<h1>${COURSE.coastal || COURSE.tour ? cN(COURSE) : COURSE.id === 'fastnet' ? 'Fastnet' : COURSE.id === 'minitransat' ? 'Mini Transat' : COURSE.id === 'sas' ? T('Les Sables – Açores', 'Les Sables – Azores') : COURSE.id === 'indien' ? T('Océan Indien', 'Indian Ocean') : 'Transat'} — <span>${ord(r)}</span> / ${active.length}</h1>
     <p>${T('Temps de course', 'Race time')} : <b>${fmtDur(player.finishT)}</b> · ${player.log.toFixed(0)} ${T('nm parcourus', 'nm sailed')} · ${fmtClock(realRaceT)} ${T('de jeu', 'of play')}${best ? ` · ${T('meilleur temps', 'best time')} : ${fmtDur(best)}` : ''}. ${T('La flotte continue, le classement se met à jour.', 'The fleet sails on, standings keep updating.')}</p>
     ${A ? awardHtml(A) : ''}
-    <table>${st.map((b, i) => `<tr class="${b.isPlayer ? 'me' : ''}"><td>${i + 1}</td><td><span class="dot" style="background:${b.color}"></span> ${b.isPlayer ? T('Vous', 'You') : b.name}</td><td style="color:#7fa3bd">${b.strat ? T(b.strat, b.strat.replace('Routage toutes les', 'Routes every').replace('régleur d’élite', 'elite trimmer').replace('très bon régleur', 'very good trimmer').replace('bon régleur', 'good trimmer').replace('régleur moyen', 'average trimmer').replace('régleur prudent', 'cautious trimmer').replace(' h', ' h')) : ''}</td><td style="color:#7fa3bd">${b.legT && b.legT.length ? 'E1 ' + fmtDur(b.legT[0]) + (b.finished ? ' · E2 ' + fmtDur(b.finishT - b.legT[0]) : '') : ''}</td><td style="text-align:right">${b.finished ? fmtDur(b.finishT) : T('en mer · ', 'at sea · ') + dtf(b).toFixed(0) + ' nm'}</td></tr>`).join('')}</table>
+    <table>${st.map((b, i) => `<tr class="${b.isPlayer ? 'me' : ''}"><td>${i + 1}</td><td><span class="dot" style="background:${b.color}"></span> ${b.isPlayer ? T('Vous', 'You') : b.name}</td><td style="color:#7fa3bd">${b.strat ? T(b.strat, b.strat.replace('Routage toutes les', 'Routes every').replace('régleur d’élite', 'elite trimmer').replace('très bon régleur', 'very good trimmer').replace('bon régleur', 'good trimmer').replace('régleur moyen', 'average trimmer').replace('régleur prudent', 'cautious trimmer')) : ''}</td><td style="color:#7fa3bd">${b.legT && b.legT.length ? 'E1 ' + fmtDur(b.legT[0]) + (b.finished ? ' · E2 ' + fmtDur(b.finishT - b.legT[0]) : '') : ''}</td><td style="text-align:right">${b.finished ? fmtDur(b.finishT) : T('en mer · ', 'at sea · ') + dtf(b).toFixed(0) + ' nm'}</td></tr>`).join('')}</table>
     ${COURSE.tour ? tourBlock() : ''}
     <div class="go">${COURSE.tour && COURSE.leg < COURSE.legs ? `<button id="nextLeg" data-default>⛵ ${T('Étape suivante', 'Next leg')} : ${T(TOURS[COURSE.tour].legs[COURSE.leg].from, TOURS[COURSE.tour].legs[COURSE.leg].fromEn)} → ${T(TOURS[COURSE.tour].legs[COURSE.leg].to, TOURS[COURSE.tour].legs[COURSE.leg].toEn)}</button><button id="later" class="sec">⏸ ${T('Plus tard', 'Later')}</button>` : ''}<button id="again" ${COURSE.tour && COURSE.leg < COURSE.legs ? 'class="sec"' : 'data-default'}>↻ ${COURSE.tour ? T('Rejouer l’étape', 'Race this leg again') : T('Rejouer cette course', 'Race again')}</button><button id="shareBtn" class="share">📤 ${T('Partager', 'Share')}</button><button id="anaBtn" class="sec">📈 ${T('Analyse de course', 'Race analysis')}</button><button id="watch" class="sec">${T('Suivre la flotte', 'Watch the fleet')}</button><button id="toMenu" class="sec">Menu</button></div>`;
   $('again').onclick = () => launch(ldInfo(COURSE), () => setupMode('race', COURSE.id), T('Nouveau départ !', 'New start!'));
@@ -10550,6 +10551,13 @@ window.__ENGINE = {
 /* ----- côté worker : reçoit les demandes de routage, applique l'état de course (parcours, classe, étape, météo, prévisions, garde-robe),
    calcule par tranches de 30 ms (les annulations passent entre deux tranches), renvoie la progression puis la route ----- */
 if (IS_WK) {
+  // message reconstruit champ par champ : nombres convertis, textes choisis dans les listes du jeu, tout le reste est ignoré
+  const one = (L, v) => L.find(x => x === v), nOr = (v, d) => v == null ? d : +v, wkDay = v => { const q = String(v || '').split('-').map(Number); return q.length === 3 && q.every(Number.isFinite) ? new Date(Date.UTC(q[0], q[1] - 1, q[2])).toISOString().slice(0, 10) : null; };
+  const wkJob = m => { const s = m.sync, d = m.dest, g = d.gate, course = one(Object.keys(COURSES), s.course), cls = one(Object.keys(CLASSES), s.cls); if (!course || !cls) throw new Error('demande de routage invalide');
+    return { id: +m.id, v: +m.v, urgent: !!m.urgent, keepIsos: !!m.keepIsos, mode: one(['attack', 'normal', 'safe'], m.mode), hz: nOr(m.hz, null), st: null, sent: 0, ls: -1,
+      b: { lat: +m.b.lat, lon: +m.b.lon, hdg: +m.b.hdg, t: +m.b.t }, dest: { lat: +d.lat, lon: +d.lon, r: +d.r || 0, mi: nOr(d.mi, undefined), finish: !!d.finish, ...(g ? { gate: { lon: +g.lon, la0: +g.la0, la1: +g.la1 } } : {}) },
+      sync: { mode: s.mode === 'train' ? 'train' : 'race', course, cls, leg: +s.leg, wx: +s.wx, doy: nOr(s.doy, undefined), sh: +s.sh, fc: { t0: +s.fc.t0, seed: +s.fc.seed, n: +s.fc.n }, daily: { on: !!s.daily.on, seed: +s.daily.seed, week: wkDay(s.daily.week) },
+        tw: { auto: !!s.tw.auto, tws: +s.tw.tws, twd: +s.tw.twd }, tc: { lat: +s.tc.lat, lon: +s.tc.lon }, site: one(Object.keys(SITES), s.site) || null, kit: KIT_IDS.concat(STORM).filter(k => s.kit.includes(k)).sort((a, b) => s.kit.indexOf(a) - s.kit.indexOf(b)) } }; };
   const RT = self.__RT, Q = []; let sig = '', kitS = '', vApplied = -1, running_ = false;
   const applySync = (s, v) => { if (v === vApplied) return; vApplied = v;
     const k = s.mode + '|' + s.course + '|' + s.cls + '|' + (s.site || ''); SITE_REQ = s.site || null; Object.assign(DAILY, s.daily); Object.assign(TW, s.tw); Object.assign(TC, s.tc);
@@ -10566,8 +10574,8 @@ if (IS_WK) {
     } catch (e) { self.postMessage({ type: 'err', msg: String(e && e.stack || e) }); Q.length = 0; }
     if (Q.length) RT.setTimeout(loop, 0); else running_ = false; };
   self.onmessage = e => { const m = e.data;
-    if (m.type === 'job') { const j = { id: m.id, sync: m.sync, v: m.v, dest: m.dest, b: m.b, keepIsos: m.keepIsos, mode: m.mode, hz: m.hz, st: null, sent: 0, ls: -1 };
-      if (m.urgent) { const k = Q.length && Q[0].st ? 1 : 0; Q.splice(k, 0, j); } else Q.push(j); // ne coupe pas le calcul en cours
+    if (m.type === 'job') { const j = wkJob(m);
+      if (j.urgent) { const k = Q.length && Q[0].st ? 1 : 0; Q.splice(k, 0, j); } else Q.push(j); // ne coupe pas le calcul en cours
       if (!running_) { running_ = true; RT.setTimeout(loop, 0); } }
     else if (m.type === 'cancel') { const i = Q.findIndex(j => j.id === m.id); if (i >= 0) Q.splice(i, 1); } };
   self.postMessage({ type: 'ready' });
