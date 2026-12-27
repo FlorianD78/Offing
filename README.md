@@ -72,6 +72,15 @@ Pour vérifier : `https://offing.vercel.app/api/health` (ou le domaine attribué
 
 `public/models/imoca-hi.json` (joueur) et `imoca-lo.json` (bots, qualité basse) contiennent l'IMOCA importé des STL : coque, pont, quille, foils, safrans. Le mât, la bôme et les voiles restent générés par le jeu. Pour régénérer après une modification des STL : `python3 tools/stl_to_model.py` (voir l'en-tête du script). Si le fichier ne se charge pas, le jeu garde le modèle paramétrique.
 
+## First 31.7, rade de Lorient, côtes et mers du Sud
+
+- **First 31.7** (`f31`, module `F31`) : modèle procédural aux cotes réelles (9,5 × 3,23 m, tirant d'eau 1,90 m, I 11,87 / J 3,44 / P 10,80 / E 3,90, quille en L à bulbe, barre franche). Polaire `V0_F31` : valeurs ORC publiées (4 à 24 nd), estimation au-delà. Solo seulement (`SOLO_CLASSES`) : pas de classement en ligne.
+- **Moteur et hissage** : `player.rig` (`m` grand-voile, `h` voile d'avant, `eng` gaz) et `rigStep`. La grand-voile ne monte que face au vent. En course, le moteur est plombé. Le champ `rig` n'existe sur aucun autre bateau : l'état des courses classées ne change pas.
+- **Rade de Lorient** (`SITES.lorient`, `SITEV`) : navigation libre au départ de Kernével. Contours des communes (données IGN via france-geojson, Licence Ouverte), balisage simplifié, première version. Ne sert pas à la navigation.
+- **Terres en relief** (`LT`, `RELIEF`) : deux grilles autour du bateau, altitude tirée de la distance au trait de côte. Rendu seulement : échouement et routage gardent leurs polygones.
+- **Mers du Sud** (`southSea`, `seaTargets`) : hauteurs calées sur une bouée au sud de l'île Campbell (moyenne 3,75 m, 1 % au-dessus de 8,1 m). Rendu seulement.
+- Tests : `scripts/test-first.js`.
+
 ## Rafale 30 (classe fictive)
 
 - 9,14 m, coque étroite à bouchain rond qui gîte jusqu'à 30°, quille pendulaire, foils de l'IMOCA (géométrie du modèle IMOCA à l'échelle 1/2), safrans en T. Pas d'avarie.
