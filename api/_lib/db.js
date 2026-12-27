@@ -12,7 +12,7 @@ function sb() {
   return client;
 }
 // RT00x : erreurs voulues des fonctions SQL de la course temps réel (0005_realtime_race.sql)
-const RT_ERR = { RT001: 409, RT002: 404, RT003: 429, RT004: 403 };
+const RT_ERR = { RT001: 409, RT002: 404, RT003: 429, RT004: 403, RT005: 409 };
 const chk = ({ data, error }) => { if (error) { if (error.code === '23505') throw new HttpError(409, 'pseudo déjà pris'); if (RT_ERR[error.code]) throw new HttpError(RT_ERR[error.code], error.message); throw new Error(error.message); } return data; };
 const RACE_COLS = 'id,course,cls,ver,start_at,closes_at,places,status';
 // lecture paginée (Supabase renvoie 1 000 lignes au plus par requête)
@@ -86,13 +86,13 @@ const supabaseDb = {
     return { in: await c('in'), wait: await c('wait') };
   },
   async rtEntry(id, player) { return chk(await sb().from('rt_entries').select('status').eq('race_id', id).eq('player_id', player).maybeSingle()); },
-  async rtJoin(id, player, kit, now) { return chk(await sb().rpc('rt_join', { p_race: id, p_player: player, p_kit: kit, p_now: now }))[0]; },
+  async rtJoin(id, player, kit, now, lateT = null) { return chk(await sb().rpc('rt_join', { p_race: id, p_player: player, p_kit: kit, p_now: now, p_late_t: lateT }))[0]; },
   async rtLeave(id, player, now) { return chk(await sb().rpc('rt_leave', { p_race: id, p_player: player, p_now: now }))[0]; },
   async rtOrder(id, player, t, kind, data, now) { return chk(await sb().rpc('rt_order', { p_race: id, p_player: player, p_t: t, p_kind: kind, p_data: data, p_now: now }))[0]; },
   async rtJournal(id, player, t, pts, doc, now) { return chk(await sb().rpc('rt_journal', { p_race: id, p_player: player, p_t: t, p_pts: pts, p_doc: doc, p_now: now }))[0]; },
   async rtTickBegin(id, now) { return !!chk(await sb().rpc('rt_tick_begin', { p_race: id, p_now: now })); },
   async rtTickLoad(id, H) {
-    const entries = chk(await sb().from('rt_entries').select('player_id,kit,players(name)').eq('race_id', id).eq('status', 'in').order('seq')).map(e => ({ player_id: e.player_id, kit: e.kit, name: e.players?.name || '?' }));
+    const entries = chk(await sb().from('rt_entries').select('player_id,kit,start_t,players(name)').eq('race_id', id).eq('status', 'in').order('seq')).map(e => ({ player_id: e.player_id, kit: e.kit, start_t: e.start_t, name: e.players?.name || '?' }));
     const states = new Map(chk(await sb().from('rt_states').select('player_id,t,state,finished,finish_s,pens').eq('race_id', id)).map(s => [s.player_id, s]));
     const minT = Math.min(...entries.map(e => { const s = states.get(e.player_id); return s && !s.finished ? s.t : s ? H : 0; }), H);
     const orders = await allRows(() => sb().from('rt_orders').select('player_id,t,kind,data').eq('race_id', id).gte('t', minT).lte('t', H).order('t').order('id'));
@@ -102,13 +102,13 @@ const supabaseDb = {
   async rtFleet(id) { return chk(await sb().from('rt_fleet').select('t,at,boats').eq('race_id', id).maybeSingle()); },
   async rtTrace(id, player) { const r = chk(await sb().from('rt_states').select('trace').eq('race_id', id).eq('player_id', player).maybeSingle()); return r ? r.trace : null; },
   async rtMe(id, player) {
-    const e = chk(await sb().from('rt_entries').select('status,seq,kit,journal,blocked_until').eq('race_id', id).eq('player_id', player).maybeSingle());
+    const e = chk(await sb().from('rt_entries').select('status,seq,kit,start_t,journal,blocked_until').eq('race_id', id).eq('player_id', player).maybeSingle());
     if (!e) return null;
     let pos = 0;
     if (e.status === 'wait') { const { count, error } = await sb().from('rt_entries').select('player_id', { count: 'exact', head: true }).eq('race_id', id).eq('status', 'wait').lte('seq', e.seq); if (error) throw new Error(error.message); pos = count || 0; }
     const s = chk(await sb().from('rt_states').select('t,state,finished,finish_s').eq('race_id', id).eq('player_id', player).maybeSingle());
     const orders = chk(await sb().from('rt_orders').select('t,kind,data,source').eq('race_id', id).eq('player_id', player).gte('t', s ? s.t : 0).order('t').order('id').limit(1000));
-    return { status: e.status, pos, kit: e.kit, journal: e.journal, blocked_until: e.blocked_until, state: s ? s.state : null, finished: s ? s.finished : false, finish_s: s ? s.finish_s : null, orders };
+    return { status: e.status, pos, kit: e.kit, start_t: e.start_t, journal: e.journal, blocked_until: e.blocked_until, state: s ? s.state : null, finished: s ? s.finished : false, finish_s: s ? s.finish_s : null, orders };
   },
 };
 

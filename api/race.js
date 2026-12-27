@@ -8,7 +8,7 @@
 const { authOk, handler, HttpError, UUID_RE } = require('./_lib/util');
 const { db } = require('./_lib/db');
 const { loadRtEngine } = require('./_lib/engine');
-const { clock, raceT, checkOrder, checkJournal, tick, award } = require('./_lib/race');
+const { RT, clock, raceT, checkOrder, checkJournal, tick, award } = require('./_lib/race');
 
 async function raceOf(id) {
   const race = await db().rtRace(String(id || ''));
@@ -27,7 +27,7 @@ async function player(b) {
   return p;
 }
 const pub = (race, info, counts, d) => ({ id: race.id, name: info.name, course: race.course, cls: race.cls, nm: info.nm, start: info.start, finish: { lat: info.finish.lat, lon: info.finish.lon, r: info.finish.r },
-  startAt: race.start_at, closesAt: race.closes_at, places: race.places, status: race.status, entered: counts.in, waiting: counts.wait, now: d.toISOString(), t: raceT(race, d) });
+  startAt: race.start_at, closesAt: race.closes_at, places: race.places, lateS: RT.lateS, status: race.status, entered: counts.in, waiting: counts.wait, now: d.toISOString(), t: raceT(race, d) });
 
 module.exports = handler(['GET', 'POST'], async (req, res) => {
   const b = req.body || {}, q = req.query || {}, a = String(q.a || b.a || ''), d = clock();
@@ -69,8 +69,11 @@ module.exports = handler(['GET', 'POST'], async (req, res) => {
     if (b.kit !== undefined && b.kit !== null) { try { E.rtStart(race.id, b.kit); kit = b.kit.map(String); } catch (e) { throw new HttpError(400, 'garde-robe invalide'); } }
     if (a === 'kit' && !kit) throw new HttpError(400, 'garde-robe manquante');
     if (a === 'kit' && !(await db().rtEntry(race.id, p.id))) throw new HttpError(403, 'pas inscrit à cette course');
-    const r = await db().rtJoin(race.id, p.id, kit, iso);
-    return { status: r.status, pos: r.pos, kit };
+    // course partie : départ décalé jusqu'à 2 h après le départ, garde-robe obligatoire, le bateau part au prochain pas de calcul
+    const tj = raceT(race, d), late = a === 'join' && tj >= 0 ? Math.ceil(tj / E.rtStep) * E.rtStep : null;
+    if (a === 'join' && tj >= 0) { if (tj >= RT.lateS || race.status === 'closed') throw new HttpError(409, 'inscriptions fermées'); if (!kit) throw new HttpError(400, 'garde-robe manquante'); }
+    const r = await db().rtJoin(race.id, p.id, kit, iso, late);
+    return { status: r.status, pos: r.pos, kit }; // heure de départ (départ décalé) : dans me
   }
   if (a === 'leave') {
     const r = await db().rtLeave(race.id, p.id, iso);
@@ -94,7 +97,7 @@ module.exports = handler(['GET', 'POST'], async (req, res) => {
   if (a === 'me') {
     const m = await db().rtMe(race.id, p.id), closed = race.status === 'closed', aw = closed ? await award(db(), race, p.name) : null; // récompense : rang final, ligne fermée
     if (!m) return { entered: false, now: iso, t, closed, award: aw };
-    return { entered: true, status: m.status, pos: m.pos, kit: m.kit, journal: m.journal, blockedUntil: m.blocked_until, state: m.state, finished: m.finished, finishS: m.finish_s, orders: m.orders, now: iso, t, closed, award: aw };
+    return { entered: true, status: m.status, pos: m.pos, kit: m.kit, startT: m.start_t || 0, journal: m.journal, blockedUntil: m.blocked_until, state: m.state, finished: m.finished, finishS: m.finish_s, orders: m.orders, now: iso, t, closed, award: aw };
   }
   throw new HttpError(400, 'action inconnue');
 });

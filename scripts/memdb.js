@@ -48,12 +48,21 @@ return {
   async rtOpenRaces() { return [...rt.races.values()].filter(r => r.status !== 'closed').map(r => ({ ...r })); },
   async rtCounts(id) { const e = rt.entries.filter(x => x.race_id === id); return { in: e.filter(x => x.status === 'in').length, wait: e.filter(x => x.status === 'wait').length }; },
   async rtEntry(id, player) { const e = rtE(id, player); return e ? { status: e.status } : null; },
-  async rtJoin(id, player, kit, now) {
-    const r = rtOpen(id, now), cur = rtE(id, player), T = new Date(now);
+  async rtJoin(id, player, kit, now, lateT = null) {
+    const T = new Date(now), r0 = rt.races.get(id);
+    if (r0 && r0.status !== 'closed' && T >= new Date(r0.start_at)) { // départ décalé : jusqu'à 2 h après le départ, s'il reste une place, pas de liste d'attente
+      if (lateT === null || T >= new Date(+new Date(r0.start_at) + 7200_000)) throw new HttpError(409, 'inscriptions fermées');
+      const cur = rtE(id, player); if (cur) return { status: cur.status, pos: 0 };
+      rtChange(id, player, T);
+      if (rt.entries.filter(x => x.race_id === id && x.status === 'in').length >= r0.places) throw new HttpError(409, 'course complète');
+      rt.entries.push({ race_id: id, player_id: player, status: 'in', seq: ++seq, kit, start_t: lateT, journal: null, journal_at: null, tokens: 6, tokens_at: T, strikes: 0, strike_at: null, blocked_until: null });
+      return { status: 'in', pos: 0 };
+    }
+    const r = rtOpen(id, now), cur = rtE(id, player);
     if (cur) { if (kit) cur.kit = kit; return { status: cur.status, pos: cur.status === 'wait' ? rt.entries.filter(x => x.race_id === id && x.status === 'wait' && x.seq <= cur.seq).length : 0 }; }
     rtChange(id, player, T);
     const n = rt.entries.filter(x => x.race_id === id && x.status === 'in').length, status = n < r.places ? 'in' : 'wait';
-    rt.entries.push({ race_id: id, player_id: player, status, seq: ++seq, kit, journal: null, journal_at: null, tokens: 6, tokens_at: T, strikes: 0, strike_at: null, blocked_until: null });
+    rt.entries.push({ race_id: id, player_id: player, status, seq: ++seq, kit, start_t: null, journal: null, journal_at: null, tokens: 6, tokens_at: T, strikes: 0, strike_at: null, blocked_until: null });
     return { status, pos: status === 'wait' ? rt.entries.filter(x => x.race_id === id && x.status === 'wait').length : 0 };
   },
   async rtLeave(id, player, now) {
@@ -73,20 +82,20 @@ return {
       return { ok: false, retry: st >= 3 ? 300 : Math.ceil((1 - tok) * 10) };
     }
     Object.assign(e, { tokens: tok - 1, tokens_at: T });
-    rt.orders.push({ id: ++seq, race_id: id, player_id: player, t, kind, data: JSON.parse(JSON.stringify(data)), source: 'live' });
+    rtKind(kind); rt.orders.push({ id: ++seq, race_id: id, player_id: player, t, kind, data: JSON.parse(JSON.stringify(data)), source: 'live' });
     return { ok: true, retry: 0 };
   },
   async rtJournal(id, player, t, pts, doc, now) {
     const e = rtE(id, player), T = new Date(now); if (!e || e.status !== 'in') throw new HttpError(403, 'pas inscrit à cette course');
     if (e.journal_at && e.journal_at > new Date(T - 30_000)) return { ok: false, retry: Math.ceil(30 - (T - e.journal_at) / 1000) };
     rt.orders = rt.orders.filter(o => !(o.race_id === id && o.player_id === player && o.source === 'journal' && o.t >= t));
-    pts.filter(p => p[0] >= t).forEach(p => rt.orders.push({ id: ++seq, race_id: id, player_id: player, t: p[0], kind: p[1], data: JSON.parse(JSON.stringify(p[2])), source: 'journal' }));
+    pts.forEach(p => rtKind(p[1])); pts.filter(p => p[0] >= t).forEach(p => rt.orders.push({ id: ++seq, race_id: id, player_id: player, t: p[0], kind: p[1], data: JSON.parse(JSON.stringify(p[2])), source: 'journal' }));
     Object.assign(e, { journal: doc, journal_at: T });
     return { ok: true, retry: 0 };
   },
   async rtTickBegin(id, now) { const r = rt.races.get(id), T = new Date(now); if (!r || (r.tick_until && r.tick_until >= T)) return false; r.tick_until = new Date(+T + 180_000); return true; },
   async rtTickLoad(id, H) {
-    const entries = rt.entries.filter(e => e.race_id === id && e.status === 'in').sort((a, b) => a.seq - b.seq).map(e => ({ player_id: e.player_id, kit: e.kit, name: players.get(e.player_id).name }));
+    const entries = rt.entries.filter(e => e.race_id === id && e.status === 'in').sort((a, b) => a.seq - b.seq).map(e => ({ player_id: e.player_id, kit: e.kit, start_t: e.start_t || null, name: players.get(e.player_id).name }));
     const states = new Map([...rt.states.values()].filter(s => s.race_id === id).map(s => [s.player_id, JSON.parse(JSON.stringify(s))]));
     const minT = Math.min(...entries.map(e => { const s = states.get(e.player_id); return s && !s.finished ? s.t : s ? H : 0; }), H);
     const orders = rt.orders.filter(o => o.race_id === id && o.t >= minT && o.t <= H).sort((a, b) => a.t - b.t || a.id - b.id).map(o => JSON.parse(JSON.stringify(o)));
@@ -106,7 +115,7 @@ return {
   async rtMe(id, player) {
     const e = rtE(id, player); if (!e) return null;
     const s = rt.states.get(id + '|' + player), from = s ? s.t : 0;
-    return { status: e.status, pos: e.status === 'wait' ? rt.entries.filter(x => x.race_id === id && x.status === 'wait' && x.seq <= e.seq).length : 0, kit: e.kit, journal: e.journal, blocked_until: e.blocked_until,
+    return { status: e.status, pos: e.status === 'wait' ? rt.entries.filter(x => x.race_id === id && x.status === 'wait' && x.seq <= e.seq).length : 0, kit: e.kit, start_t: e.start_t || null, journal: e.journal, blocked_until: e.blocked_until,
       state: s ? s.state : null, finished: s ? s.finished : false, finish_s: s ? s.finish_s : null,
       orders: rt.orders.filter(o => o.race_id === id && o.player_id === player && o.t >= from).sort((a, b) => a.t - b.t || a.id - b.id).map(o => ({ t: o.t, kind: o.kind, data: o.data, source: o.source })) };
   },
@@ -118,6 +127,8 @@ return {
 };
 function rtE(id, player) { return rt.entries.find(x => x.race_id === id && x.player_id === player); }
 function rtOpen(id, now) { const r = rt.races.get(id); if (!r) throw new HttpError(404, 'course inconnue'); if (r.status !== 'open' || new Date(now) >= new Date(r.start_at)) throw new HttpError(409, 'inscriptions fermées'); return r; }
+// contrainte de la table rt_orders (0007) : un type d'ordre inconnu est refusé par la base
+function rtKind(k) { if (!['c', 'm', 'x', 'p'].includes(k)) throw new Error(`violates check constraint "rt_orders_kind_check" (${k})`); }
 function rtChange(id, player, T) { if (rt.changes.filter(c => c.race_id === id && c.player_id === player && c.at > new Date(T - 3600_000)).length >= 5) throw new HttpError(429, 'trop de changements'); rt.changes.push({ race_id: id, player_id: player, at: T }); }
 }
 module.exports = { memDb };

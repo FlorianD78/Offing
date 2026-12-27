@@ -140,7 +140,9 @@ Date : départ le lundi 4 janvier 2027 à 21 h (Paris), fermeture de la ligne le
 
 Récompenses, à la fermeture : le serveur renvoie à chaque joueur son rang final (`me` → `award: { r, n, fin }`) ; le jeu le garde sur l'appareil et débloque les succès « Pionnier d'Offing » (tous les partants : titre et pavillon) et, pour les 3 premiers arrivés, « Vainqueur / 2ᵉ / 3ᵉ Brest → La Corogne » (titre et pavillon or, argent, bronze). Le titre affiché dans les classements est vérifié par le serveur sur le classement final (`titleOK`). La carto live montre 🥇🥈🥉 dès l'arrivée des 3 premiers.
 
-Mise en place : exécuter `supabase/migrations/0005_realtime_race.sql` puis `0006_rt_date.sql` (date, et flotte réécrite à chaque appel de rattrapage), puis, quand la course approche, activer `pg_cron` et `pg_net` et planifier l'appel (requête en commentaire à la fin du fichier). Coût mesuré : ≈ 0,3 s de calcul par tranche pour 150 bateaux (+ 0,14 s de chargement à froid).
+Départ décalé : jusqu'à 2 h après le départ, s'il reste une place, un joueur peut encore partir (« Prendre le départ », garde-robe obligatoire, pas de liste d'attente). Son bateau quitte la ligne au pas de calcul qui suit son inscription (`start_t`, même état qu'au départ officiel), son temps reste compté depuis le départ officiel : la pénalité vaut son retard. Cartes (jeu et carto live) : au dézoom, 3 bateaux ou plus dans une case de 26–28 px fusionnent en une pastille (le podium et le bateau choisi restent visibles), un clic zoome dessus.
+
+Mise en place : exécuter `supabase/migrations/0005_realtime_race.sql`, `0006_rt_date.sql` (date, flotte réécrite à chaque appel de rattrapage) puis `0007_rt_depart_decale.sql` (départ décalé, et points `p` du journal autorisés en base), puis, quand la course approche, activer `pg_cron` et `pg_net` et planifier l'appel (requête en commentaire à la fin du fichier). Coût mesuré : ≈ 0,3 s de calcul par tranche pour 150 bateaux (+ 0,14 s de chargement à froid).
 
 ## Ce que le rejeu garantit (et ce qu'il ne garantit pas)
 
