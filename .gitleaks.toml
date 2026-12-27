@@ -1,0 +1,8 @@
+# Recherche de secrets (CI, .github/workflows/securite.yml) : règles par défaut de gitleaks.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Noms de cases localStorage du jeu (gl3d_…) : ce ne sont pas des clés"
+regexTarget = "secret"
+regexes = ['''^gl3d_[a-z0-9_]+$''']

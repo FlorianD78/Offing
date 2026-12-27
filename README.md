@@ -82,7 +82,15 @@ Trois contrôles tournent sur chaque PR (`.github/workflows/ci.yml`) :
 | `unitaires` | `npm run test:unit` | polaires, navigation, virement, échouement, parcours, météo, sauvegarde, fichiers publics |
 | `navigateur` | `npm run test:browser` | le vrai jeu dans Chromium : menu, départ, barre, routeur, sons, reprise, téléphone |
 
-Pour bloquer la fusion quand un contrôle échoue : GitHub, Settings, Rules, nouvelle règle sur `main` avec ces trois contrôles obligatoires. En local, `PW_CHROME=/chemin/vers/chromium` utilise un navigateur déjà installé.
+La sécurité a son propre flux (`securite.yml`), sur chaque PR et chaque lundi :
+
+| Contrôle | Outil | Ce qu'il cherche |
+|---|---|---|
+| `secrets` | gitleaks | clés, jetons et mots de passe dans tout l'historique |
+| `dependances` | npm audit, dependency-review | failles connues dans les paquets npm |
+| `codeql` | CodeQL | injections, XSS, chemins de fichiers, droits des flux GitHub ; alertes dans l'onglet Security |
+
+Pour bloquer la fusion quand un contrôle échoue : GitHub, Settings, Rules, nouvelle règle sur `main` avec ces contrôles obligatoires. En local, `PW_CHROME=/chemin/vers/chromium` utilise un navigateur déjà installé.
 
 ## Sons
 
