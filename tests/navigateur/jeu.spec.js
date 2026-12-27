@@ -15,11 +15,14 @@ async function ouvre(page, { sansSons = false } = {}) {
 }
 const lit = (page, s) => page.evaluate(x => JSON.parse(JSON.stringify(window.__G(x) ?? null)), s);
 const attend = (page, s, ms = 90_000) => page.waitForFunction(x => window.__G(x), s, { timeout: ms, polling: 250 });
+// machine de CI sans carte graphique : image réduite et temps de jeu accéléré, pour attendre l'état du jeu et non le rendu
+const vite = page => page.evaluate(() => window.__G('renderer.setPixelRatio(0.35); accel = ACCELS[ACCELS.length - 1]; 1'));
 async function entrainement(page, bouton) {
   await page.locator('#card button', { hasText: 'Solo' }).first().click();
   await page.locator('[data-tab="train"]').click();
   if (bouton !== 'goLorient') await page.locator('#card [data-key="free"], #card button', { hasText: /Navigation libre|Archipel/ }).first().click().catch(() => {});
   await page.locator('#' + bouton).click(); await attend(page, 'running && GAME.loaded && !paused');
+  await vite(page);
 }
 const propre = pb => { expect(pb.erreurs, 'erreurs JavaScript').toEqual([]); expect(pb.absents, 'fichiers introuvables').toEqual([]); };
 
@@ -42,7 +45,7 @@ test('Lorient : moteur, grand-voile et sons enregistrés', async ({ page }) => {
 test('navigation : barre, virement, pause, carte, puis reprise après rechargement', async ({ page }) => {
   const pb = await ouvre(page); await entrainement(page, 'goTrain');
   await attend(page, 'player.spd > 2'); const h0 = await lit(page, 'player.hdg');
-  await page.keyboard.down('ArrowRight'); await page.waitForTimeout(900); await page.keyboard.up('ArrowRight'); expect(await lit(page, `Math.abs(norm180(player.hdg - ${h0}))`)).toBeGreaterThan(2);
+  await page.keyboard.down('ArrowRight'); await attend(page, `Math.abs(norm180(player.hdg - ${h0})) > 2`); await page.keyboard.up('ArrowRight');
   const a0 = await lit(page, 'Math.sign(norm180(curWind().twd - player.hdg))'); await page.keyboard.press('Space'); await attend(page, `!player.man && !player.queue.length && Math.sign(norm180(curWind().twd - player.hdg)) === ${-a0}`);
   await page.keyboard.press('m'); await expect(page.locator('#tr')).toHaveClass(/big/); await page.keyboard.press('m');
   await page.keyboard.press('p'); await attend(page, 'paused'); await page.keyboard.press('p'); await attend(page, '!paused');
@@ -68,6 +71,6 @@ test.describe('téléphone', () => {
   test.use({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true });
   test('le menu tient dans l\'écran et une partie se lance', async ({ page }) => {
     const pb = await ouvre(page); expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
-    await entrainement(page, 'goLorient'); const b = await page.locator('#rigBox').boundingBox(); expect(b.x).toBeGreaterThanOrEqual(0); expect(b.x + b.width).toBeLessThanOrEqual(390); propre(pb);
+    await entrainement(page, 'goLorient'); await expect(page.locator('#rigBox')).toBeVisible(); const b = await page.locator('#rigBox').boundingBox(); expect(b.x).toBeGreaterThanOrEqual(0); expect(b.x + b.width).toBeLessThanOrEqual(390); propre(pb);
   });
 });

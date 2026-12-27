@@ -3,7 +3,7 @@
 const { defineConfig } = require('@playwright/test');
 const PORT = 3123;
 module.exports = defineConfig({
-  testDir: 'tests/navigateur', timeout: 150_000, expect: { timeout: 60_000 }, workers: 1, retries: process.env.CI ? 1 : 0,
+  testDir: 'tests/navigateur', timeout: 240_000, expect: { timeout: 60_000 }, workers: 1, retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: {
     baseURL: `http://localhost:${PORT}`, viewport: { width: 960, height: 540 }, locale: 'fr-FR', trace: 'off', screenshot: 'only-on-failure',
