@@ -37,8 +37,8 @@ if iso:
             for poly in polys: cv2.fillPoly(M, [np.round(np.c_[(np.array(r)[:, 0] + 180) * q, (90 - np.array(r)[:, 1]) * q] * 8).astype('i4') for r in poly], 255, shift=3)
         lv[int(m[1])] = cv2.resize(M, (NX, NY), interpolation=cv2.INTER_AREA).astype('f4') / 255
     L = sorted(lv); avant = P.copy()
-    for i, m in enumerate(L):  # au-delà de la ligne : au moins N m ; en deçà : au plus N m ; fondu sur la maille que la ligne traverse
-        c = lv[m]; P = np.where(mer, np.where(c > 0.5, np.maximum(P, m * (0.9 + 0.2 * (c - 0.5))), np.minimum(P, m * (1.1 - 0.2 * (0.5 - c) - 0.1))), P)
+    for i, m in enumerate(L):  # au-delà de la ligne : au moins N m ; en deçà : au plus N m
+        c = lv[m]; P = np.where(mer, np.where(c > 0.5, np.maximum(P, m), np.minimum(P, m)), P)
     ch = np.abs(P - avant)[mer] > 0.15 * avant[mer]; print(f'isobathes {L} : {100 * ch.mean():.1f} % des points de mer recalés de plus de 15 %')
     P = np.where(mer, cv2.GaussianBlur(P, (0, 0), 0.6), P)
 # hauts-fonds mal rendus par ETOPO5 (−10 y veut dire « moins de 10 m », et l'interpolation entre deux bancs est fausse) : lat min, lat max, lon min, lon max, profondeur

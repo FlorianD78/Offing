@@ -470,6 +470,7 @@ body.hud2 #rChip{display:flex;position:fixed;top:46px;left:12px;align-items:cent
 #rChip .m{color:#9fc0d6;overflow:hidden;text-overflow:ellipsis}#rChip button{padding:3px 9px}#rChip .x{cursor:pointer;color:#8fb3cc;padding:0 4px}
 body.hud2.tlOpen #rChip{display:none}
 body.hud2 #tr{top:46px;width:300px}
+body.hud2:not(.mobile) #tr.big{top:46px;width:calc(100vw - 260px);height:calc(100vh - 124px);z-index:12}
 body.hud2 #tr:not(.big) #map{height:180px}
 body.hud2 #tr:not(.big) #legend,body.hud2 #tr:not(.big) .maptools label.fc{display:none}
 body.hud2 #bl{left:50%;transform:translateX(-50%);bottom:124px;width:auto;padding:5px}

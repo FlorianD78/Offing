@@ -47,7 +47,8 @@ test('navigation : barre, virement, pause, carte, puis reprise après rechargeme
   await attend(page, 'player.spd > 2'); const h0 = await lit(page, 'player.hdg');
   await page.keyboard.down('ArrowRight'); await attend(page, `Math.abs(norm180(player.hdg - ${h0})) > 2`); await page.keyboard.up('ArrowRight');
   const a0 = await lit(page, 'Math.sign(norm180(curWind().twd - player.hdg))'); await page.keyboard.press('Space'); await attend(page, `!player.man && !player.queue.length && Math.sign(norm180(curWind().twd - player.hdg)) === ${-a0}`);
-  await page.keyboard.press('m'); await expect(page.locator('#tr')).toHaveClass(/big/); await page.keyboard.press('m');
+  await page.keyboard.press('m'); await expect(page.locator('#tr')).toHaveClass(/big/);
+  await expect.poll(async () => (await page.locator('#tr').boundingBox()).width, 'carte agrandie').toBeGreaterThan(page.viewportSize().width * 0.6); await page.locator('#mapFond').click(); await attend(page, 'FND.on && FND.W && FND.W.a || [...FND.T.values()].some(t => t.a)'); await page.locator('#mapFond').click(); await page.keyboard.press('m');
   await page.keyboard.press('p'); await attend(page, 'paused'); await page.keyboard.press('p'); await attend(page, '!paused');
   await page.keyboard.press('Escape'); await expect(page.locator('#overlay')).not.toHaveClass(/hide/); await page.locator('#resume').click(); await attend(page, '!paused');
   await attend(page, 'gameT > 60'); await page.evaluate(() => window.__G('saveGame(); 1')); const t = await lit(page, 'gameT');
