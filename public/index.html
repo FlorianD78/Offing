@@ -2487,7 +2487,7 @@ function waterMask(V, capY) {
     for (let i = 0; i < pos.count; i++) { v3.fromBufferAttribute(pos, i).applyMatrix4(m); if (v3.y < capY - 0.6 || v3.y > capY + 0.05) continue; const k = Math.round(v3.z / dz); B.set(k, Math.max(B.get(k) || 0, Math.abs(v3.x))); } });
   root.position.copy(qp); root.quaternion.copy(qq); root.updateMatrixWorld(true);
   const ks = [...B.keys()].sort((a, b) => a - b); if (ks.length < 4) return;
-  const pts = ks.map(k => [B.get(k) * 0.95, k * dz]), sh = new THREE.Shape();
+  const mq = V.stl && V.stl.meta && V.stl.meta.masque, pts = mq ? mq.map(([z, x]) => [x, z]) : ks.map(k => [B.get(k) * 0.95, k * dz]), sh = new THREE.Shape();
   sh.moveTo(0, -pts[0][1]); pts.forEach(([x, z]) => sh.lineTo(x, -z)); sh.lineTo(0, -pts[pts.length - 1][1]); for (let j = pts.length - 1; j >= 0; j--) sh.lineTo(-pts[j][0], -pts[j][1]);
   const g = new THREE.ShapeGeometry(sh); g.rotateX(-Math.PI / 2); g.translate(0, capY, 0);
   const mk = new THREE.Mesh(g, MASK_MAT); mk.renderOrder = 1; mk.castShadow = mk.receiveShadow = false; root.add(mk); V.mask = mk; V.maskKey = V.stl || 'param';
@@ -3454,11 +3454,9 @@ function applyImocaModel(V) {
 // binaire OFM1 encodé en base64 dans un JSON (servi tel quel par Vercel comme par l'hébergement d'artifacts)
 const b64buf = t => { const bin = atob(t), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer; };
 /* ===== Class40 : intérieur sous la casquette (vue « Cabine ») =====
-   1) patch(M) : retouche le modèle importé (hi et lo, une seule fois, partagé par tous les Class40) — étrave en ellipse + cuillère,
-      rouf reculé de 0,55 m, élargi de 20 %, sans entonnoir arrière (section extrudée), ouvert sur l'arrière, hublots percés et vitrés,
-      pont creusé sous le rouf, cockpit d'origine retiré (reconstruit 0,3 m plus bas), paire de winchs avant déplacée sur le pont latéral.
-   2) shell(V) : coque intérieure (fond, parois, cloisons, baignoire du cockpit, hiloire) — sur tous les Class40, sinon on verrait le vide.
-   3) fit(V) : aménagement complet + instruments vivants + gouttes sur les vitres — bateau du joueur seulement.
+   Le modèle (tools/gen_ponts.py) laisse le pont ouvert sous le rouf et perce les vitrages ; ses cotes d'habitacle arrivent dans meta.cab.
+   1) shell(V) : coque intérieure (fond, parois, cloison, marche vers le cockpit) — sur tous les Class40, sinon on verrait le vide.
+   2) fit(V) : aménagement complet + instruments vivants + gouttes sur les vitres — bateau du joueur seulement.
    Repère : mètres, x tribord, y haut (flottaison ≈ 0), z vers l'arrière ; le modèle est en unités × C40S. */
 /* gouttes sur les vitres : même calque que le Class40, réutilisé pour l'IMOCA et l'Ocean Fifty (bateau du joueur, vue cabine) */
 function dropLayer() { const dc = document.createElement('canvas'); dc.width = dc.height = 512; { const g = dc.getContext('2d');
@@ -3473,80 +3471,21 @@ function dropOverlay(parent, geo, mat) { const P = geo.attributes.position.array
   const g2 = new THREE.BufferGeometry(); g2.setAttribute('position', geo.attributes.position); g2.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g2.setIndex(geo.index);
   const dm = new THREE.Mesh(g2, mat); dm.renderOrder = 3; dm.userData.noMerge = true; parent.add(dm); return dm; }
 const C40I = (() => {
-  const DE = [[0.6, 1.34], [1.4, 1.31], [3.0, 1.24], [4.2, 1.19], [4.6, 1.17], [5.0, 1.15], [5.4, 1.11], [5.8, 1.02], [6.1, 0.95]];
   const lerpT = (T, z) => { if (z <= T[0][0]) return T[0][1]; for (let i = 1; i < T.length; i++) if (z <= T[i][0]) { const [z0, a] = T[i - 1], [z1, b] = T[i]; return a + (b - a) * (z - z0) / (z1 - z0); } return T[T.length - 1][1]; };
-  const deckEdge = z => lerpT(DE, z); // hauteur du pont au bord du cockpit, relevée sur le modèle
-  const EY = 1.66, KH = 1.3, DZ = 0.55, KX = 1.2, ZCUT = 3.2, ZEND = 4.3, YF = 0.45, ZB = 1.55 + DZ, CW = 1.08 * KX, ZA = ZEND + DZ, DY = 0.3, YC = 1.02 - DY, Z1 = 5.5;
+  // cotes de l'habitacle, lues sur le modèle : bord du pont, demi-largeur sous le rouf, cloison avant, fin du rouf, plancher du cockpit
+  const YF = 0.45, EYE = { x: 0.5, y: 1.62, z: 1.62 }; let DE = [[0, 1.27], [6, 1.1]], LG = [[0, 1.1], [2.4, 1.26]], ZB = 0.25, ZA = 2.44, YC = 0.69, FR = [0, 1.46, 0.8], CW = 1.12;
+  const cotes = M => { const c = M.meta && M.meta.cab; if (!c) return false; DE = c.bord; LG = c.larg; ZB = c.zb; ZA = c.za; YC = c.yc; FR = c.front; CW = cwz(ZB); return true; };
+  const deckEdge = z => lerpT(DE, z), cwz = z => lerpT(LG, z);
   const uIn = { value: 0 }; // 1 quand la caméra est dans la cabine : assombrit la face intérieure du rouf
-  // ---------- outils géométrie ----------
-  const comps = (g, sc) => { const P = g.attributes.position.array, I = g.index.array, n = P.length / 3, par = new Int32Array(n).map((_, i) => i), first = {};
-    for (let i = 0; i < n; i++) { const k = P[i * 3].toFixed(4) + ',' + P[i * 3 + 1].toFixed(4) + ',' + P[i * 3 + 2].toFixed(4); if (first[k] === undefined) first[k] = i; else par[i] = first[k]; }
-    const f = i => { while (par[i] !== i) i = par[i] = par[par[i]]; return i; };
-    for (let t = 0; t < I.length; t += 3) { const a = f(I[t]), b = f(I[t + 1]), c = f(I[t + 2]); par[b] = a; par[f(c)] = a; }
-    const id = new Int32Array(n), box = {}; for (let i = 0; i < n; i++) { const r = id[i] = f(i), b = box[r] = box[r] || { mn: [1e9, 1e9, 1e9], mx: [-1e9, -1e9, -1e9] };
-      for (let k = 0; k < 3; k++) { b.mn[k] = Math.min(b.mn[k], P[i * 3 + k] * sc); b.mx[k] = Math.max(b.mx[k], P[i * 3 + k] * sc); } } return { id, box }; };
-  function patch(M) {
-    if (M.c40) return; const sc = C40S, parts = M.parts.filter(p => p.grp !== 'keel'), of = n => parts.filter(p => p.mat === n);
-    const done = g => { g.attributes.position.needsUpdate = true; g.computeVertexNormals(); g.computeBoundingSphere(); g.computeBoundingBox(); };
-    const edit = (n, fn) => of(n).forEach(p => { const g = p.geo, P = g.attributes.position.array, C = comps(g, sc); let ch = false;
-      for (let k = 0; k < P.length / 3; k++) { const r = fn(P[k * 3] * sc, P[k * 3 + 1] * sc, P[k * 3 + 2] * sc, C.box[C.id[k]]); if (!r) continue; P[k * 3] = r[0] / sc; P[k * 3 + 1] = r[1] / sc; P[k * 3 + 2] = r[2] / sc; ch = true; }
-      if (ch) done(g); });
-    const carve = (n, drop) => of(n).forEach(p => { const g = p.geo, P = g.attributes.position.array, I = g.index.array, keep = [], a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), nn = new THREE.Vector3(), e = new THREE.Vector3();
-      for (let t = 0; t < I.length; t += 3) { a.fromArray(P, I[t] * 3).multiplyScalar(sc); b.fromArray(P, I[t + 1] * 3).multiplyScalar(sc); c.fromArray(P, I[t + 2] * 3).multiplyScalar(sc);
-        nn.subVectors(b, a).cross(e.subVectors(c, a)).normalize(); if (!drop((a.x + b.x + c.x) / 3, (a.y + b.y + c.y) / 3, (a.z + b.z + c.z) / 3, nn, a, b, c)) keep.push(I[t], I[t + 1], I[t + 2]); }
-      if (keep.length < I.length) g.setIndex(keep); });
-    // étrave : plan de pont en ellipse continue (l'ancien « museau » parallèle et son épaulement disparaissent), puis nez en cuillère
-    const HW0 = [[-6.15, 0.57], [-6.0, 0.79], [-5.9, 0.93], [-5.8, 1.06], [-5.7, 1.11], [-5.5, 1.13], [-5.4, 1.15], [-5.3, 1.39], [-5.1, 1.67], [-4.9, 1.82], [-4.7, 1.92], [-4.5, 1.99], [-4.3, 2.01]];
-    const HW1 = [[-6.15, 0.66], [-6.0, 0.86], [-5.9, 1.01], [-5.8, 1.15], [-5.7, 1.27], [-5.5, 1.46], [-5.4, 1.55], [-5.3, 1.63], [-5.1, 1.76], [-4.9, 1.86], [-4.7, 1.93], [-4.5, 1.98], [-4.3, 2.01]];
-    ['hull', 'Bottom_Teal', 'Deck_Grip', 'acc', 'Steel', 'Light_Red', 'Window_Tint', 'Hatch_Grey'].forEach(n => edit(n, (x, y, z) => z < -4.3 ? [x * lerpT(HW1, z) / lerpT(HW0, z), y, z] : null));
-    const rake = (y, z) => 0.35 * Math.pow(Math.min(1, Math.max(0, (1.6 - y) / 1.0)), 2) * Math.min(1, (-5.0 - z) / 1.15);
-    ['hull', 'Bottom_Teal', 'Deck_Grip', 'acc', 'Steel', 'Light_Red'].forEach(n => edit(n, (x, y, z) => z < -5.0 ? [x, y, z + rake(y, z)] : null));
-    // rouf rehaussé de 30 % au-dessus du pont : hublots plus hauts, on voit dehors depuis le siège
-    const inC0 = b => b.mn[2] > 0.5 && b.mx[2] < 4.3 && b.mn[1] > 0.9 && b.mx[0] < 1.2 && b.mn[0] > -1.2;
-    ['Coach_White', 'Window_Tint', 'Hatch_Grey', 'Solar_Panel', 'Steel_Dark'].forEach(n => edit(n, (x, y, z, b) => { if (!(inC0(b) || (n === 'Coach_White' && b.mx[1] > 1.7 && b.mx[2] < 4.2))) return null; const d = deckEdge(z); return y > d ? [x, d + (y - d) * KH, z] : null; }));
-    // arrière du rouf : coupé avant qu'il ne se resserre, section extrudée jusqu'à ZEND (suit la tonture)
-    of('Coach_White').forEach(p => { const g = p.geo, P = g.attributes.position.array, I = g.index.array, C = comps(g, sc);
-      const main = Object.keys(C.box).find(k => C.box[k].mx[1] > 1.7 && C.box[k].mx[2] < 4.2); if (main === undefined) return; const inM = k => String(C.id[k]) === main;
-      let zc = ZCUT, bd = 1e9; for (let k = 0; k < P.length / 3; k++) if (inM(k) && P[k * 3 + 1] * sc > 1.55) { const z = P[k * 3 + 2] * sc; if (Math.abs(z - ZCUT) < bd) { bd = Math.abs(z - ZCUT); zc = z; } }
-      const ring = [], seen = new Set(); for (let k = 0; k < P.length / 3; k++) { if (!inM(k)) continue; const x = P[k * 3] * sc, y = P[k * 3 + 1] * sc, z = P[k * 3 + 2] * sc;
-        if (Math.abs(z - zc) < 0.006 && y > 1.24) { const key = x.toFixed(3) + ',' + y.toFixed(3); if (!seen.has(key)) { seen.add(key); ring.push([x, y]); } } }
-      if (ring.length < 4) return; ring.sort((a, b) => Math.atan2(a[0], a[1] - 1.2) - Math.atan2(b[0], b[1] - 1.2));
-      const keep = []; for (let t = 0; t < I.length; t += 3) { const cz = (P[I[t] * 3 + 2] + P[I[t + 1] * 3 + 2] + P[I[t + 2] * 3 + 2]) / 3 * sc; if (!(inM(I[t]) && cz > zc + 0.003)) keep.push(I[t], I[t + 1], I[t + 2]); }
-      const zs = []; for (let z = zc; z < ZEND - 1e-6; z += 0.1) zs.push(z); zs.push(ZEND); const n0 = P.length / 3, n = ring.length, pos = Array.from(P);
-      zs.forEach(z => ring.forEach(([x, y]) => pos.push(x / sc, (y + deckEdge(z) - deckEdge(zc)) / sc, z / sc)));
-      for (let j = 0; j < zs.length - 1; j++) for (let k = 0; k < n - 1; k++) { const a = n0 + j * n + k, b = a + 1, c = a + n, d = c + 1; keep.push(a, c, b, b, c, d); }
-      const ng = new THREE.BufferGeometry(); ng.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-      for (const an in g.attributes) { if (an === 'position' || an === 'normal') continue; const A = g.attributes[an], arr = new Float32Array((n0 + zs.length * n) * A.itemSize); arr.set(A.array); ng.setAttribute(an, new THREE.BufferAttribute(arr, A.itemSize)); }
-      ng.setIndex(keep); ng.computeVertexNormals(); p.geo = ng; });
-    edit('Hatch_Grey', (x, y, z, b) => b.mn[2] > 3.1 && b.mx[2] < 3.7 && b.mn[1] > 1.6 ? [x, y + Math.max(0, (z - ZCUT) * 0.06), z] : null); // panneau de toit reposé sur le toit prolongé
-    // rouf : recul + élargissement (composantes entièrement dans son emprise)
-    const inCoach = b => b.mn[2] > 0.5 && b.mx[2] < ZEND + 0.01 && b.mn[1] > 0.9 && b.mx[0] < 1.2 && b.mn[0] > -1.2;
-    const mv = (x, y, z) => [x * KX, y + deckEdge(z + DZ) - deckEdge(z), z + DZ];
-    ['Coach_White', 'Window_Tint', 'Hatch_Grey', 'Solar_Panel', 'Steel_Dark'].forEach(n => edit(n, (x, y, z, b) => inCoach(b) || (n === 'Coach_White' && b.mx[1] > 1.7 && b.mx[2] < ZEND + 0.01) ? mv(x, y, z) : null));
-    // paire de winchs avant (dans l'emprise du rouf élargi) -> pont latéral
-    edit('Steel', (x, y, z, b) => b.mn[2] > 4.3 && b.mx[2] < 4.62 && Math.abs((b.mn[0] + b.mx[0]) / 2) > 0.9 ? [x + Math.sign(x) * 0.48, y - 0.02, z + 0.22] : null);
-    // hublots : le rouf d'origine est plein derrière les vitres -> on le perce sous chaque vitre
-    const WIN = []; of('Window_Tint').forEach(p => { const P = p.geo.attributes.position.array, I = p.geo.index.array; for (let t = 0; t < I.length; t += 3) WIN.push(new THREE.Triangle(...[0, 1, 2].map(k => new THREE.Vector3().fromArray(P, I[t + k] * 3).multiplyScalar(sc)))); });
-    const _c = new THREE.Vector3(), _q = new THREE.Vector3(), underWin = (x, y, z) => { _c.set(x, y, z); for (const w of WIN) { w.closestPointToPoint(_c, _q); if (_q.distanceToSquared(_c) < 0.0004) return true; } return false; };
-    carve('Deck_Grip', (x, y, z) => Math.abs(x) < CW + 0.03 && z > ZB && z < ZA && y < 1.45);
-    carve('Deck_Grip', (x, y, z, n, a, b, c) => Math.min(Math.abs(a.x), Math.abs(b.x), Math.abs(c.x)) < 0.98 && z > ZA - 0.05 && z < 5.55 && y < 1.2);
-    of('Cockpit_Floor').forEach(p => p.geo.setIndex([]));
-    carve('Coach_White', (x, y, z) => Math.abs(x) < 1.07 && z > ZA - 0.05 && z < 5.52 && y < 1.36);
-    carve('Coach_White', (x, y, z, n) => (z > ZB - 0.05 && z < ZA + 0.1 && Math.abs(x) < CW + 0.03 && y < 1.3) || (y > 1.35 && z > 0.6 + DZ && z < ZA && underWin(x, y, z)));
-    carve('Hatch_Grey', (x, y, z) => z > 3.9 + DZ && z < ZA + 0.3 && y < 1.6);
-    carve('Steel_Dark', (x, y, z) => z > 3.85 + DZ && z < 4.25 + DZ);
-    carve('Window_Tint', (x, y, z) => z > 3.9 + DZ && z < ZA + 0.45 && y < 1.55);
-    M.c40 = true;
-  }
   // matériaux du modèle : vitres transparentes, face intérieure du rouf assombrie en vue cabine
   function mats(M, C) {
-    if (!M.c40 || C.__c40) return; C.__c40 = true;
+    if (!cotes(M) || C.__c40) return; C.__c40 = true;
     if (C.Window_Tint) Object.assign(C.Window_Tint, { transparent: true, opacity: 0.24, depthWrite: false, roughness: 0.04, metalness: 0.1 }), C.Window_Tint.color.setHex(0x0c1418);
     const m = C.Coach_White; if (m) { m.onBeforeCompile = sh => { sh.uniforms.uIn = uIn;
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vPM;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPM = position;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vPM; uniform float uIn;').replace('#include <color_fragment>', `#include <color_fragment>
-        { vec3 pm = vPM * ${C40S.toFixed(5)}; float k = uIn * step(1.28, pm.y) * step(${(0.6 + DZ).toFixed(2)}, pm.z) * step(pm.z, ${(ZA + 0.05).toFixed(2)}) * step(abs(pm.x), ${(1.13 * KX).toFixed(2)}); diffuseColor.rgb *= mix(vec3(1.0), vec3(0.36, 0.38, 0.40), k); }`); };
-      m.customProgramCacheKey = () => 'c40in'; m.needsUpdate = true; }
+        { vec3 pm = vPM * ${C40S.toFixed(5)}; float k = uIn * step(1.16, pm.y) * step(${(FR[0] - 0.05).toFixed(2)}, pm.z) * step(pm.z, ${(ZA + 0.05).toFixed(2)}); diffuseColor.rgb *= mix(vec3(1.0), vec3(0.36, 0.38, 0.40), k); }`); };
+      m.customProgramCacheKey = () => 'c40in2'; m.needsUpdate = true; }
   }
   // ---------- matériaux de l'intérieur (partagés) ----------
   let MT = null;
@@ -3584,27 +3523,20 @@ const C40I = (() => {
   // ---------- 2) coque intérieure, sur tous les Class40 ----------
   function shell(G) {
     const m = mtl(), { box, quad, ribbon } = kit(G);
-    quad([-CW, YF, ZB], [CW, YF, ZB], [CW, YF + 0.03, ZA], [-CW, YF + 0.03, ZA], m.floor, 4, 6);
-    const ZS = []; for (let z = ZB; z < ZA; z += 0.2) ZS.push(z); ZS.push(ZA);
-    [1, -1].forEach(k => { ribbon(ZS.map(z => [k * CW, YF + 0.03 * (z - ZB) / (ZA - ZB), z]), ZS.map(z => [k * CW, deckEdge(z) + 0.03, z]), m.gelIn);
-      ribbon(ZS.map(z => [k * (CW - 0.01), deckEdge(z) + 0.03, z]), ZS.map(z => [k * (CW + 0.08), deckEdge(z) + 0.012, z]), m.gelInDark);
-      for (let z = ZB + 0.5; z < ZA - 0.2; z += 0.55) box(0.05, deckEdge(z) - YF - 0.02, 0.06, m.gelInDark, k * (CW - 0.025), (deckEdge(z) + YF) / 2, z); });
-    quad([-CW, YF + 0.03, ZA], [CW, YF + 0.03, ZA], [CW, YC, ZA], [-CW, YC, ZA], m.gelIn, 4, 2);
-    [1, -1].forEach(k => quad([k * 0.84, YC, ZA], [k * CW, YC, ZA], [k * CW, deckEdge(ZA) + 0.03, ZA], [k * 0.84, deckEdge(ZA) + 0.03, ZA], m.gelIn));
-    box(1.8, 0.03, 0.08, m.carbon, 0, YC + 0.015, ZA - 0.02); [0.25, 0.55, 0.8].forEach(t => box(0.6, 0.035, 0.18, m.carbon, 0, YF + (YC - YF) * t, ZA - 0.1));
-    [1, -1].forEach(k => box(CW - 0.86, 0.025, 0.2, m.deck, k * (CW + 0.86) / 2 + k * 0.02, deckEdge(ZA + 0.1) + 0.01, ZA + 0.08));
-    const YD = deckEdge(ZB) + 0.03; quad([-CW, YF, ZB], [CW, YF, ZB], [CW, YD, ZB], [-CW, YD, ZB], m.gelIn, 4, 3); quad([-CW, YD, ZB], [CW, YD, ZB], [CW - 0.05, 1.31, 1.45], [-CW + 0.05, 1.31, 1.45], m.dash, 3, 3);
-    // baignoire du cockpit découvert, 0,3 m plus bas que l'origine, et hiloire
-    const XF = 0.84, XT = 0.99, yt = z => deckEdge(z) - 0.01, zs = []; for (let z = ZA; z < Z1; z += 0.15) zs.push(z); zs.push(Z1);
-    quad([-XF, YC, ZA], [XF, YC, ZA], [XF, YC - 0.02, Z1], [-XF, YC - 0.02, Z1], m.floor, 3, 4);
-    [1, -1].forEach(k => { ribbon(zs.map(z => [k * XF, YC - 0.02 * (z - ZA) / (Z1 - ZA), z]), zs.map(z => [k * XT, yt(z), z]), m.gel); ribbon(zs.map(z => [k * (XT - 0.01), yt(z), z]), zs.map(z => [k * (XT + 0.17), deckEdge(z) + 0.035, z]), m.gel); });
-    quad([-XF, YC - 0.02, Z1], [XF, YC - 0.02, Z1], [XT, yt(Z1), Z1 + 0.04], [-XT, yt(Z1), Z1 + 0.04], m.gel, 3, 2);
-    quad([-XT - 0.17, deckEdge(Z1) + 0.035, Z1 + 0.16], [XT + 0.17, deckEdge(Z1) + 0.035, Z1 + 0.16], [XT, yt(Z1), Z1 + 0.04], [-XT, yt(Z1), Z1 + 0.04], m.gel);
-    [ZA + 0.25, ZA + 0.55].forEach(z => box(1.4, 0.04, 0.05, m.carbon, 0, YC + 0.03, z));
+const CA = cwz(ZA); const ZS = []; for (let z = ZB; z < ZA; z += 0.2) ZS.push(z); ZS.push(ZA);
+    ribbon(ZS.map(z => [-cwz(z) - 0.01, YF + 0.03 * (z - ZB) / (ZA - ZB), z]), ZS.map(z => [cwz(z) + 0.01, YF + 0.03 * (z - ZB) / (ZA - ZB), z]), m.floor);
+    [1, -1].forEach(k => { ribbon(ZS.map(z => [k * cwz(z), YF + 0.03 * (z - ZB) / (ZA - ZB), z]), ZS.map(z => [k * cwz(z), deckEdge(z) + 0.02, z]), m.gelIn);
+      for (let z = ZB + 0.5; z < ZA - 0.2; z += 0.55) box(0.05, deckEdge(z) - YF - 0.02, 0.06, m.gelInDark, k * (cwz(z) - 0.025), (deckEdge(z) + YF) / 2, z); });
+    // marche vers le cockpit, qui est à plat jusqu'au tableau arrière
+    quad([-CA, YF + 0.03, ZA], [CA, YF + 0.03, ZA], [CA, YC, ZA], [-CA, YC, ZA], m.gelIn, 4, 2);
+    box(1.8, 0.03, 0.08, m.carbon, 0, YC + 0.012, ZA - 0.02); box(0.6, 0.035, 0.18, m.carbon, 0, (YF + YC) / 2, ZA - 0.1);
+    // cloison avant, puis tablier qui monte jusqu'au pied du pare-brise
+    const YD = deckEdge(ZB) + 0.03, FX = FR[2] + 0.04; quad([-CW, YF, ZB], [CW, YF, ZB], [CW, YD, ZB], [-CW, YD, ZB], m.gelIn, 4, 3); quad([-CW, YD, ZB], [CW, YD, ZB], [FX, FR[1], FR[0]], [-FX, FR[1], FR[0]], m.dash, 3, 3);
+    [0.45, 0.8].forEach(d => box(1.6, 0.035, 0.05, m.carbon, 0, YC + 0.01, ZA + d));
   }
   // ---------- 3) aménagement + instruments, bateau du joueur ----------
   function fit(G, V, M) {
-    const m = mtl(), { add, box, cyl, tube } = kit(G), ropes = m.ropes, YD = deckEdge(ZB) + 0.03, ZE = 2.95 + DZ;
+    const m = mtl(), { add, box, cyl, tube } = kit(G), ropes = m.ropes, YD = deckEdge(ZB) + 0.03, ZE = EYE.z;
     // descente, lueur de la table à cartes
     box(0.52, 0.62, 0.02, m.hole, 0, YF + 0.35, ZB + 0.006); [-0.28, 0.28].forEach(x => box(0.04, 0.66, 0.06, m.carbon, x, YF + 0.35, ZB + 0.03)); box(0.6, 0.05, 0.06, m.carbon, 0, YF + 0.68, ZB + 0.03); box(0.52, 0.16, 0.03, m.carbon, 0, YF + 0.08, ZB + 0.02);
     const navGlow = add(new THREE.PlaneGeometry(0.4, 0.25), new THREE.MeshBasicMaterial({ color: 0x1a3550 }), -0.12, YF + 0.3, ZB - 0.5); navGlow.userData.noMerge = true;
@@ -3623,29 +3555,29 @@ const C40I = (() => {
     box(0.32, 0.28, 0.32, m.gelDark, 0, YF + 0.14, ZB + 0.72); const wRot = winch(0, YF + 0.28, ZB + 0.72, 1.1, true);
     box(0.16, 0.22, 0.05, m.bag, 0.22, YF + 0.27, ZB + 0.04); cyl(0.012, 0.012, 0.25, m.alu2, 0.22, YF + 0.4, ZB + 0.06, 0, 0, 0.05, 8);
     // sièges, repose-pieds, sacs, bouts lovés, écoute de GV, coffre du radeau, caméra embarquée, VHF
-    [1, -1].forEach(k => { const sy = YF + 0.11; box(0.42, 0.07, 0.44, m.pad, k * 0.62, sy + 0.33, ZE); box(0.05, 0.41, 0.05, m.alu2, k * 0.62, sy + 0.1, ZE + 0.15); box(0.42, 0.45, 0.07, m.pad, k * 0.62, sy + 0.6, ZE + 0.25, 0.18, 0, 0); box(0.07, 0.28, 0.4, m.pad, k * 0.86, sy + 0.52, ZE);
+    [1, -1].forEach(k => { const sy = YF + 0.05; box(0.42, 0.07, 0.44, m.pad, k * 0.62, sy + 0.33, ZE); box(0.05, 0.41, 0.05, m.alu2, k * 0.62, sy + 0.1, ZE + 0.15); box(0.42, 0.45, 0.07, m.pad, k * 0.62, sy + 0.6, ZE + 0.25, 0.18, 0, 0); box(0.07, 0.28, 0.4, m.pad, k * 0.86, sy + 0.52, ZE);
       box(0.36, 0.05, 0.12, m.carbon, k * 0.57, YF + 0.12, ZE - 0.65, 0.4, 0, 0); });
     [ZB + 0.95, ZB + 1.6].forEach(z => [1, -1].forEach(k => { box(0.05, 0.05, 0.5, m.carbon, k * 0.55, YF + 0.045, z); box(0.06, 0.09, 0.06, m.alu2, k * 0.55, YF + 0.05, z - 0.25); box(0.06, 0.09, 0.06, m.alu2, k * 0.55, YF + 0.05, z + 0.25); }));
-    box(0.5, 0.3, 0.6, m.gelDark, -(CW - 0.3), YF + 0.15, ZA - 0.4); box(0.44, 0.01, 0.54, m.red, -(CW - 0.3), YF + 0.305, ZA - 0.4);
-    [1, -1].forEach(k => { [ZB + 0.85, ZA - 0.45].forEach((z, i) => { if (k < 0 && i) return; box(0.04, 0.28, 0.6, m.bag, k * (CW - 0.03), YF + 0.32, z);
+    box(0.36, 0.3, 0.42, m.gelDark, -(cwz(ZA) - 0.2), YF + 0.15, ZA - 0.24); box(0.3, 0.01, 0.36, m.red, -(cwz(ZA) - 0.2), YF + 0.305, ZA - 0.24);
+    [1, -1].forEach(k => { [ZB + 0.7, ZA - 0.4].forEach((z, i) => { if (k < 0 && i) return; const CW = cwz(z); box(0.04, 0.28, 0.6, m.bag, k * (CW - 0.03), YF + 0.32, z);
       for (let j = 0; j < 3; j++) tube([[k * (CW - 0.06), YF + 0.46, z - 0.22 + j * 0.15], [k * (CW - 0.12), YF + 0.28, z - 0.18 + j * 0.15], [k * (CW - 0.09), YF + 0.1, z - 0.2 + j * 0.15]], 0.006, ropes[(i * 3 + j + (k > 0 ? 1 : 4)) % ropes.length], 8); }); });
     [[0.55, ZA - 0.3, 2], [-0.35, ZB + 1.25, 5]].forEach(([x, z, r]) => { for (let i = 0; i < 4; i++) add(new THREE.TorusGeometry(0.12 - i * 0.012, 0.006, 5, 24), ropes[r % ropes.length], x + i * 0.01, YF + 0.075 + i * 0.012, z, Math.PI / 2, 0, i * 0.4); });
     tube([[0.15, YC + 0.12, ZA + 0.5], [0.2, YC + 0.04, ZA + 0.05], [0.3, YF + 0.1, ZA - 0.35], [0.1, YF + 0.08, ZB + 1.2], [0.05, YF + 0.32, ZB + 0.8]], 0.0065, ropes[1], 30);
-    box(0.06, 0.045, 0.045, m.black, 0.3, 1.63, ZA - 0.45); cyl(0.014, 0.014, 0.02, m.lens, 0.3, 1.63, ZA - 0.48, Math.PI / 2, 0, 0, 12);
+    box(0.06, 0.045, 0.045, m.black, 0.3, 1.70, ZA - 0.45); cyl(0.014, 0.014, 0.02, m.lens, 0.3, 1.70, ZA - 0.48, Math.PI / 2, 0, 0, 12);
     box(0.2, 0.08, 0.07, m.black, -0.85, YF + 0.32, ZB + 0.035); box(0.05, 0.11, 0.035, m.black, -0.62, YF + 0.32, ZB + 0.03);
     for (let i = 0; i < 6; i++) box(0.025, 0.035, 0.015, i < 4 ? m.black : m.red, 0.55 + i * 0.045, YF + 0.32, ZB + 0.012);
-    const ledMat = new THREE.MeshBasicMaterial({ color: 0x330000 }); box(0.9, 0.012, 0.02, ledMat, 0, 1.6, ZA - 0.12).userData.noMerge = true;
+    const ledMat = new THREE.MeshBasicMaterial({ color: 0x330000 }); box(0.9, 0.012, 0.02, ledMat, 0, 1.69, ZA - 0.10).userData.noMerge = true;
     // instruments : carte au centre de la cloison, 2 gros chiffres de chaque côté, compas au-dessus de la descente, multis et pilote sur la cloison
     const disp = [], mkDisp = (w, h, pw, ph, x, y, z, rx, ry, kind) => { const c = document.createElement('canvas'); c.width = pw; c.height = ph; const t = new THREE.CanvasTexture(c); t.anisotropy = 8;
       const fr = box(w + 0.025, h + 0.025, 0.03, m.black, x, y, z, rx, ry, 0), scr = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, toneMapped: false })); scr.position.set(0, 0, 0.0155); fr.add(scr); fr.userData.noMerge = true;
       disp.push({ c, g: c.getContext('2d'), t, kind }); };
-    { const y = YD + 0.13, z = ZB + 0.1; box(2.2, 0.04, 0.12, m.carbon, 0, YD + 0.01, z - 0.02);
-      [['BSP', -0.98], ['TWS', -0.6], ['TWA', 0.6], ['HDG', 0.98]].forEach(([k, x]) => mkDisp(0.35, 0.22, 256, 160, x, y, z, -0.28, -x * 0.08, 'big:' + k));
-      mkDisp(0.38, 0.25, 512, 340, 0, y + 0.02, z, -0.28, 0.06, 'nav');
+    { const y = YD + 0.075, z = ZB + 0.1; box(2.04, 0.04, 0.12, m.carbon, 0, YD - 0.045, z - 0.02);
+      [['BSP', -0.82], ['TWS', -0.47], ['TWA', 0.47], ['HDG', 0.82]].forEach(([k, x]) => mkDisp(0.31, 0.195, 256, 160, x, y, z, -0.28, -x * 0.08, 'big:' + k));
+      mkDisp(0.33, 0.215, 512, 340, 0, y + 0.01, z, -0.28, 0.06, 'nav');
       const yc = YF + 0.76, zc = ZB + 0.06; cyl(0.07, 0.07, 0.06, m.black, 0, yc, zc, 0.5, 0, 0, 24);
       const cc = document.createElement('canvas'); cc.width = cc.height = 128; const ct = new THREE.CanvasTexture(cc); const card = add(new THREE.CircleGeometry(0.058, 32), new THREE.MeshBasicMaterial({ map: ct, toneMapped: false }), 0, yc + 0.028, zc + 0.018, -Math.PI / 2 + 0.5); card.userData.noMerge = true;
       disp.push({ c: cc, g: cc.getContext('2d'), t: ct, kind: 'compass' }); }
-    mkDisp(0.22, 0.15, 256, 176, -0.98, YF + 0.62, ZB + 0.03, 0, 0, 'multi:AW'); mkDisp(0.22, 0.15, 256, 176, 0.98, YF + 0.62, ZB + 0.03, 0, 0, 'multi:VMG'); mkDisp(0.15, 0.1, 192, 134, 0.98, YF + 0.42, ZB + 0.03, 0, 0, 'pilot');
+    mkDisp(0.22, 0.15, 256, 176, -0.92, YF + 0.6, ZB + 0.03, 0, 0, 'multi:AW'); mkDisp(0.22, 0.15, 256, 176, 0.92, YF + 0.6, ZB + 0.03, 0, 0, 'multi:VMG'); mkDisp(0.15, 0.1, 192, 134, 0.92, YF + 0.42, ZB + 0.03, 0, 0, 'pilot');
     // gouttes et sel sur les vitres (calque transparent sur la géométrie des hublots, opacité suivant la pluie et les embruns)
     const dc = document.createElement('canvas'); dc.width = dc.height = 512; { const g = dc.getContext('2d');
       for (let i = 0; i < 260; i++) { const x = rnd(0, 512), y = rnd(0, 512), r = Math.random() < 0.85 ? rnd(1.5, 5) : rnd(6, 12), gr = g.createRadialGradient(x - r * 0.3, y - r * 0.3, 0, x, y, r);
@@ -3686,7 +3618,7 @@ const C40I = (() => {
         g.fillText(`SOG ${s.bsp.toFixed(1)}  ·  COG ${String(Math.round(s.hdg) % 360).padStart(3, '0')}°  ·  TWS ${s.tws.toFixed(0)} ${T('nd', 'kn')}`, 10, 23); }
       d.t.needsUpdate = true; };
     let acc = 1, wet = 0;
-    return { eye: side => new THREE.Vector3(side * 0.5, EY, ZE),
+    return { eye: side => new THREE.Vector3(side * EYE.x, EYE.y, EYE.z),
       wetHit(p) { wet = Math.min(1, wet + p); },
       anim(dt, grind, ease) { wRot.rotation.y -= dt * (grind * 7 - ease * 4); },
       update(dt, night, active) { wet = Math.max(0, wet - dt * 0.06) ; const tgt = 0.12 + 0.55 * Math.max(wet, ENV.rain || 0); dropMat.opacity += (tgt - dropMat.opacity) * Math.min(1, dt * 2);
@@ -3695,13 +3627,13 @@ const C40I = (() => {
   }
   // pose l'intérieur sur un Class40 (appelé à chaque application du modèle)
   function attach(V, M) {
-    if (V.c40g) { V.c40g.parent && V.c40g.parent.remove(V.c40g); V.c40g = null; V.cab = null; } if (!M.c40) return;
+    if (V.c40g) { V.c40g.parent && V.c40g.parent.remove(V.c40g); V.c40g = null; V.cab = null; } if (!cotes(M)) return;
     const G = new THREE.Group(); G.scale.setScalar(1 / C40S); G.name = 'c40cab'; shell(G);
     if (V.isPlayer && !V.ghost) V.cab = cabWrap(G, V, () => fit(G, V, M));
     if (V.ghost) G.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = 0.3; o.material.depthWrite = false; } });
     V.root.add(G); V.c40g = G;
   }
-  return { patch, mats, attach, uIn, ZA, YF, EYE: { x: 0.5, y: EY, z: 2.95 + DZ } };
+  return { mats, attach, uIn, EYE };
 })();
 const IMI_ON = true; // vue cabine IMOCA (prototype)
 /* ===== IMOCA : cockpit fermé de dernière génération (vue « Cabine ») =====
@@ -3995,24 +3927,23 @@ const IMI = (() => {
   }
   return { patch, mats, attach, uIn, EYE, ZEND };
 })();
-/* Mini 6.50 et Class40 dérivés du modèle IMOCA (t/obj2ofm_small.py) : même coque, pont, rouf et cockpit retaillés sur les formes
-   de chaque classe (étrave large, franc-bord, bau), sans outriggers ni foils ; mât, gréement, voiles et bout-dehors restent ceux de la classe.
+/* Mini 6.50 et Class40 : coques et ponts générés aux cotes de jauge par tools/gen_ponts.py. Mât, gréement, voiles et bout-dehors restent ceux du jeu.
    Chargés à la première construction d'un bateau de la classe ; en attendant, le modèle procédural reste affiché. */
 const SMALL_MODEL = { mini: { hi: null, lo: null }, c40: { hi: null, lo: null } }, SMALL_VIS = [], SMALL_REQ = {};
 function loadSmallModels(kind) { if (!SMALL_MODEL[kind]) return;
   if (SMALL_REQ[kind] || typeof fetch !== 'function') return SMALL_REQ[kind]; const get = lvl => fetch(`models/${kind}-${lvl}.json`).then(r => r.ok ? r.json() : Promise.reject(r.status))
-    .then(j => { const M = parseModelBin(b64buf(j.b64)); M.mats = j.mats || {}; if (kind === 'c40') try { C40I.patch(M); } catch (e) { console.warn('c40 cabine', e); } SMALL_MODEL[kind][lvl] = M; SMALL_VIS.forEach(applySmallModel); }).catch(() => {});
+    .then(j => { const M = parseModelBin(b64buf(j.b64)); M.mats = j.mats || {}; SMALL_MODEL[kind][lvl] = M; SMALL_VIS.forEach(applySmallModel); }).catch(() => {});
   return SMALL_REQ[kind] = get('lo').then(() => get('hi'));
 }
 function applySmallModel(V) {
   const S = SMALL_MODEL[V.kind]; if (!S) return; const M = ((V.isPlayer || V.hiq || PORT_HI) && GFX.level !== 'low' ? S.hi : S.lo) || S.hi || S.lo; if (!M || V.stl === M) return;
   unmergeStatic(V); if (V.stlMeshes) V.stlMeshes.forEach(m => m.parent && m.parent.remove(m));
   V.param.forEach(o => o.visible = false); const C = imocaMats(M), list = [], LIVE = (V.isPlayer || V.port || PORT_BUILD) && (LIV[V.kind] || []).length > 0, DL = (V.isPlayer || V.port || PORT_BUILD) && (LIV[V.kind + '_deck'] || []).length > 0, BL = (V.isPlayer || V.port || PORT_BUILD) && botOn(V.kind), matOf = k => k === 'hull' ? (LIVE ? liveryHullMat(V.kind) : V.mats.hullMat) : k === 'acc' ? (LIVE ? liveryHullMat(V.kind) : (V.isPlayer || V.port || PORT_BUILD) ? accMatFor(V.kind, V.mats.accMat) : V.mats.accMat) : (DL && k === 'Deck_Grip') ? liveryDeckMat(V.kind) : (BL && k === 'Bottom_Teal') ? liveryBotMat(V.kind) : C[k] || C.vcol; if (V.kind === 'c40') C40I.mats(M, C);
-  V.keel.position.set(...M.meta.keelPivot);
+  V.keel.position.set(...M.meta.keelPivot); if (V.hd) V.hd.position.y = V.kind === 'c40' ? 0.68 : 0.88;
   const HB = (h => h ? new THREE.Box3().setFromBufferAttribute(h.geo.attributes.position) : null)(M.parts.find(q => q.mat === 'hull' && q.grp !== 'keel'));
   for (const p of M.parts) { if (p.grp !== 'keel') { if (p.mat === 'hull') planReg(V.kind, p.geo, 'side'); else if (p.mat === 'Deck_Grip') planReg(V.kind + '_deck', p.geo, 'top'); else if (p.mat === 'Bottom_Teal') planReg(V.kind + '_bot', p.geo, 'top'); }
     const m = new THREE.Mesh(LIVE && (p.mat === 'hull' || p.mat === 'acc') ? liveryGeo(p.geo, HB) : (DL && p.mat === 'Deck_Grip' ? deckGeo(p.geo) : (BL && p.mat === 'Bottom_Teal' ? deckGeo(p.geo) : p.geo)), matOf(p.mat)); (p.grp === 'keel' ? V.keel : V.root).add(m); list.push(m); }
-  if (V.cd === CD_PROTO) { const em = (V.isPlayer || V.port || PORT_BUILD) ? accMatFor(V.kind, V.mats.accMat) : V.mats.accMat; [1, -1].forEach(k => { const e = new THREE.Mesh(MINI_ELEV_GEO(), em); e.position.set(k * 0.97, -0.99, 3.02); V.root.add(e); list.push(e); }); } // safrans en T du proto, au pied des safrans du modèle
+  if (V.cd === CD_PROTO) { const em = (V.isPlayer || V.port || PORT_BUILD) ? accMatFor(V.kind, V.mats.accMat) : V.mats.accMat; [1, -1].forEach(k => { const e = new THREE.Mesh(MINI_ELEV_GEO(), em); const s = M.meta.safran; e.position.set(k * s[0], s[1], s[2]); V.root.add(e); list.push(e); }); } // safrans en T du proto, au pied des safrans du modèle
   if (V.isPlayer) list.forEach(o => { o.castShadow = true; o.receiveShadow = true; });
   if (V.ghost) list.forEach(o => { o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = 0.3; o.material.depthWrite = false; });
   if (V.kind === 'c40' && !V.ghost) { C40I.attach(V, M); V.cabEye = C40I.EYE; }
@@ -4093,14 +4024,14 @@ const SAIL_DEFS_MINI = {
   gen:  { T: [0, 0.92, -5.15], H: [0, 11.9, -0.62], C: [0, 1.5, 1.15], camber: 0.15, twist: 10, min: 10, max: 52, kind: 'jib' },
   spi:  { T: [0, 0.92, -5.25], H: [0, 12.0, -0.62], C: [0, 2.3, 3.25], camber: 0.24, twist: 12, min: 20, max: 82, kind: 'spi' },
 };
-const CD_MINI = { sails: SAIL_DEFS_MINI, boomPivot: [0, 1.5, -0.45], boomEnd: [0, 1.5, 2.85], trav: [0.35, 0.6, 2.95], leads: [[0.78, 0.68, 0.2], [1.3, 0.62, 1.2], [1.25, 0.6, 3.05]], foils: false, cant: false, mastRot: 0, k: 0.36, bw: 0.55, heel: 1.15, surf: 1 };
+const CD_MINI = { sails: SAIL_DEFS_MINI, boomPivot: [0, 1.5, -0.45], boomEnd: [0, 1.5, 2.85], trav: [0.35, 0.83, 2.96], leads: [[1.08, 0.86, 0.2], [1.32, 0.8, 1.2], [1.28, 0.77, 3.05]], foils: false, cant: false, mastRot: 0, k: 0.36, bw: 0.55, heel: 1.15, surf: 1 };
 const CD_PROTO = { ...CD_MINI, foils: true, cant: true, mastRot: 0.6, heel: 1.0, surf: 0.6 };
 const C40S = 12.19 / 6.5;
 // Class40 : le gréement du Mini agrandi × C40S montait à 22,9 m ; la jauge limite le tirant d'air à 19 m. On garde la bôme et le bas du gréement,
 // et on tasse tout ce qui est au-dessus de la bôme (y > 1,5 en unités Mini) : tête de mât à 19 m au-dessus de la flottaison.
 const C40_RY = y => y > 1.5 ? 1.5 + (y - 1.5) * ((19 / C40S - 1.5) / (12.22 - 1.5)) : y;
 const SAIL_DEFS_C40 = Object.fromEntries(Object.entries(SAIL_DEFS_MINI).map(([k, d]) => [k, { ...d, H: [d.H[0], C40_RY(d.H[1]), d.H[2]], ...(d.HA ? { HA: [d.HA[0], C40_RY(d.HA[1]), d.HA[2]] } : {}) }]));
-const CD_C40 = { ...CD_MINI, sails: SAIL_DEFS_C40, surf: 0.7, furlers: true };
+const CD_C40 = { ...CD_MINI, trav: [0.35, 0.6, 2.96], leads: [[0.8, 0.66, 0.2], [1.02, 0.61, 1.2], [1.0, 0.56, 3.05]], sails: SAIL_DEFS_C40, surf: 0.7, furlers: true };
 useHull('mini');
 function miniCoachGeo() { const sh = new THREE.Shape(); sh.moveTo(0.35, 0.6); sh.lineTo(0.35, 0.95); sh.quadraticCurveTo(-0.6, 1.0, -1.25, 0.94); sh.quadraticCurveTo(-1.65, 0.86, -1.75, 0.66); sh.lineTo(-1.75, 0.6); sh.closePath();
   const g = new THREE.ExtrudeGeometry(sh, { depth: 1.5, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.06, bevelSegments: 2, curveSegments: 8 }); g.rotateY(-Math.PI / 2); g.translate(0.75, 0, 0); return g; }
@@ -4111,11 +4042,12 @@ const MINI_KIT = {
   MAST: new THREE.CylinderGeometry(0.055, 0.085, 11.6, 8), BOOM: new THREE.CylinderGeometry(0.035, 0.055, 2.95, 6), SPRIT: new THREE.CylinderGeometry(0.035, 0.05, 2.1, 6),
   SPREAD: new THREE.BoxGeometry(1, 0.035, 0.1), TILLER: new THREE.BoxGeometry(0.045, 0.045, 1.25), SOLAR: new THREE.BoxGeometry(0.55, 0.02, 0.85), WINCH: new THREE.CylinderGeometry(0.07, 0.09, 0.12, 12),
   STOCK: new THREE.BoxGeometry(0.05, 0.4, 0.12), WIN: (() => { const pos = [], q = (a, b, c, d) => pos.push(...a, ...b, ...c, ...b, ...d, ...c); [1, -1].forEach(k => { const x = k * 0.815; q([x, 0.7, -1.3], [x, 0.7, -0.2], [x, 0.86, -1.3], [x, 0.86, -0.2]); }); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return g; })(),
-  RIG: miniRigGeo(y => y), RIG_C40: null,
+  RIG: miniRigGeo(y => y, 1, 0), RIG_C40: null,
 };
-function miniRigGeo(ry) { return (() => { const MH = [0, 12.05, -0.5], pos = [], L0 = (a, b) => pos.push(...a, ...b), L = (a, b) => L0([a[0], ry(a[1]), a[2]], [b[0], ry(b[1]), b[2]]);
-    [1, -1].forEach(k => { const c = [k * 1.38, 0.62, 0.05], a = [k * 0.62, 4.6, -0.15], b = [k * 0.4, 8.4, -0.35]; L(c, a); L(a, b); L(b, [0, 10.4, -0.55]); L(a, [0, 4.6, -0.5]); L([k * 1.25, 0.56, 3.0], [0, 10.4, -0.5]); });
-    L([0, 0.88, -3.2], [0, 10.4, -0.6]); L([0, 0.88, -5.3], [0, 12.0, -0.62]); L([0, 0.92, -5.3], [0, 0.35, -3.25]); L([0.9, 0.82, -3.0], [0, 0.92, -5.3]); L([-0.9, 0.82, -3.0], [0, 0.92, -5.3]);
+function miniRigGeo(ry, kx, dy) { // kx, dy : cadènes ramenées au livet et bout-dehors baissé du Class40, plus étroit et plus bas à l'étrave
+  return (() => { const MH = [0, 12.05, -0.5], pos = [], L0 = (a, b) => pos.push(...a, ...b), L = (a, b) => L0([a[0], ry(a[1]), a[2]], [b[0], ry(b[1]), b[2]]);
+    [1, -1].forEach(k => { const c = [k * 1.38 * kx, 0.8 + dy * 1.4, 0.05], a = [k * 0.62, 4.6, -0.15], b = [k * 0.4, 8.4, -0.35]; L(c, a); L(a, b); L(b, [0, 10.4, -0.55]); L(a, [0, 4.6, -0.5]); L([k * 1.36 * kx, 0.75 + dy * 1.6, 3.1], [0, 10.4, -0.5]); });
+    L([0, 0.88, -3.2], [0, 10.4, -0.6]); L([0, 0.88, -5.3], [0, 12.0, -0.62]); L([0, 0.92 + dy, -5.3], [0, 0.6, -3.24]); [1, -1].forEach(k => L([k * 0.72 * (kx < 1 ? 0.32 : 1), 0.86 + dy, -2.93], [0, 0.92 + dy, -5.3]));
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); return g; })(); }
 useHull('imoca');
 function makeMini(hull, accent, name, isPlayer, proto, c40) {
@@ -4138,8 +4070,8 @@ function makeMini(hull, accent, name, isPlayer, proto, c40) {
   const RY = c40 ? C40_RY : y => y, mTop = RY(12.22); // Class40 : tête de mât à 19 m (jauge)
   const mast = add(K.MAST, MAT.dark, 0, (0.62 + mTop) / 2, -0.5); mast.scale.set(1, (mTop - 0.62) / 11.6, 1.5);
   [[4.6, 0.62, 0.35], [8.4, 0.4, 0.2]].forEach(([y, w, sw]) => [1, -1].forEach(k => { const L = Math.hypot(w, sw), s2 = add(K.SPREAD, MAT.dark, k * w / 2, RY(y), -0.5 + sw / 2); s2.scale.x = L; s2.rotation.y = -k * Math.atan2(sw, w); }));
-  root.add(new THREE.LineSegments(c40 ? (K.RIG_C40 || (K.RIG_C40 = miniRigGeo(C40_RY))) : K.RIG, MAT.rig));
-  const sprit = add(K.SPRIT, accMat, 0, 0.9, -4.25); sprit.rotation.x = Math.PI / 2;
+  root.add(new THREE.LineSegments(c40 ? (K.RIG_C40 || (K.RIG_C40 = miniRigGeo(C40_RY, 0.82, -0.12))) : K.RIG, MAT.rig));
+  const sprit = add(K.SPRIT, accMat, 0, c40 ? 0.79 : 0.93, -4.25); sprit.rotation.x = Math.PI / 2;
   const boomPivot = new THREE.Group(); boomPivot.position.set(0, 1.5, -0.45); root.add(boomPivot);
   const boom = new THREE.Mesh(K.BOOM, MAT.dark); boom.rotation.x = Math.PI / 2; boom.position.z = 1.5; boomPivot.add(boom);
   const sm = (kind, base) => { const tx = sailTexture(kind, base, (isPlayer || PORT_BUILD) && sailAcc((c40 ? 'c40' : 'mini')) !== null ? sailAcc((c40 ? 'c40' : 'mini')) : accent, num, res, (isPlayer || PORT_BUILD) ? sailCloth((c40 ? 'c40' : 'mini'), kind) : null, (isPlayer || PORT_BUILD) ? sailPat(c40 ? 'c40' : 'mini') : null); return new THREE.MeshStandardMaterial({ map: tx, emissiveMap: tx, emissive: 0xffffff, emissiveIntensity: 0, roughness: kind === 'main' ? 0.55 : 0.65, metalness: 0.02, side: THREE.DoubleSide }); };
@@ -4155,7 +4087,7 @@ function makeMini(hull, accent, name, isPlayer, proto, c40) {
   const navMats = [];
   const nav = (c, x, y, z, sz) => { const m = new THREE.SpriteMaterial({ map: GLOW_TEX, color: c, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0 }); navMats.push(m); const sp = new THREE.Sprite(m); sp.position.set(x, y, z); sp.scale.set(sz, sz, 1); root.add(sp); };
   nav(0xff3030, -0.08, RY(12.2), -0.58, 1.3); nav(0x30ff70, 0.08, RY(12.2), -0.58, 1.3); nav(0xffffff, 0, RY(12.2), -0.42, 1.2);
-  nav(0xff3030, -0.6, 0.95, -2.9, 0.6); nav(0x30ff70, 0.6, 0.95, -2.9, 0.6); nav(0xfff4dd, 0, 0.75, 3.28, 0.6);
+  { const nx = c40 ? 0.32 : 0.6; nav(0xff3030, -nx, 0.95, -2.9, 0.6); nav(0x30ff70, nx, 0.95, -2.9, 0.6); } nav(0xfff4dd, 0, 0.75, 3.28, 0.6);
   const vane = new THREE.Group(); vane.position.set(0, RY(12.25), -0.5); vane.scale.setScalar(0.5); root.add(vane);
   vane.add(new THREE.Mesh(VANE_GEO, MAT.dark)); const vFin = new THREE.Mesh(VANE_FIN, accMat); vFin.position.set(0, 0.18, 0.72); vane.add(vFin);
   if (isPlayer) root.traverse(o => { if (o.isMesh && o.material && o.material.isMeshStandardMaterial) { o.castShadow = true; o.receiveShadow = true; } });

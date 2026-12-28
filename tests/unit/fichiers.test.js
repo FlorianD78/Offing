@@ -23,3 +23,13 @@ test('aucun secret dans les fichiers publics', () => {
 });
 
 test('la page reste légère', () => { const ko = Buffer.byteLength(html) / 1024; assert.ok(ko < 2048, `${Math.round(ko)} Ko`); });
+
+test('Class40 et Mini : cotes de jauge et repères attendus par le jeu', () => {
+  for (const [k, S, bau, cote] of [['c40', 12.19 / 6.5, 4.5, 'cab'], ['mini', 1, 3.0, null]]) for (const l of ['lo', 'hi']) {
+    const b = Buffer.from(JSON.parse(fs.readFileSync(path.join(PUBLIC, `models/${k}-${l}.json`), 'utf8')).b64, 'base64'), H = JSON.parse(b.subarray(8, 8 + b.readUInt32LE(4)).toString()), M = H.meta;
+    const P = H.parts.filter(p => p.mat === 'hull' && p.grp !== 'keel'), x = Math.max(...P.map(p => p.max[0])) * S, L = (Math.max(...P.map(p => p.max[2])) - Math.min(...P.map(p => p.min[2]))) * S;
+    assert.ok(Math.abs(2 * x - bau) < 0.02, `${k}-${l} : largeur ${2 * x}`); assert.ok(Math.abs(L - 6.5 * S) < 0.02, `${k}-${l} : longueur ${L}`);
+    assert.equal(M.safran.length, 3); assert.ok(M.masque.length > 20 && M.masque[0][0] > -3.25, 'le couvercle d\'eau ne dépasse pas sous l\'étrave'); assert.ok(H.parts.some(p => p.grp === 'keel'));
+    if (cote) assert.ok(M[cote].za - M[cote].zb > 2 && M[cote].bord.length > 10, 'cotes de l\'habitacle');
+  }
+});

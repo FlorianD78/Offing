@@ -70,6 +70,8 @@ Pour vérifier : `https://offing.vercel.app/api/health` (ou le domaine attribué
 
 ## Modèles 3D
 
+Le Class40 et le Mini 6.50 viennent de `python3 tools/gen_ponts.py` : coque, pont, rouf, cockpit et accastillage dessinés aux cotes des jauges 2026 (le script s'arrête si une cote sort de la jauge). Le modèle fournit aussi les cotes de l'habitacle du Class40 (`meta.cab`), le pied des safrans (`meta.safran`) et le couvercle qui cache l'eau dans la coque (`meta.masque`).
+
 `public/models/imoca-hi.json` (joueur) et `imoca-lo.json` (bots, qualité basse) contiennent l'IMOCA importé des STL : coque, pont, quille, foils, safrans. Le mât, la bôme et les voiles restent générés par le jeu. Pour régénérer après une modification des STL : `python3 tools/stl_to_model.py` (voir l'en-tête du script). Si le fichier ne se charge pas, le jeu garde le modèle paramétrique.
 
 ## Tests avant fusion
