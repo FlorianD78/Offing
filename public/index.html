@@ -2843,7 +2843,7 @@ vec3 sailP(float u, int j) {
   vec3 L = uST + uSK * (v * uS0.x), n = cross(normalize(uSK), e); float nl = length(n); n = nl > 1e-7 ? n / nl : vec3(0.0); if (n.x * uS0.y < 0.0) n = -n;
   float sh = u > 0.0 ? sin(3.14159265 * pow(u, 0.85)) : 0.0, off = cv * ch * sh, sd = uS1.y;
   if (uS1.w > 0.5) {
-    if (uS2.x > 0.0) off -= uS2.x * mix(1.0, 1.6, uS0.w) * cv * ch * 2.1 * exp(-u * mix(7.0, 4.5, uS0.w)) * (0.6 + 0.4 * v) * (0.7 + 0.3 * sin(uSPh.y + v * 13.0 + sd));
+    if (uS2.x > 0.0) off -= uS2.x * mix(1.0, 1.6, uS0.w) * cv * ch * 1.3 * exp(-u * mix(7.0, 4.5, uS0.w)) * (0.6 + 0.4 * v) * (0.7 + 0.3 * sin(uSPh.y + v * 13.0 + sd));
     float lz = smoothstep(0.78, 1.0, u); off += uS2.y * ch * 0.011 * sin(uSPh.z + v * 19.0 + sd * 1.7) * lz - uS2.z * ch * 0.018 * lz * v;
   }
   if (uS1.z > 0.0) off += uS1.z * ch * 0.05 * (0.7 * sin(uSPh.x + v * 10.0 + u * 5.0 + sd) + 0.3 * sin(uSPh.w + v * 23.0 - u * 9.0 + sd * 2.0)) * (1.15 - u) * sh;
@@ -2875,7 +2875,7 @@ function sailVtx(S, u, j, out) {
   let nx = ky * ez - kz * ey, ny = kz * ex - kx * ez, nz = kx * ey - ky * ex; const nl = Math.hypot(nx, ny, nz); if (nl > 1e-7) { nx /= nl; ny /= nl; nz /= nl; } else nx = ny = nz = 0; if (nx * P0[1] < 0) { nx = -nx; ny = -ny; nz = -nz; }
   const sh = u > 0 ? Math.sin(Math.PI * Math.pow(u, 0.85)) : 0, sd = P1[1], spi = P0[3]; let off = cv * ch * sh;
   if (P1[3] > 0.5) {
-    if (P2[0] > 0) off -= P2[0] * (1 + 0.6 * spi) * cv * ch * 2.1 * Math.exp(-u * (7 - 2.5 * spi)) * (0.6 + 0.4 * v) * (0.7 + 0.3 * Math.sin(PH[1] + v * 13 + sd));
+    if (P2[0] > 0) off -= P2[0] * (1 + 0.6 * spi) * cv * ch * 1.3 * Math.exp(-u * (7 - 2.5 * spi)) * (0.6 + 0.4 * v) * (0.7 + 0.3 * Math.sin(PH[1] + v * 13 + sd));
     const lz = smooth(0.78, 1, u); off += P2[1] * ch * 0.011 * Math.sin(PH[2] + v * 19 + sd * 1.7) * lz - P2[2] * ch * 0.018 * lz * v;
   }
   if (P1[2] > 0) off += P1[2] * ch * 0.05 * (0.7 * Math.sin(PH[0] + v * 10 + u * 5 + sd) + 0.3 * Math.sin(PH[3] + v * 23 - u * 9 + sd * 2)) * (1.15 - u) * sh;
@@ -2937,13 +2937,22 @@ const CLOTH = (() => {
     for (let j = 0; j < H; j++) { const q = j * 4, ex = R[q], ey = R[q + 1], ez = R[q + 2], cc = R[q + 3] * Math.hypot(ex, ey, ez), h = j / SNV * P0[0]; let nx = ky * ez - kz * ey, ny = kz * ex - kx * ez, nz = kx * ey - ky * ex; const l = Math.hypot(nx, ny, nz) || 1, g = (nx * P0[1] < 0 ? -1 : 1) / l; nx *= g; ny *= g; nz *= g;
       for (let i = 0; i < W; i++) { const u = i / SNU, f = cc * (u > 0 ? Math.sin(Math.PI * Math.pow(u, 0.85)) : 0); T[o++] = T0[0] + Kv[0] * h + ex * u + nx * f; T[o++] = T0[1] + Kv[1] * h + ey * u + ny * f; T[o++] = T0[2] + Kv[2] * h + ez * u + nz * f; } } }
   function normals(X, Nn) { for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const o = (j * W + i) * 3, a = i < SNU ? o + 3 : o, b = i ? o - 3 : o, c = j < SNV ? o + 3 * W : o, d = j ? o - 3 * W : o, ux = X[a] - X[b], uy = X[a + 1] - X[b + 1], uz = X[a + 2] - X[b + 2], vx = X[c] - X[d], vy = X[c + 1] - X[d + 1], vz = X[c + 2] - X[d + 2], nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l = Math.hypot(nx, ny, nz); if (l > 1e-9) { Nn[o] = nx / l; Nn[o + 1] = ny / l; Nn[o + 2] = nz / l; } } }
+  /* Chute tenue par l'écoute et le hale-bas : chaque laize peut s'ouvrir de quelques degrés par rapport à la forme réglée (plus si la voile est choquée ou bat),
+     pas davantage. Sans cette retenue, la tête de la voile, courte et légère, partait en vrille dans le roulis. q : normale et corde de chaque laize. */
+  const rows = new Float32Array(H * 4), VR = { sous: 4.5, vent: 2.5 }; // degrés permis en tête : vers sous le vent, vers le vent
+  function rowsOf(t) { for (let j = 0; j < H; j++) { const l = j * W * 3, e = l + SNU * 3, a = Math.max(0, j - 1) * W * 3, b = Math.min(SNV, j + 1) * W * 3, ex = t[e] - t[l], ey = t[e + 1] - t[l + 1], ez = t[e + 2] - t[l + 2], kx = t[b] - t[a], ky = t[b + 1] - t[a + 1], kz = t[b + 2] - t[a + 2];
+    let nx = ky * ez - kz * ey, ny = kz * ex - kx * ez, nz = kx * ey - ky * ex; const n = Math.hypot(nx, ny, nz) || 1, m = (j * W + (SNU >> 1)) * 3, g = (nx * (t[m] - (t[l] + t[e]) / 2) + ny * (t[m + 1] - (t[l + 1] + t[e + 1]) / 2) + nz * (t[m + 2] - (t[l + 2] + t[e + 2]) / 2) < 0 ? -1 : 1) / n; // vers sous le vent (côté du creux)
+    rows[j * 4] = nx * g; rows[j * 4 + 1] = ny * g; rows[j * 4 + 2] = nz * g; rows[j * 4 + 3] = Math.hypot(ex, ey, ez); } }
+  function tenir(st, flog) { const { x, p, t, w } = st, k0 = 1 + 1.6 * flog; for (let j = 1; j < H; j++) { const l = j * W, a = l * 3, e = a + SNU * 3, q = j * 4, nx = rows[q], ny = rows[q + 1], nz = rows[q + 2], v = j / SNV, c = rows[q + 3] * D2R * k0 * (0.35 + 0.65 * v);
+    const d = (x[e] - x[a] - t[e] + t[a]) * nx + (x[e + 1] - x[a + 1] - t[e + 1] + t[a + 1]) * ny + (x[e + 2] - x[a + 2] - t[e + 2] + t[a + 2]) * nz, ex = d > VR.sous * c ? d - VR.sous * c : d < -VR.vent * c ? d + VR.vent * c : 0; if (!ex) continue;
+    for (let i = 1; i < W; i++) { if (!w[l + i]) continue; const o = a + i * 3, f = -ex * 0.4 * i / SNU; x[o] += nx * f; x[o + 1] += ny * f; x[o + 2] += nz * f; p[o] += nx * f * 0.5; p[o + 1] += ny * f * 0.5; p[o + 2] += nz * f * 0.5; } } }
   const reset = st => { st.x.set(st.t); st.p.set(st.t); st.acc = 0; st.on = true; normals(st.x, st.n); };
   /* un pas d'image. e : { wx, wz : vent apparent dans le repère du bateau (m/s, là où il va) ; gx, gy, gz : pesanteur ; flog : 0-1.6 voile déventée ; shock ; mv : déplacement du repère (3 × 4) ; sc : échelle } */
   function step(st, e, dt) {
     const { x, p, t, n, w, L } = st, spi = st.kind === 'spi', main = st.kind === 'main'; if (!st.on) reset(st);
     for (let c = 0; c < M; c++) { const a = A[c] * 3, b = B[c] * 3; L[c] = Math.hypot(t[a] - t[b], t[a + 1] - t[b + 1], t[a + 2] - t[b + 2]); }
     if (e.mv) { const m = e.mv, k = 0.45, mx = 0.12 / e.sc; for (let o = 0; o < N * 3; o += 3) { if (!w[o / 3]) continue; const X = x[o], Y = x[o + 1], Z = x[o + 2]; for (let q = 0; q < 3; q++) { const d = clamp((m[q] * X + m[q + 3] * Y + m[q + 6] * Z + m[q + 9] - x[o + q]) * k, -mx, mx); x[o + q] += d * 0.6; p[o + q] += d * 0.6 - d * 0.4; } } }
-    st.acc = Math.min(st.acc + dt, DT * 5); const aw = Math.hypot(e.wx, e.wz), ux = e.wx / (aw || 1), uz = e.wz / (aw || 1), q0 = Math.min(150, 0.95 * aw * aw) / e.sc, flog = Math.min(1, e.flog || 0), mem = (spi ? 0.030 : 0.020) * (1 - 0.75 * flog), damp = 0.985 - 0.006 * Math.min(1, aw / 20) - (spi ? 0.004 : 0);
+    rowsOf(t); st.acc = Math.min(st.acc + dt, DT * 5); const aw = Math.hypot(e.wx, e.wz), ux = e.wx / (aw || 1), uz = e.wz / (aw || 1), q0 = Math.min(150, 0.95 * aw * aw) / e.sc, flog = Math.min(1, e.flog || 0), mem = (spi ? 0.030 : 0.020) * (1 - 0.75 * flog), damp = 0.985 - 0.006 * Math.min(1, aw / 20) - (spi ? 0.004 : 0);
     while (st.acc >= DT) { st.acc -= DT; st.time += DT; const T = st.time, d2 = DT * DT, tb = T * (2.5 + aw * 0.55), pump = 1 - 0.55 * (e.shock || 0) * (0.5 + 0.5 * Math.cos((e.shockPh || 0) * 0.45)); normals(x, n);
       for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const k = j * W + i, o = k * 3; if (!w[k]) { x[o] = p[o] = t[o]; x[o + 1] = p[o + 1] = t[o + 1]; x[o + 2] = p[o + 2] = t[o + 2]; continue; }
         const u = i / SNU, v = j / SNV, vn = ((x[o] - p[o]) * n[o] + (x[o + 1] - p[o + 1]) * n[o + 1] + (x[o + 2] - p[o + 2]) * n[o + 2]) / DT * e.sc, s = clamp(ux * n[o] + uz * n[o + 2] - vn / Math.max(aw, 3), -1.2, 1.2); // la toile qui fuit devant le vent est moins poussée : c'est ce qui l'amortit. Angle du panneau avec le vent : faible = écoulement attaché (portance), nul = voile déventée
@@ -2952,7 +2961,8 @@ const CLOTH = (() => {
         for (let q = 0; q < 3; q++) { const c = x[o + q], a = q === 0 ? ax : q === 1 ? ay : az; let nv = c + (c - p[o + q]) * damp + a * d2; nv += (t[o + q] - nv) * mem; p[o + q] = c; x[o + q] = nv; } }
       for (let it = 0; it < IT; it++) for (let c0 = 0; c0 < M; c0++) { const c = it & 1 ? M - 1 - c0 : c0, ia = A[c], ib = B[c], wa = w[ia], wb = w[ib], sw = wa + wb; if (!sw) continue; let k = K[c]; const a = ia * 3, b = ib * 3; if (k === 2) k = main ? ((ia / W | 0) % 4 === 0 ? 0.6 : 0.25) : 0.08; // lattes de grand-voile
         const dx = x[b] - x[a], dy = x[b + 1] - x[a + 1], dz = x[b + 2] - x[a + 2], l = Math.sqrt(dx * dx + dy * dy + dz * dz); if (l < 1e-7) continue; const f = (l - L[c]) / l / sw * (l < L[c] ? k * 0.35 : k), fa = f * wa, fb = f * wb; // la toile résiste à l'étirement, presque pas à la compression : elle plisse
-        x[a] += dx * fa; x[a + 1] += dy * fa; x[a + 2] += dz * fa; x[b] -= dx * fb; x[b + 1] -= dy * fb; x[b + 2] -= dz * fb; } }
+        x[a] += dx * fa; x[a + 1] += dy * fa; x[a + 2] += dz * fa; x[b] -= dx * fb; x[b + 1] -= dy * fb; x[b + 2] -= dz * fb; }
+      tenir(st, flog); }
     let far = 0; for (let o = 0; o < N * 3; o += 3) { const d = Math.abs(x[o] - t[o]) + Math.abs(x[o + 1] - t[o + 1]) + Math.abs(x[o + 2] - t[o + 2]); if (!(d < 40)) { reset(st); break; } if (d > far) far = d; }
     st.far = far; normals(x, n); return st; }
   // maillage du jeu : état de la voile, envoi des positions et des normales à la carte graphique

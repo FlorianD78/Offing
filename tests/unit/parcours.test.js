@@ -24,7 +24,8 @@ test('météo : finie, continue et identique pour la même graine', () => {
   G("setClass('imoca'); setupMode('race', 'transat'); 1"); const P = [[47, -5], [40, -30], [20, -55]];
   const lit = () => P.flatMap(([a, o]) => [0, 3600, 86400, 5 * 86400].map(t => { const w = J(`(() => { const w = wind(${a}, ${o}, ${t}); return [w.tws, w.twd]; })()`); assert.ok(w[0] >= 0 && w[0] < 90 && w[1] >= 0 && w[1] <= 360, String(w)); return w; }));
   assert.deepEqual(lit(), lit());
-  for (let i = 0; i < 40; i++) { const a = J(`wind(40, ${-30 + i * 0.05}, 7200).tws`), b = J(`wind(40, ${-30 + (i + 1) * 0.05}, 7200).tws`); assert.ok(Math.abs(a - b) < 3, 'pas de saut de vent entre deux points voisins'); }
+  // hors des grains : leur bord fait monter le vent d'un coup, c'est voulu
+  for (const off of [0, 129600, 3823200, 5061600, 7038000]) { const m = J(`(() => { WX_OFF = ${off}; let m = 0; for (let i = 0; i < 40; i++) { const a = wind(40, -30 + i * 0.05, 7200), b = wind(40, -30 + (i + 1) * 0.05, 7200); if (Math.max(a.sq || 0, b.sq || 0) < 0.05) m = Math.max(m, Math.abs(a.tws - b.tws)); } return m; })()`); assert.ok(m < 3, `pas de saut de vent entre deux points voisins (${m} nœuds, météo ${off})`); }
 });
 
 test('défi du jour : deux parcours valides, stables, différents', () => {

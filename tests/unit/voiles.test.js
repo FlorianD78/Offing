@@ -27,3 +27,13 @@ test('tissu : les points tenus ne bougent pas, une valeur aberrante remet la voi
   const r = essai('main', `(st, regle, souffle) => { regle(1); souffle(40, 2, 0); let d = 0; for (let j = 0; j <= SNV; j++) for (let q = 0; q < 3; q++) d = Math.max(d, Math.abs(st.x[j * CLOTH.W * 3 + q] - st.t[j * CLOTH.W * 3 + q])); st.x[100] = NaN; souffle(40, 0.2, 0); return { d, ok: st.x.every(Number.isFinite) }; }`);
   assert.equal(r.d, 0); assert.ok(r.ok);
 });
+
+// vrillage : angle de la corde de chaque laize par rapport à celle du bas, en degrés ; le bateau roule de ±12°
+for (const kind of ['main', 'jib', 'spi']) test(`tissu (${kind}) : la voile ne se tord pas, même au roulis`, () => {
+  const r = essai(kind, `(st, regle, souffle) => { regle(1); souffle(${kind === 'spi' ? 80 : 40}, 4, 0);
+    const vr = () => { const f = j => { const o = j * CLOTH.W * 3, e = o + SNU * 3; return Math.atan2(st.x[e] - st.x[o], st.x[e + 2] - st.x[o + 2]) / D2R; }, b = f(0); let m = 0; for (let j = 1; j <= SNV - 2; j++) m = Math.max(m, Math.abs(((f(j) - b + 540) % 360) - 180)); return m; };
+    const calme = vr(), a = ${kind === 'spi' ? 80 : 40} * D2R; let roulis = 0;
+    for (let i = 0; i < 480; i++) { const w = 12 * D2R * Math.cos(i / 60 * 2.2) * 2.2 / 60, c = Math.cos(-w), s = Math.sin(-w); CLOTH.step(st, { wx: -Math.sin(a) * 12, wz: Math.cos(a) * 12, gx: 0, gy: -3.5, gz: 0, flog: 0, sc: 1, mv: [c, s, 0, -s, c, 0, 0, 0, 1, 0, 0, 0] }, 1 / 60); if (i > 120) roulis = Math.max(roulis, vr()); }
+    return { calme, roulis }; }`);
+  assert.ok(r.calme < 8, `vrillage établi ${r.calme}°`); assert.ok(r.roulis < 12, `vrillage au roulis ${r.roulis}°`);
+});
