@@ -94,3 +94,13 @@ test.describe('téléphone', () => {
     await entrainement(page, 'goLorient'); await expect(page.locator('#rigBox')).toBeVisible(); const b = await page.locator('#rigBox').boundingBox(); expect(b.x).toBeGreaterThanOrEqual(0); expect(b.x + b.width).toBeLessThanOrEqual(390); propre(pb);
   });
 });
+
+test('fluidité : ombres une image sur deux, aucun nuanceur recompilé au coucher du soleil', async ({ page }) => {
+  await page.addInitScript(() => { window.__liens = 0; const P = WebGL2RenderingContext.prototype, l = P.linkProgram; P.linkProgram = function (x) { window.__liens++; return l.call(this, x); }; });
+  const pb = await ouvre(page); await page.evaluate(() => window.__G("localStorage.removeItem('gl3d_gfxcap'); GFX_CAP = 'high'; SETTINGS.gfx = 'med'; applyGfx('med'); solo(); setClass('imoca'); PERF.off = true; window.__h = 12; localTime = () => window.__h; pickKit = async () => {}; launch({ t: 'essai', s: '' }, async () => { setupMode('race', 'transat'); }, ''); 1"));
+  await attend(page, 'running && !LAUNCHING && !SHW.busy'); await page.evaluate(() => window.__G('PERF.off = true; renderer.setPixelRatio(0.3); window.__i = 0; { const f = fxRender; fxRender = (...a) => { window.__i++; return f(...a); }; } 1'));
+  await attend(page, 'SHD.n > 0 && sunLight.shadow.intensity === 1'); const [i0, n0] = await lit(page, '[window.__i, SHD.n]'); await attend(page, `window.__i >= ${i0 + 20}`); const [i1, n1] = await lit(page, '[window.__i, SHD.n]');
+  expect((n1 - n0) / (i1 - i0), 'ombres redessinées par image').toBeLessThan(0.6); expect(n1).toBeGreaterThan(n0);
+  const avant = await page.evaluate(() => window.__liens); await page.evaluate(() => { window.__h = 1; }); await attend(page, 'ENV.dayF < 0.05'); const i2 = await lit(page, 'window.__i'); await attend(page, `window.__i >= ${i2 + 6}`);
+  expect(await lit(page, 'sunLight.castShadow'), 'la lumière reste porteuse d\'ombre la nuit').toBe(true); expect(await page.evaluate(() => window.__liens), 'nuanceurs compilés en pleine partie').toBe(avant); propre(pb);
+});

@@ -13,7 +13,7 @@
 html,body{margin:0;height:100%;overflow:hidden;background:#0b1a26;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#eaf4fb;-webkit-user-select:none;user-select:none}
 #c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
 #c:active{cursor:grabbing}
-.panel{position:fixed;background:rgba(8,22,36,.76);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.09);border-radius:12px;padding:10px 12px;font-size:13px;box-shadow:0 6px 24px rgba(0,0,0,.25)}
+.panel{position:fixed;background:rgba(8,22,36,.84);border:1px solid rgba(255,255,255,.09);border-radius:12px;padding:10px 12px;font-size:13px;box-shadow:0 6px 24px rgba(0,0,0,.25)}
 .title{display:flex;justify-content:space-between;align-items:center;gap:6px;font-weight:800;letter-spacing:.1em;font-size:11.5px;color:#7fd1ff;margin-bottom:6px}
 .title .btns{display:flex;gap:4px;flex:none}
 #tl>.title{flex-wrap:wrap;row-gap:6px}#tl>.title #tlTitle{flex:1 1 100%;line-height:1.35;order:2}#tl>.title .btns{order:1;width:100%;justify-content:flex-end}
@@ -53,7 +53,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b1a26;font-family:sy
 #bc .line{display:flex;gap:5px;justify-content:center;margin:3px 0;align-items:center}
 button{font:inherit;color:#eaf4fb;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.13);border-radius:8px;padding:6px 10px;cursor:pointer;font-weight:600}
 button:hover{background:rgba(255,255,255,.17)}
-#mcBtn{position:fixed;left:50%;transform:translateX(-50%);top:calc(12px + env(safe-area-inset-top));z-index:5;background:rgba(8,14,20,.72);backdrop-filter:blur(6px);padding:8px 14px;font-size:13px}
+#mcBtn{position:fixed;left:50%;transform:translateX(-50%);top:calc(12px + env(safe-area-inset-top));z-index:5;background:rgba(8,14,20,.82);padding:8px 14px;font-size:13px}
 #mcBtn.on{background:rgba(160,30,24,.8)}
 #card .mmnav button.xmasBtn{background:linear-gradient(100deg,rgba(200,16,46,.55),rgba(31,138,76,.5));border-color:rgba(255,220,220,.5)}#card .mmnav button.xmasBtn b{color:#fff}
 .rxBadge.xm{background:linear-gradient(90deg,#c8102e,#1f8a4c);color:#fff}
@@ -81,7 +81,7 @@ body.mobile #reefTxt{font-size:11px;min-width:0;align-self:center;padding:0 2px}
 body.mobile #frWrap>#mBal{flex:.75;margin:0}body.mobile #mBal.on{background:rgba(93,255,158,.2);border-color:rgba(93,255,158,.6)}
 body.mobile #msails button{min-height:40px!important}
 body.mobile #balLine{display:none}body.mobile #br #balLine{display:flex;flex-wrap:wrap;margin-top:8px}
-body.mobile #rnext,body.mobile #man{position:absolute;left:6px;right:6px;bottom:calc(100% + 6px);margin:0!important;border-radius:10px;background:rgba(8,22,36,.88);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);box-shadow:0 4px 14px rgba(0,0,0,.35)}
+body.mobile #rnext,body.mobile #man{position:absolute;left:6px;right:6px;bottom:calc(100% + 6px);margin:0!important;border-radius:10px;background:rgba(8,22,36,.92);box-shadow:0 4px 14px rgba(0,0,0,.35)}
 body.mobile #man{bottom:calc(100% + 46px);padding:5px 8px}
 body.mobile #rnext:not(.on){display:none}
 body.mobile.fold #frWrap{display:none!important}
@@ -203,7 +203,7 @@ body.mobile .card.help .go{bottom:-16px;margin:12px -16px -16px;padding:10px 16p
 .mmnav button b{font-size:20px;font-weight:700;letter-spacing:.02em}.mmnav button small{display:block;font-size:12.5px;color:#a9c3d6;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mmnav button:hover,.mmnav button:focus-visible{border-left-color:#7fd1ff!important;background:linear-gradient(90deg,rgba(127,209,255,.16),transparent)!important;padding-left:22px}
 .mmfoot{margin-top:auto;padding-top:20px;display:flex;align-items:center;gap:14px;font-size:11.5px;color:#7fa3bd}
-.mmside{position:fixed;right:32px;bottom:32px;width:360px;border-radius:16px;padding:14px;background:rgba(8,22,36,.82);border:1px solid rgba(255,209,102,.4);backdrop-filter:blur(6px);display:flex;flex-direction:column;gap:8px}
+.mmside{position:fixed;right:32px;bottom:32px;width:360px;border-radius:16px;padding:14px;background:rgba(8,22,36,.88);border:1px solid rgba(255,209,102,.4);display:flex;flex-direction:column;gap:8px}
 .mmside h3{margin:0;font-size:14px;color:#ffd166}.mmside button{padding:10px;background:#1f8fd6;border-color:#55b8f7}
 body.inmenu > *:not(canvas):not(#overlay):not(#loader):not(#menuBg):not(script){visibility:hidden!important}
 #loader{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:#04101c}#loader.hide{display:none}
@@ -310,7 +310,7 @@ body.mobile .mob{display:flex}
 body.mobile #tl,body.mobile #br{display:none;left:8px;right:8px;width:auto;top:58px;bottom:calc(var(--bcH,260px) + 8px);overflow:auto;z-index:9}
 body.mobile.sheet-course #tl,body.mobile.sheet-sails #br{display:block}
 body.mobile #br #polar{width:100%;height:240px}
-body.mobile #mstrip{display:grid;position:fixed;top:0;left:0;right:0;grid-template-columns:repeat(5,1fr);gap:2px;padding:5px 6px;background:rgba(8,22,36,.82);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);border-bottom:1px solid rgba(255,255,255,.08);z-index:7}
+body.mobile #mstrip{display:grid;position:fixed;top:0;left:0;right:0;grid-template-columns:repeat(5,1fr);gap:2px;padding:5px 6px;background:rgba(8,22,36,.88);border-bottom:1px solid rgba(255,255,255,.08);z-index:7}
 #mstrip div{text-align:center;line-height:1.1}
 #mstrip small{display:block;font-size:9px;letter-spacing:.06em;color:#7fa3bd}
 #mstrip b{font-size:17px;font-variant-numeric:tabular-nums}
@@ -390,7 +390,7 @@ body.mobile #tr.mid .fc{display:none}
 /* menus de course (solo / multi) : liste à gauche, fiche détaillée à droite */
 #menuBg{transition:filter .35s}body.mblur #menuBg{filter:blur(9px) brightness(.45) saturate(.9);transform:scale(1.04)}
 #overlay.mu{background:radial-gradient(ellipse at 30% 20%,rgba(10,40,64,.35),rgba(3,10,18,.75))}
-.card.rx{max-width:1240px;height:calc(100vh - 32px);height:calc(100dvh - 32px);display:flex;flex-direction:column;overflow:hidden;padding:18px 22px 16px;background:rgba(7,20,33,.9);backdrop-filter:blur(6px)}
+.card.rx{max-width:1240px;height:calc(100vh - 32px);height:calc(100dvh - 32px);display:flex;flex-direction:column;overflow:hidden;padding:18px 22px 16px;background:rgba(7,20,33,.94)}
 .rxHead{display:flex;align-items:center;gap:12px;margin:0 0 10px}.rxHead h2{margin:0;font-size:22px;letter-spacing:.02em}.rxHead h2 small{display:block;font-size:12.5px;font-weight:500;color:#8fb3cc;letter-spacing:0;margin-top:2px}.rxHead .rxSp{flex:1}
 .clsPick.rxCls{grid-template-columns:repeat(4,1fr);gap:6px;margin:0}.clsPick.rxCls button{padding:7px 10px;font-size:0;line-height:1.25;text-align:left;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.12)}.clsPick.rxCls button b{font-size:13.5px}.clsPick.rxCls button i{font-size:11.5px;margin:1px 0 0}.clsPick.rxCls button.on{background:rgba(31,143,214,.28);border-color:#55b8f7;box-shadow:inset 0 0 0 1px #55b8f7}
 .rxTabs{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.rxTabs .tabs{margin:10px 0 8px;flex:1}
@@ -719,7 +719,25 @@ const GFX_PRESETS = {
 };
 const GFX_ORDER = ['low', 'med', 'high'];
 let GFX_CAP = 'high'; try { GFX_CAP = localStorage.getItem('gl3d_gfxcap') || 'high'; } catch (e) {}
-const autoGfx = () => { const mob = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent), cores = navigator.hardwareConcurrency || 4, lv = mob ? (cores >= 8 ? 'med' : 'low') : cores >= 8 ? 'high' : 'med';
+/* Qualité conseillée d'après le nom de la carte graphique ; '' = inconnue (nom masqué par le navigateur) : on se rabat sur le nombre de cœurs.
+   La résolution adaptative (perfAdapt) corrige ensuite d'après la fluidité mesurée. */
+function gpuTier(name) {
+  const n = String(name || '').toLowerCase().replace(/\((r|tm)\)/g, ' ').replace(/\s+/g, ' '); let m;
+  if (/swiftshader|llvmpipe|softpipe|basic render|software/.test(n)) return 'low';
+  if (/nvidia|geforce|quadro/.test(n)) {
+    if (/\brtx|titan/.test(n)) return 'high';
+    if ((m = /\bgtx (\d{3,4})/.exec(n))) { const v = +m[1]; return v >= 1000 ? (v >= 1060 ? 'high' : 'med') : v >= 970 || v === 780 || v === 880 ? 'high' : v >= 650 ? 'med' : 'low'; }
+    return /\b(mx|gt) ?\d|\b[89]\d\dm|quadro/.test(n) ? 'med' : ''; }
+  if (/radeon|\bamd\b/.test(n)) {
+    if (/or similar/.test(n)) return ''; // Firefox regroupe toutes les Radeon sous un même nom
+    if ((m = /\bvega (\d+)/.exec(n))) return +m[1] >= 56 ? 'high' : 'med';
+    if ((m = /\brx (\d{3,4})/.exec(n))) { const v = +m[1]; return v < 570 || v === 6300 || v === 6400 ? 'med' : 'high'; }
+    if (/\br9\b/.test(n)) return 'high'; if (/radeon hd|\br[2-5]\b/.test(n)) return 'low';
+    return /graphics|\b\d{3}m\b|\br7\b/.test(n) ? 'med' : ''; }
+  if (/intel/.test(n)) return /\barc\b.*\b[ab][57]\d0\b/.test(n) ? 'high' : /or similar|\barc\b/.test(n) ? 'med' : /\bhd graphics( [234]\d{3})?( |,|\)|$)(?!\d)|uhd graphics 6[01]\d/.test(n) ? 'low' : 'med';
+  if (/apple m\d/.test(n)) return 'high'; if (/adreno.*\bx\d/.test(n)) return 'med';
+  return ''; }
+const autoGfx = () => { const mob = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent), cores = navigator.hardwareConcurrency || 4, lv = mob ? (cores >= 8 ? 'med' : 'low') : gpuTier(GPU_FULL()) || (cores >= 8 ? 'high' : 'med');
   return GFX_ORDER[Math.min(GFX_ORDER.indexOf(lv), Math.max(0, GFX_ORDER.indexOf(GFX_CAP)))]; };
 const GFX = { level: 'med', halo: SETTINGS.halo, shore: SETTINGS.shore };
 function fmtClock(s) { s = Math.max(0, Math.floor(s)); return `${pad(Math.floor(s / 3600))}:${pad(Math.floor(s % 3600 / 60))}:${pad(s % 60)}`; }
@@ -1566,7 +1584,7 @@ const NOGL = msg => { const d = document.createElement('div'); d.style.cssText =
   d.innerHTML = '<div style="max-width:440px"><b style="font-size:20px">Offing ne peut pas afficher la 3D</b><br><br>' + msg + '<br><br>Mets à jour ton navigateur (Chrome, Edge, Firefox ou Safari 15+) et vérifie que l’accélération matérielle est activée.</div>'; document.body.appendChild(d); };
 if (typeof WebGLRenderingContext !== 'undefined' && typeof WebGL2RenderingContext === 'undefined') { NOGL('Ton navigateur ne gère pas WebGL 2.'); throw new Error('WebGL2 indisponible'); }
 let renderer;
-try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true }); } catch (e) { NOGL('La carte graphique n’a pas pu être initialisée (WebGL 2).'); throw e; }
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || '') ? 'default' : 'high-performance' }); /* portable à deux cartes graphiques : demande la plus puissante */ } catch (e) { NOGL('La carte graphique n’a pas pu être initialisée (WebGL 2).'); throw e; }
 renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
 // éclairage physique (three.js ≥ r155) : l'ancien mode multipliait l'éclairement des lampes par π
 const LSC = Math.PI;
@@ -1599,7 +1617,8 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
    fx : passe finale (flou, couleurs) ; surf : matières et occlusion ; sky : ciel photo. Bilan visible dans Réglages > Qualité graphique. */
 const SAFE_V = 1, SAFE = { v: SAFE_V, fx: 0, surf: 0, sky: 0, why: '' }; try { const o = JSON.parse(localStorage.getItem('offing.gpu') || 'null'); if (o && o.v === SAFE_V) for (const k of ['fx', 'surf', 'sky']) SAFE[k] = o[k] ? 1 : 0, SAFE.why = String(o.why || '').slice(0, 160); } catch (e) {}
 const PHONE = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || '') || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent || ''));
-const GPU_NAME = () => { try { const g = renderer.getContext(), x = g.getExtension('WEBGL_debug_renderer_info'); return String(g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER)).slice(0, 60); } catch (e) { return '?'; } };
+let _gpu = null; const GPU_FULL = () => { if (_gpu === null) try { const g = renderer.getContext(), x = g.getExtension('WEBGL_debug_renderer_info'); _gpu = String(g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER) || ''); } catch (e) { _gpu = ''; } return _gpu; }, GPU_NAME = () => GPU_FULL().slice(0, 60) || '?';
+const GPU_SHORT = () => { const m = /^ANGLE \([^,]*, ?(?:ANGLE Metal Renderer: )?(.*?)(?: \(0x[0-9a-f]+\))?(?: Direct3D.*| OpenGL.*|, .*)?\)?$/i.exec(GPU_FULL()); return (m ? m[1] : GPU_FULL()).replace(/\((R|TM)\)/g, '').replace(/[<>&"]/g, '').trim().slice(0, 48); }; // nom lisible, pour les réglages
 function gpuOff(keys, why) { let n = 0; for (const k of keys) if (!SAFE[k]) { SAFE[k] = 1; n++; } if (!n) return; SAFE.why = String(why).replace(/\s+/g, ' ').slice(0, 160); console.warn('graphismes : effet coupé', keys.join(','), SAFE.why, GPU_NAME()); try { localStorage.setItem('offing.gpu', JSON.stringify(SAFE)); } catch (e) {}
   if (keys.includes('surf')) { oceanMat.defines = {}; oceanMat.needsUpdate = true; } if (keys.includes('sky')) { SKY_MATS().forEach(m => { m.defines = {}; m.needsUpdate = true; }); ENVMAP.st = null; } SAFE.redo = true; }
 renderer.debug.onShaderError = (gl, pr, vs, fs) => { const l = (gl.getShaderInfoLog(fs) || gl.getShaderInfoLog(vs) || gl.getProgramInfoLog(pr) || 'refus sans message'); console.error('THREE.WebGLProgram', l.slice(0, 500)); const t = gl.getShaderSource(fs) || ''; gpuOff(/uExp;/.test(t) ? ['fx'] : /uPhT/.test(t) && !/uFG/.test(t) ? ['sky'] : ['surf'], 'nuanceur : ' + l); };
@@ -2781,6 +2800,7 @@ function applyGfx(level) {
   if (typeof pGeo !== 'undefined') pGeo.setDrawRange(0, Math.round(NP * P.parts) * 2);
   if (typeof IMOCA_VIS !== 'undefined') IMOCA_VIS.forEach(applyImocaModel);
   if (typeof resize === 'function') resize();
+  if (running && GAME.loaded && !LAUNCHING) warmShaders(4000); // réglage changé en cours de partie
 }
 
 
@@ -8203,7 +8223,7 @@ function showMenu(view) {
   else if (view === 'settings') { const lv = SETTINGS.gfx, seg = (k, opts) => `<div class="seg">${opts.map(([v, l]) => `<button data-set="${k}" data-val="${v}" class="${String(SETTINGS[k]) === String(v) ? 'on' : ''}">${l}</button>`).join('')}</div>`;
     html += `${BACK}<h3>⚙ ${T('Réglages', 'Settings')}</h3>
     <div class="setrow"><div><b>${T('Langue', 'Language')}</b></div>${seg('lang', [['fr', 'Français'], ['en', 'English']])}</div>
-    <div class="setrow"><div><b>${T('Qualité graphique', 'Graphics quality')}</b><small>${T(`Actuelle : ${GFX.level === 'low' ? 'basse' : GFX.level === 'med' ? 'moyenne' : 'haute'}. Basse : résolution réduite, sans ombres, mer allégée.`, `Current: ${GFX.level}. Low: reduced resolution, no shadows, lighter sea mesh.`)}${SAFE.fx || SAFE.surf || SAFE.sky ? `<br>⚠ ${T('Effets coupés sur cet appareil', 'Effects turned off on this device')} : ${[SAFE.fx && T('couleurs', 'colours'), SAFE.surf && T('matières', 'materials'), SAFE.sky && T('ciel photo', 'photo sky')].filter(Boolean).join(', ')} (${esc(SAFE.why)} · ${esc(GPU_NAME())}) <button class="chip" id="gpuRetry">${T('Réessayer', 'Retry')}</button>` : ''}</small></div>${seg('gfx', [['auto', 'Auto'], ['low', T('Basse', 'Low')], ['med', T('Moyenne', 'Medium')], ['high', T('Haute', 'High')]])}</div>
+    <div class="setrow"><div><b>${T('Qualité graphique', 'Graphics quality')}</b><small>${T(`Actuelle : ${GFX.level === 'low' ? 'basse' : GFX.level === 'med' ? 'moyenne' : 'haute'}. Basse : résolution réduite, sans ombres, mer allégée.`, `Current: ${GFX.level}. Low: reduced resolution, no shadows, lighter sea mesh.`)}${SETTINGS.gfx === 'auto' && GPU_SHORT() ? ' ' + T('Auto : selon ta carte graphique', 'Auto: based on your graphics card') + ' (' + GPU_SHORT() + ').' : ''}${SAFE.fx || SAFE.surf || SAFE.sky ? `<br>⚠ ${T('Effets coupés sur cet appareil', 'Effects turned off on this device')} : ${[SAFE.fx && T('couleurs', 'colours'), SAFE.surf && T('matières', 'materials'), SAFE.sky && T('ciel photo', 'photo sky')].filter(Boolean).join(', ')} (${esc(SAFE.why)} · ${esc(GPU_NAME())}) <button class="chip" id="gpuRetry">${T('Réessayer', 'Retry')}</button>` : ''}</small></div>${seg('gfx', [['auto', 'Auto'], ['low', T('Basse', 'Low')], ['med', T('Moyenne', 'Medium')], ['high', T('Haute', 'High')]])}</div>
     <div class="setrow"><div><b>${T('Images par seconde', 'Frame rate')}</b><small>${T('60 : fluide et économe. Éco : 30 i/s, moitié moins de calcul (portable sur batterie). Max : fréquence de l\'écran (120 Hz, 144 Hz…).', '60: smooth and frugal. Eco: 30 fps, half the work (laptop on battery). Max: screen refresh rate (120 Hz, 144 Hz…).')}</small></div>${seg('fps', [['30', T('Éco', 'Eco')], ['60', '60'], ['max', 'Max']])}</div>
     <div class="setrow"><div><b>${T('Ciel', 'Sky')}</b><small>${T('Volume : cumulus en trois dimensions, qui se forment et avancent avec le vent (plus gourmand). Photo : cumulus tirés d’un panorama HDR. Auto : volume sur ordinateur, photo sur téléphone.', 'Volume: three-dimensional cumulus that drift with the wind (heavier). Photo: cumulus from an HDR panorama. Auto: volume on computers, photo on phones.')}</small></div>${seg('nuages', [['auto', 'Auto'], ['vol', 'Volume'], ['photo', 'Photo']])}</div>
     <div class="setrow"><div><b>${T('Couleurs', 'Colours')}</b><small>${T('Étalonnage de l’image, adapté à l’heure et au temps. Sans effet en qualité basse.', 'Colour grading, adapted to time and weather. No effect at low quality.')}</small></div>${seg('look', [['nat', T('Naturel', 'Natural')], ['cine', T('Cinéma', 'Cinema')], ['vif', T('Vif', 'Vivid')], ['off', T('Brut', 'Raw')]])}</div>
@@ -8289,6 +8309,12 @@ const LD_TIPS = [
   ['Défi du jour : même météo pour tout le monde, seul ton routage fait la différence.', 'Daily challenge: same weather for everyone, only your routing makes the difference.'],
 ];
 function ldInfo(c, daily) { return { t: (c.vg ? '' : daily === 'week' ? T('Course de la semaine · ', 'Race of the week · ') : daily ? T('Défi du jour · ', 'Daily challenge · ') : '') + cN(c), s: CLS.name + (c.vg ? ` · ${cZ(c)} · ≈ ${vgNm(c)} nm · ${T('édition', 'edition')} ${vgEdName()}` : c.coastal || c.week ? ` · ${cZ(c)} · ${c.nm} nm` : ''), img: c.box ? courseThumb(c, 640, 360) : null }; }
+/* Nuanceurs compilés en arrière-plan (KHR_parallel_shader_compile) : la page reste réactive, et le dessin attend qu'ils soient prêts au lieu de se figer. */
+const SHW = { busy: false };
+async function warmShaders(max) {
+  if (SHW.busy) return; SHW.busy = true;
+  try { updateCamera(); const L = [renderer.compileAsync(scene, camera)]; if (GFX.level !== 'low') L.push(renderer.compileAsync(CLP.sc, camera)); if (GFX.level !== 'low' && !SAFE.fx) L.push(renderer.compileAsync(FXP.sc, FXP.cam)); await Promise.race([Promise.all(L), ldSleep(max)]); } catch (e) { console.warn('nuanceurs :', e && e.message); }
+  finally { SHW.busy = false; } }
 async function launch(info, prep, msg) {
   if (LAUNCHING) return; LAUNCHING = true; MENU_CINE = false; GAME.loaded = true; document.body.classList.remove('mblur'); $('overlay').classList.remove('mu');
   const tip = LD_TIPS[Math.floor(Math.random() * LD_TIPS.length)], step = (t, p) => { $('ldStep').textContent = t; $('ldBar').style.width = Math.round(p * 100) + '%'; };
@@ -8308,8 +8334,8 @@ async function launch(info, prep, msg) {
     while (ROUTE.busy && performance.now() - t0 < rWait) { const t1 = performance.now(); while (ROUTE.busy && performance.now() - t1 < 40) runJobs();
       step(T(`Calcul du routage… ${ROUTE.steps} isochrones`, `Routing… ${ROUTE.steps} isochrones`), 0.35 + 0.45 * Math.min(1, ROUTE.steps / 70)); await nextFrame(); }
     step(T('Côtes, hauts-fonds et vagues…', 'Coasts, shallows and waves…'), 0.84); await nextFrame(); SDF.valid = false; computeShoreField(); oceanFFTUpdate(0, true);
-    step(T('Préparation des shaders…', 'Compiling shaders…'), 0.93); await nextFrame(); try { updateCamera(); renderer.compile(scene, camera); } catch (e) {}
-    step(T('Prêt !', 'Ready!'), 1); await nextFrame(); await ldSleep(300);
+    step(T('Préparation des shaders…', 'Compiling shaders…'), 0.93); await nextFrame(); await warmShaders(12000);
+    step(T('Prêt !', 'Ready!'), 1); for (let i = 0; i < 3; i++) await nextFrame(); // premières images dessinées derrière l'écran de chargement await ldSleep(300);
   } catch (e) { console.error(e); }
   finally { LAUNCHING = false; }
   $('loader').classList.add('hide');
@@ -10305,7 +10331,8 @@ function updateEnv(rdt) {
   const moonUp = smooth(-0.02, 0.1, MOON.y) * (1 - dayF);
   sunLight.color.copy(sunUp > 0.02 ? SUNCOL : MOONC); sunLight.intensity = LSC * (1.1 * sunUp * (0.12 + 0.88 * ENV.sunVis) + 0.72 * moonUp * (1 - 0.6 * cl) + fl * 0.6);
   sunLight.position.copy(sunUp > 0.02 ? SUN : MOON).multiplyScalar(60); sunLight.target.position.set(0, 0, 0);
-  const wantSh = !isMobile() && (sunUp > 0.02 || moonUp > 0.2); if (sunLight.castShadow !== wantSh) sunLight.castShadow = wantSh;
+  // ombres : la lumière reste « porteuse d'ombre » en permanence et seule leur intensité change ; basculer castShadow au crépuscule obligeait à recompiler une vingtaine de nuanceurs en pleine course
+  const canSh = renderer.shadowMap.enabled && !isMobile(); if (sunLight.castShadow !== canSh) sunLight.castShadow = canSh; sunLight.shadow.intensity = sunUp > 0.02 || moonUp > 0.2 ? 1 : 0;
   hemi.color.copy(HEMI_N).lerp(HEMI_D, dayF); hemi.groundColor.setRGB(0.11, 0.23, 0.32).multiplyScalar(0.25 + 0.75 * dayF);
   // nuit : la lumière des étoiles et du ciel lunaire garde un peu de lecture des volumes (l'IBL est quasi noire la nuit)
   hemi.intensity = LSC * ((0.34 + 0.42 * dayF * (1 - 0.15 * cl) + 0.12 * moonUp0) * (ENVMAP.on ? 0.42 + 0.4 * (1 - dayF) : 1) + fl * 1.4);
@@ -10777,9 +10804,21 @@ function gpuCheck(fx) {
   if (fx) { renderer.setRenderTarget(null); renderer.render(scene, camera); if (!gpuBlack()) { gpuOff(['fx'], 'passe finale noire'); return; } } // la même scène sans la passe finale est bonne : c'est elle
   if (ENV.dayF > 0.4) { if (!SAFE.surf) gpuOff(['surf', 'fx'], 'image noire'); else if (!SAFE.sky) gpuOff(['sky'], 'image noire'); } }
 const _fxM = new THREE.Matrix4();
+/* Ombres : la carte d'ombre n'est redessinée qu'une image sur deux. Entre-temps on la fait suivre le bateau (matrice d'ombre × ancienne pose × pose
+   actuelle inversée) : le roulis et le tangage ne la décollent pas. Coupée la nuit noire, où elle ne sert à rien. */
+const SHD = { k: 0, key: '', V: null, n: 0, m0: new THREE.Matrix4(), b0: new THREE.Matrix4() };
+function drawScene() {
+  const M = renderer.shadowMap, S = sunLight.shadow, V = player && player.vis, au = M.autoUpdate; let due = false; M.autoUpdate = false; M.needsUpdate = false;
+  if (M.enabled && sunLight.castShadow && S.intensity > 0) {
+    if (V) V.root.updateMatrixWorld(); const key = cam.mode + S.mapSize.x + PORT.on + GFX.level;
+    due = !V || V !== SHD.V || !S.map || paused || PORT.on || key !== SHD.key || (SHD.k ^= 1) === 1; SHD.key = key; SHD.V = V;
+    if (due) M.needsUpdate = true; else S.matrix.copy(_fxM.copy(V.root.matrixWorld).invert()).premultiply(SHD.b0).premultiply(SHD.m0); }
+  else SHD.V = null;
+  renderer.render(scene, camera); M.autoUpdate = au;
+  if (due) { SHD.n++; SHD.m0.copy(S.matrix); if (V) SHD.b0.copy(V.root.matrixWorld); } }
 function fxRender(rdt, bvx, bvz) {
   const blur = SETTINGS.blur && !PHONE; // téléphone : pas de flou (il impose de copier la profondeur anticrénelée, coûteux et mal géré par certaines puces)
-  if (GFX.level === 'low' || SAFE.fx || (!blur && !LOOKS[SETTINGS.look])) { FXP.prev = false; if (FXP.rt) { if (FXP.rt.depthTexture) FXP.rt.depthTexture.dispose(); FXP.rt.dispose(); FXP.rt = null; } renderer.render(scene, camera); gpuCheck(false); return; }
+  if (GFX.level === 'low' || SAFE.fx || (!blur && !LOOKS[SETTINGS.look])) { FXP.prev = false; if (FXP.rt) { if (FXP.rt.depthTexture) FXP.rt.depthTexture.dispose(); FXP.rt.dispose(); FXP.rt = null; } drawScene(); gpuCheck(false); return; }
   gradeTick(rdt); renderer.getDrawingBufferSize(FXP.sz); const w = FXP.sz.x, h = FXP.sz.y, U = FXP.U;
   if (!FXP.rt || FXP.w !== w || FXP.h !== h || FXP.blur !== blur) { if (FXP.rt) { if (FXP.rt.depthTexture) FXP.rt.depthTexture.dispose(); FXP.rt.dispose(); } const d = blur ? new THREE.DepthTexture(w, h, THREE.UnsignedIntType) : null; FXP.blur = blur;
     FXP.rt = new THREE.WebGLRenderTarget(w, h, { samples: 4, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthTexture: d, stencilBuffer: false, resolveDepthBuffer: blur }); FXP.rt.texture.colorSpace = THREE.LinearSRGBColorSpace; FXP.rt.isXRRenderTarget = true; // les matériaux gardent leur rendu écran (épaule douce comprise)
@@ -10792,7 +10831,7 @@ function fxRender(rdt, bvx, bvz) {
   if (U.uK.value > 0) { U.uInv.value.copy(FXP.vp).invert(); U.uPrev.value.copy(FXP.pvp); U.uPrevB.value.multiplyMatrices(FXP.pvp, _fxM.multiplyMatrices(FXP.pb, U.uBI.value)); U.uSea.value.set(bvx * rdt, 0, bvz * rdt); U.uNF.value.set(camera.near, camera.far); }
   // carène vue à travers l'eau : seulement ici, la texture ayant un canal alpha (l'écran n'en a pas)
   const sub = V && !SAFE.surf && !PORT.on && AOV.uAoT.value ? 1 : 0; AOV.uSub.value.set(sub ? waveH(V.root.position.x, V.root.position.z) : 0, (oceanU.uAbs.value.y + oceanU.uAbs.value.z) * 0.9 + 0.10 * smooth(4, 16, player.spd), sub); oceanMat.blending = sub ? THREE.CustomBlending : THREE.NormalBlending;
-  renderer.setRenderTarget(FXP.rt); renderer.render(scene, camera); renderer.setRenderTarget(null); oceanMat.blending = THREE.NormalBlending; AOV.uSub.value.z = 0;
+  renderer.setRenderTarget(FXP.rt); drawScene(); renderer.setRenderTarget(null); oceanMat.blending = THREE.NormalBlending; AOV.uSub.value.z = 0;
   const sh = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false; renderer.render(FXP.sc, FXP.cam); renderer.shadowMap.autoUpdate = sh; gpuCheck(true);
   FXP.pvp.copy(FXP.vp); FXP.pp.copy(camera.position); FXP.pq.copy(camera.quaternion); if (V) FXP.pb.copy(V.root.matrixWorld); FXP.mode = cam.mode; FXP.prev = true;
 }
@@ -10846,6 +10885,7 @@ function frame(now) {
   const dd = now - FCAP.last; FCAP.last = now; if (dd > 2 && dd < 50) FCAP.ref += (dd - FCAP.ref) * 0.05;
   const tgt = SETTINGS.fps === 'max' ? 0 : SETTINGS.fps === '30' ? 30 : 60, nSkip = tgt ? Math.max(1, Math.round(1000 / tgt / FCAP.ref)) : 1;
   if (++FCAP.k < nSkip && !document.hidden) { requestAnimationFrame(frame); return; } FCAP.k = 0;
+  if (SHW.busy) { last = now; requestAnimationFrame(frame); return; } // nuanceurs en cours de compilation : la dernière image reste affichée
   const unl = !GAME.loaded && !LAUNCHING, stat = (menuStatic() || unl) && !livLive(), need = false;
   renderer.domElement.style.visibility = stat ? 'hidden' : ''; MENU_BG.style.display = stat ? 'block' : 'none';
   if (stat && !need) { last = now; requestAnimationFrame(frame); return; }
