@@ -107,10 +107,11 @@ Pour bloquer la fusion quand un contrôle échoue : GitHub, Settings, Rules, nou
 - **Passe finale** (`FXP`, `LOOKS`) : flou de mouvement par la profondeur (pose de 1/60 s, bateau net) et étalonnage selon l'heure, la couverture et la latitude.
 - **Voiles** (`CLOTH`, `clothSails`) : simulation de tissu pour les voiles du joueur (315 points par voile, 120 pas/s, ≈ 0,6 ms par voile et par image). La forme réglée donne la coupe ; vent apparent, poids et mouvements du bateau donnent le reste. Les autres bateaux gardent la forme calculée par le nuanceur.
 - **Élagage hors champ** : mer en 3 couronnes et secteurs (`oceanCull`), relief en 36 tuiles, bâtiments, arbres et bateaux de Lorient par cellules de 700 m (`decoupe`), voiles par sphère englobante.
+- **Upscaling** (`FXP.s`, `upBase`, `agr`) : la 3D est dessinée plus petite, puis agrandie par la passe finale (bicubique Catmull-Rom en 5 lectures, netteté adaptée au contraste local). Auto : 77 % en moyenne, 100 % en haute et sur téléphone ; `perfAdapt` descend jusqu'à 50 % si ça rame. Sans effet en basse. F8 affiche les deux définitions.
 - **Fluidité** : carte graphique puissante demandée au navigateur (`powerPreference`, sauf téléphone) ; qualité « Auto » déduite du nom de la carte (`gpuTier`, repli sur le nombre de cœurs) ; nuanceurs compilés en arrière-plan pendant le chargement (`warmShaders`) ; carte d'ombre redessinée une image sur deux et recalée sur le bateau entre-temps (`drawScene`, `SHD`) ; `castShadow` ne bascule plus jamais en jeu (recompilation de tous les nuanceurs), seule `shadow.intensity` change ; pas de `backdrop-filter` au-dessus de la 3D. Mesure : F8.
 - **Garde-fou** (`SAFE`, `gpuCheck`) : nuanceur refusé, image noire ou contexte perdu → l'effet en cause est coupé et mémorisé (`offing.gpu`). Bilan et bouton « Réessayer » dans Réglages > Qualité graphique. Pas de flou sur téléphone (`PHONE`) : il impose de copier une profondeur anticrénelée.
 
-Réglages : Nuages, Couleurs, Flou de mouvement. Finition, pavillon et sillage sont enregistrés par bateau (`COS.by`).
+Réglages : Résolution 3D, Nuages, Couleurs, Flou de mouvement. Finition, pavillon et sillage sont enregistrés par bateau (`COS.by`).
 
 ## First 31.7, rade de Lorient, côtes et mers du Sud
 

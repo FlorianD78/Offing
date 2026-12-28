@@ -70,6 +70,10 @@ test('qualité haute : nuages, occlusion, matières, flou et couleurs sans erreu
   await attend(page, 'player.vis.ao && AOV.uAoK.value > 0 && PHS.U.uPhOn.value === 0 && CLP.vol && CLP.rh && FXP.prev'); // auto sur ordinateur : nuages en volume, avec leur image précédente
   await page.evaluate(() => window.__G("SETTINGS.nuages = 'photo'; 1")); await attend(page, 'PHS.U.uPhOn.value === 1 && !CLP.vol'); await page.evaluate(() => window.__G("SETTINGS.nuages = 'auto'; 1")); await attend(page, 'CLP.vol');
   expect(await lit(page, 'oceanU.uAbs.value.x > oceanU.uAbs.value.y'), 'l\'eau absorbe d\'abord le rouge').toBe(true); expect(await lit(page, 'oceanMat.blending === THREE.NormalBlending'), 'mélange de la carène remis à la normale').toBe(true);
+  // upscaling : 3D plus petite que l'écran, image agrandie non noire, puis retour en définition native
+  expect(await lit(page, 'FXP.s'), 'qualité haute : définition native par défaut').toBe(1); await page.evaluate(() => window.__G("SETTINGS.ups = 'perf'; 1")); await attend(page, 'FXP.s === 0.6 && FXP.U.uUp.value > 0 && FXP.prev');
+  const ups = await lit(page, '[FXP.w / renderer.domElement.width, renderer.getPixelRatio()]'); expect(ups[0]).toBeGreaterThan(0.58); expect(ups[0]).toBeLessThan(0.62); await page.evaluate(() => window.__G('GCK.n = 0; 1')); await attend(page, 'GCK.n > 4'); expect(await lit(page, 'SAFE.fx')).toBe(0);
+  await page.evaluate(() => window.__G("SETTINGS.ups = 'auto'; 1")); await attend(page, 'FXP.s === 1 && FXP.U.uUp.value === 0');
   await page.evaluate(() => window.__G("setCamMode('onboard'); 1")); await attend(page, "FXP.mode === 'onboard'");
   expect(await lit(page, 'player.vis.mainMesh.geometry.userData.su.uCl.value'), 'grand-voile simulée').toBe(1);
   const mer = await lit(page, 'OC_ALL.map(o => [o.geometry.drawRange.count, o.geometry.userData.NS * o.geometry.userData.per])'); expect(mer[2][0], 'mer hors champ non dessinée').toBeLessThan(mer[2][1] * 0.75); expect(mer[2][0]).toBeGreaterThan(0);

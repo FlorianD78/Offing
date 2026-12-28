@@ -708,7 +708,7 @@ const pad = v => String(v).padStart(2, '0');
 function fmtRace(s) { s = Math.max(0, Math.floor(s)); const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); return `J+${d} · ${pad(h)}:${pad(m)}`; }
 function fmtDur(s) { s = Math.max(0, Math.floor(s)); const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); return (d ? d + 'j ' : '') + `${pad(h)}h${pad(m)}`; }
 /* ===================== RÉGLAGES (langue, graphismes) ===================== */
-const SETTINGS = (() => { let o = {}; try { o = JSON.parse(localStorage.getItem('gl3d_settings')) || {}; } catch (e) {} return Object.assign({ lang: (navigator.language || 'fr').toLowerCase().startsWith('fr') ? 'fr' : 'fr', gfx: 'auto', halo: true, shore: true, fps: '60', cabLight: 'blue', nuages: 'auto', blur: true, look: 'nat' }, o); })();
+const SETTINGS = (() => { let o = {}; try { o = JSON.parse(localStorage.getItem('gl3d_settings')) || {}; } catch (e) {} return Object.assign({ lang: (navigator.language || 'fr').toLowerCase().startsWith('fr') ? 'fr' : 'fr', gfx: 'auto', halo: true, shore: true, fps: '60', cabLight: 'blue', nuages: 'auto', ups: 'auto', blur: true, look: 'nat' }, o); })();
 const saveSettings = () => { try { localStorage.setItem('gl3d_settings', JSON.stringify(SETTINGS)); } catch (e) {} };
 let LANG = SETTINGS.lang === 'en' ? 'en' : 'fr';
 const T = (fr, en) => LANG === 'en' ? en : fr, TL = T; // TL : alias pour les fonctions qui ont une variable locale T
@@ -2094,7 +2094,7 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(50000, 48, 24), new THREE.Sh
 const _cpv = new THREE.Matrix4(), _cq = new THREE.Quaternion();
 function renderClouds() {
   if (!N3.tex) { N3.tex = makeNoise3D(); CLOUDU.uN3.value = N3.tex; }
-  renderer.getDrawingBufferSize(CLP.sz); const w = Math.max(64, Math.round(CLP.sz.x * PHS.k())), h = Math.max(64, Math.round(CLP.sz.y * PHS.k()));
+  renderer.getDrawingBufferSize(CLP.sz); const w = Math.max(64, Math.round(CLP.sz.x * PHS.k() * Math.sqrt(FXP.s))), h = Math.max(64, Math.round(CLP.sz.y * PHS.k() * Math.sqrt(FXP.s)));
   const turn = CLP.q ? 2 * Math.acos(Math.min(1, Math.abs(CLP.q.dot(camera.quaternion)))) : 9;
   if (CLP.rt && CLP.w === w && CLP.h === h && (CLP.k = (CLP.k || 0) + 1) % 2 === 1 && turn < 0.05 && CLP.fov === camera.fov && CLP.asp === camera.aspect) return;
   CLP.q = (CLP.q || new THREE.Quaternion()).copy(camera.quaternion); CLP.fov = camera.fov; CLP.asp = camera.aspect; CLP.k = 0;
@@ -8267,6 +8267,7 @@ function showMenu(view) {
     <div class="setrow"><div><b>${T('Qualité graphique', 'Graphics quality')}</b><small>${T(`Actuelle : ${GFX.level === 'low' ? 'basse' : GFX.level === 'med' ? 'moyenne' : 'haute'}. Basse : résolution réduite, sans ombres, mer allégée.`, `Current: ${GFX.level}. Low: reduced resolution, no shadows, lighter sea mesh.`)}${SETTINGS.gfx === 'auto' && GPU_SHORT() ? ' ' + T('Auto : selon ta carte graphique', 'Auto: based on your graphics card') + ' (' + GPU_SHORT() + ').' : ''}${SAFE.fx || SAFE.surf || SAFE.sky ? `<br>⚠ ${T('Effets coupés sur cet appareil', 'Effects turned off on this device')} : ${[SAFE.fx && T('couleurs', 'colours'), SAFE.surf && T('matières', 'materials'), SAFE.sky && T('ciel photo', 'photo sky')].filter(Boolean).join(', ')} (${esc(SAFE.why)} · ${esc(GPU_NAME())}) <button class="chip" id="gpuRetry">${T('Réessayer', 'Retry')}</button>` : ''}</small></div>${seg('gfx', [['auto', 'Auto'], ['low', T('Basse', 'Low')], ['med', T('Moyenne', 'Medium')], ['high', T('Haute', 'High')]])}</div>
     <div class="setrow"><div><b>${T('Images par seconde', 'Frame rate')}</b><small>${T('60 : fluide et économe. Éco : 30 i/s, moitié moins de calcul (portable sur batterie). Max : fréquence de l\'écran (120 Hz, 144 Hz…).', '60: smooth and frugal. Eco: 30 fps, half the work (laptop on battery). Max: screen refresh rate (120 Hz, 144 Hz…).')}</small></div>${seg('fps', [['30', T('Éco', 'Eco')], ['60', '60'], ['max', 'Max']])}</div>
     <div class="setrow"><div><b>${T('Ciel', 'Sky')}</b><small>${T('Volume : cumulus en trois dimensions, qui se forment et avancent avec le vent (plus gourmand). Photo : cumulus tirés d’un panorama HDR. Auto : volume sur ordinateur, photo sur téléphone.', 'Volume: three-dimensional cumulus that drift with the wind (heavier). Photo: cumulus from an HDR panorama. Auto: volume on computers, photo on phones.')}</small></div>${seg('nuages', [['auto', 'Auto'], ['vol', 'Volume'], ['photo', 'Photo']])}</div>
+    <div class="setrow"><div><b>${T('Résolution 3D', '3D resolution')}</b><small>${T('La 3D est calculée en plus petit puis agrandie avec un filtre de netteté : plus fluide, un peu moins fine. L’interface ne change pas. Auto : selon la qualité et la fluidité. Sans effet en qualité basse.', 'The 3D view is rendered smaller, then upscaled and sharpened: smoother, slightly softer. The interface is unaffected. Auto: based on quality and frame rate. No effect in low quality.')}</small></div>${seg('ups', [['auto', 'Auto'], ['nat', T('Native', 'Native')], ['qual', T('Équilibrée', 'Balanced')], ['perf', T('Rapide', 'Fast')]])}</div>
     <div class="setrow"><div><b>${T('Couleurs', 'Colours')}</b><small>${T('Étalonnage de l’image, adapté à l’heure et au temps. Sans effet en qualité basse.', 'Colour grading, adapted to time and weather. No effect at low quality.')}</small></div>${seg('look', [['nat', T('Naturel', 'Natural')], ['cine', T('Cinéma', 'Cinema')], ['vif', T('Vif', 'Vivid')], ['off', T('Brut', 'Raw')]])}</div>
     <div class="setrow"><div><b>${T('Flou de mouvement', 'Motion blur')}</b><small>${T('Léger, sur la mer et quand la caméra tourne ; le bateau reste net. Sans effet en qualité basse ni sur téléphone.', 'Subtle, on the sea and when the camera turns; the boat stays sharp. No effect at low quality or on phones.')}</small></div>${seg('blur', [[true, T('Oui', 'On')], [false, T('Non', 'Off')]])}</div>
     <div class="setrow"><div><b>${T('Halo des bouées', 'Mark halos')}</b><small>${T('Disque lumineux sur la zone de validation de chaque marque.', 'Glowing disc over each mark\'s rounding zone.')}</small></div>${seg('halo', [[true, T('Oui', 'On')], [false, T('Non', 'Off')]])}</div>
@@ -10806,16 +10807,25 @@ function updateCamera(rdt = 0.016) {
    bateau). Les pixels du bateau suivent le bateau : il reste net. Temps de pose fixe (1/60 s), donc même flou à 30, 60 ou 120 i/s.
    Étalonnage : exposition, balance, contraste, teintes des ombres et des lumières, saturation ; les valeurs glissent avec l'heure, la couverture
    nuageuse et la latitude. Tramage final contre les bandes dans les dégradés du ciel. Coupé en qualité basse. */
-const FXP = { rt: null, w: 0, h: 0, prev: false, sz: new THREE.Vector2(), vp: new THREE.Matrix4(), pvp: new THREE.Matrix4(), pb: new THREE.Matrix4(), pp: new THREE.Vector3(), pq: new THREE.Quaternion(), mode: '', g: null,
-  U: { tC: { value: null }, tD: { value: null }, uInv: { value: new THREE.Matrix4() }, uPrev: { value: new THREE.Matrix4() }, uPrevB: { value: new THREE.Matrix4() }, uBI: { value: new THREE.Matrix4() }, uB0: { value: new THREE.Vector3() }, uB1: { value: new THREE.Vector3() }, uSea: { value: new THREE.Vector3() }, uK: { value: 0 }, uNF: { value: new THREE.Vector2(0.5, 6e4) }, uPx: { value: new THREE.Vector2(1, 1) },
+const FXP = { s: 1, rt: null, w: 0, h: 0, prev: false, sz: new THREE.Vector2(), vp: new THREE.Matrix4(), pvp: new THREE.Matrix4(), pb: new THREE.Matrix4(), pp: new THREE.Vector3(), pq: new THREE.Quaternion(), mode: '', g: null,
+  U: { tC: { value: null }, tD: { value: null }, uInv: { value: new THREE.Matrix4() }, uPrev: { value: new THREE.Matrix4() }, uPrevB: { value: new THREE.Matrix4() }, uBI: { value: new THREE.Matrix4() }, uB0: { value: new THREE.Vector3() }, uB1: { value: new THREE.Vector3() }, uSea: { value: new THREE.Vector3() }, uK: { value: 0 }, uNF: { value: new THREE.Vector2(0.5, 6e4) }, uPx: { value: new THREE.Vector2(1, 1) }, uUp: { value: 0 },
     uG: { value: 0 }, uExp: { value: 1 }, uWb: { value: new THREE.Vector3(1, 1, 1) }, uTone: { value: new THREE.Vector4(1, 1, 0, 0) }, uSh: { value: new THREE.Vector3() }, uHi: { value: new THREE.Vector3() }, uVig: { value: 0 } } };
 FXP.mat = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, fog: false, uniforms: FXP.U,
   vertexShader: 'varying vec2 vUv; void main(){ vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-  fragmentShader: `uniform sampler2D tC; uniform highp sampler2D tD; uniform mat4 uInv; uniform mat4 uPrev; uniform mat4 uPrevB; uniform mat4 uBI; uniform vec3 uB0; uniform vec3 uB1; uniform vec3 uSea; uniform float uK; uniform vec2 uNF; uniform vec2 uPx;
+  fragmentShader: `uniform sampler2D tC; uniform highp sampler2D tD; uniform mat4 uInv; uniform mat4 uPrev; uniform mat4 uPrevB; uniform mat4 uBI; uniform vec3 uB0; uniform vec3 uB1; uniform vec3 uSea; uniform float uK; uniform vec2 uNF; uniform vec2 uPx; uniform float uUp;
     uniform float uG; uniform float uExp; uniform vec3 uWb; uniform vec4 uTone; uniform vec3 uSh; uniform vec3 uHi; uniform float uVig; varying vec2 vUv;
     float lin(float z){ return uNF.x * uNF.y / (uNF.y - z * (uNF.y - uNF.x)); }
+    // agrandissement : filtre bicubique (Catmull-Rom, 5 lectures) puis netteté plus forte dans les zones douces que sur les arêtes déjà franches, bornée par les voisins (pas de halo)
+    vec3 agr(vec2 uv){
+      vec2 p = uv / uPx, tc = floor(p - 0.5) + 0.5, f = p - tc, f2 = f * f, f3 = f2 * f, w0 = f2 - 0.5 * (f3 + f), w1 = 1.5 * f3 - 2.5 * f2 + 1.0, w3 = 0.5 * (f3 - f2), w2 = 1.0 - w0 - w1 - w3, w12 = w1 + w2;
+      vec2 t0 = (tc - 1.0) * uPx, t1 = (tc + w2 / w12) * uPx, t3 = (tc + 2.0) * uPx;
+      vec3 m = texture2D(tC, t1).rgb, n = texture2D(tC, vec2(t1.x, t0.y)).rgb, o = texture2D(tC, vec2(t0.x, t1.y)).rgb, e = texture2D(tC, vec2(t3.x, t1.y)).rgb, b = texture2D(tC, vec2(t1.x, t3.y)).rgb;
+      float km = w12.x * w12.y, kn = w12.x * w0.y, ko = w0.x * w12.y, ke = w3.x * w12.y, kb = w12.x * w3.y;
+      vec3 c = (m * km + n * kn + o * ko + e * ke + b * kb) / (km + kn + ko + ke + kb), mn = min(m, min(min(n, o), min(e, b))), mx = max(m, max(max(n, o), max(e, b)));
+      vec3 a = sqrt(clamp(min(mn, 1.0 - mx) / max(mx, 0.004), 0.0, 1.0)) * -uUp; c = (c + (n + o + e + b) * a) / (1.0 + 4.0 * a);
+      vec3 g = (mx - mn) * 0.12; return clamp(c, max(mn - g, 0.0), mx + g); }
     void main(){
-      vec3 c = texture2D(tC, vUv).rgb; float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+      vec3 c = uUp > 0.0 ? agr(vUv) : texture2D(tC, vUv).rgb; float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
       if (uK > 0.0) {
         float z = texture2D(tD, vUv).r; vec4 h = uInv * vec4(vec3(vUv, z) * 2.0 - 1.0, 1.0); vec3 P = h.xyz / h.w, q = (uBI * vec4(P, 1.0)).xyz;
         bool boat = all(greaterThan(q, uB0)) && all(lessThan(q, uB1)); vec4 a = boat ? uPrevB * vec4(P, 1.0) : uPrev * vec4(P + (z < 1.0 ? uSea : vec3(0.0)), 1.0);
@@ -10851,7 +10861,7 @@ const GCK = { n: 0, key: '' }, _gp = new Uint8Array(4);
 function gpuBlack() { const g = renderer.getContext(), W = g.drawingBufferWidth, H = g.drawingBufferHeight; g.bindFramebuffer(g.FRAMEBUFFER, null); let m = 0; for (const y of [0.12, 0.6, 0.93]) for (const x of [0.1, 0.45, 0.9]) { g.readPixels(Math.floor(W * x), Math.floor(H * y), 1, 1, g.RGBA, g.UNSIGNED_BYTE, _gp); m = Math.max(m, _gp[0], _gp[1], _gp[2]); } renderer.resetState(); return m <= 2; }
 function gpuCheck(fx) {
   if (SAFE.redo) { SAFE.redo = false; GCK.n = 0; scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => { m.needsUpdate = true; }); }); toast(T('Un effet graphique ne marche pas sur cet appareil : je l’ai coupé.', 'One graphics effect does not work on this device: it has been turned off.'), 4000); return; }
-  const key = GFX.level + SETTINGS.look + SETTINGS.blur + SETTINGS.nuages + (fx ? 1 : 0) + PORT.on; if (key !== GCK.key) { GCK.key = key; GCK.n = 0; }
+  const key = GFX.level + SETTINGS.look + SETTINGS.blur + SETTINGS.nuages + SETTINGS.ups + (fx ? 1 : 0) + PORT.on; if (key !== GCK.key) { GCK.key = key; GCK.n = 0; }
   if (!running || paused || PORT.on || GCK.n > 90) return; const n = ++GCK.n; if (n !== 4 && n !== 25 && n !== 90) return;
   const g = renderer.getContext(); if (g.isContextLost()) return; if (!gpuBlack()) return;
   if (fx) { renderer.setRenderTarget(null); renderer.render(scene, camera); if (!gpuBlack()) { gpuOff(['fx'], 'passe finale noire'); return; } } // la même scène sans la passe finale est bonne : c'est elle
@@ -10867,12 +10877,18 @@ function drawScene() {
     due = !V || V !== SHD.V || !S.map || paused || PORT.on || key !== SHD.key || (SHD.k ^= 1) === 1; SHD.key = key; SHD.V = V;
     if (due) M.needsUpdate = true; else S.matrix.copy(_fxM.copy(V.root.matrixWorld).invert()).premultiply(SHD.b0).premultiply(SHD.m0); }
   else SHD.V = null;
+  { const rt = renderer.getRenderTarget(); renderer.getDrawingBufferSize(FXP.sz); spMat.uniforms.uPx.value = (rt ? rt.height : FXP.sz.y) / (2 * Math.tan(camera.fov * D2R / 2)); } // taille des embruns : suit la définition réellement dessinée
   renderer.render(scene, camera); M.autoUpdate = au;
   if (due) { SHD.n++; SHD.m0.copy(S.matrix); if (V) SHD.b0.copy(V.root.matrixWorld); } }
+/* Upscaling : la 3D est calculée à FXP.s fois la définition de l'écran, puis agrandie par la passe finale. En Auto, 77 % en qualité moyenne (−40 % de pixels), 100 % en
+   haute et sur téléphone ; perfAdapt descend ensuite jusqu'à 50 % si ça rame, au lieu de baisser la définition de toute l'image. */
+const upBase = () => SETTINGS.ups === 'nat' ? 1 : SETTINGS.ups === 'qual' ? 0.77 : SETTINGS.ups === 'perf' ? 0.6 : GFX.level === 'med' && !PHONE ? 0.77 : 1;
+const upOn = () => GFX.level !== 'low' && !SAFE.fx;
 function fxRender(rdt, bvx, bvz) {
   const blur = SETTINGS.blur && !PHONE; // téléphone : pas de flou (il impose de copier la profondeur anticrénelée, coûteux et mal géré par certaines puces)
-  if (GFX.level === 'low' || SAFE.fx || (!blur && !LOOKS[SETTINGS.look])) { FXP.prev = false; if (FXP.rt) { if (FXP.rt.depthTexture) FXP.rt.depthTexture.dispose(); FXP.rt.dispose(); FXP.rt = null; } drawScene(); gpuCheck(false); return; }
-  gradeTick(rdt); renderer.getDrawingBufferSize(FXP.sz); const w = FXP.sz.x, h = FXP.sz.y, U = FXP.U;
+  FXP.s = upOn() ? Math.max(0.5, upBase() * PERF.scale) : 1; if (FXP.s > 0.99) FXP.s = 1;
+  if (!upOn() || (!blur && !LOOKS[SETTINGS.look] && FXP.s === 1)) { FXP.s = 1; FXP.prev = false; if (FXP.rt) { if (FXP.rt.depthTexture) FXP.rt.depthTexture.dispose(); FXP.rt.dispose(); FXP.rt = null; } drawScene(); gpuCheck(false); return; }
+  gradeTick(rdt); renderer.getDrawingBufferSize(FXP.sz); const w = Math.round(FXP.sz.x * FXP.s), h = Math.round(FXP.sz.y * FXP.s), U = FXP.U; U.uUp.value = FXP.s < 1 ? 0.15 : 0;
   if (!FXP.rt || FXP.w !== w || FXP.h !== h || FXP.blur !== blur) { if (FXP.rt) { if (FXP.rt.depthTexture) FXP.rt.depthTexture.dispose(); FXP.rt.dispose(); } const d = blur ? new THREE.DepthTexture(w, h, THREE.UnsignedIntType) : null; FXP.blur = blur;
     FXP.rt = new THREE.WebGLRenderTarget(w, h, { samples: 4, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthTexture: d, stencilBuffer: false, resolveDepthBuffer: blur }); FXP.rt.texture.colorSpace = THREE.LinearSRGBColorSpace; FXP.rt.isXRRenderTarget = true; // les matériaux gardent leur rendu écran (épaule douce comprise)
     FXP.w = w; FXP.h = h; U.tC.value = FXP.rt.texture; U.tD.value = d; U.uPx.value.set(1 / w, 1 / h); }
@@ -10898,11 +10914,11 @@ function perfAdapt(ms) {
   if (PERF.off || ms > 120 || document.hidden || MENU_CINE || paused) { PERF.acc = PERF.n = PERF.win = 0; return; }
   PERF.acc += ms; PERF.n++; PERF.win += ms; if (PERF.win < 1000) return;
   const avg = PERF.acc / PERF.n; PERF.acc = PERF.n = PERF.win = 0; if (++PERF.warm < 4) return;
-  const floor = Math.max(0.6, Math.min(1, 1 / GFX.pr)); let sc = PERF.scale;
+  const up = upOn(), floor = up ? Math.min(1, 0.5 / upBase()) : Math.max(0.6, Math.min(1, 1 / GFX.pr)); let sc = PERF.scale; // avec l'upscaling, seule la 3D baisse : on peut descendre plus bas
   if (PERF.probe) { const [prevSc, prevAvg] = PERF.probe; PERF.probe = 0; if (avg > prevAvg * 0.9) { PERF.off = true; sc = prevSc; } }
   else if (avg > 20 && sc > floor) { PERF.probe = [sc, avg]; sc = Math.max(floor, sc - 0.1); PERF.good = 0; }
   else if (avg < 18) { if (++PERF.good >= 4 && sc < 1) { sc = Math.min(1, sc + 0.1); PERF.good = 0; } } else PERF.good = 0;
-  if (sc !== PERF.scale) { PERF.scale = sc; renderer.setPixelRatio(GFX.pr * sc); }
+  if (sc !== PERF.scale) { PERF.scale = sc; if (!up) renderer.setPixelRatio(GFX.pr * sc); }
   // toujours lent (< 33 i/s) alors que la résolution est au plus bas : en mode auto, on descend d'un cran de qualité et on s'en souvient
   if (SETTINGS.gfx === 'auto' && GFX.level !== 'low' && (PERF.off || sc <= floor + 1e-6) && avg > 30) {
     if (++PERF.slow >= 3) { const nl = GFX_ORDER[GFX_ORDER.indexOf(GFX.level) - 1]; GFX_CAP = nl; try { localStorage.setItem('gl3d_gfxcap', nl); } catch (e) {}
@@ -10932,7 +10948,7 @@ function pfEnd(now) {
   PF.el.style.display = 'block';
   PF.el.textContent = `${Math.round(1000 / iv)} i/s · image ${f(iv)} ms (pire ${Math.round(mx(S.dt))} ms)\n` + `calcul ${f(js)} ms (pire ${Math.round(mx(S.js))}) · attente/GPU ≈ ${f(Math.max(0, iv - js))} ms\n`
     + n.map((k, i) => `${k} ${f(av(S.p[i]))}/${Math.round(mx(S.p[i]))}`).join(' · ') + `\nscène : ` + ['mer', 'bateaux', 'terres', 'embruns', 'caméra/son'].map((k, i) => `${k} ${f(av(S.sc[i]))}`).join(' · ')
-    + ` · pas de simu/image ${f(av(S.ns))}\nmer : ` + ['état de mer', 'ciel/nuages', 'FFT', 'reste'].map((k, i) => `${k} ${f(av(S.se[i]))}/${Math.round(mx(S.se[i]))}`).join(' · ') + `\nprocesseur : test ${Math.round(PF.bench)} ms · routeur ${RW.ok ? 'en arrière-plan' : RW.failed ? 'sur le fil principal (worker refusé)' : 'en attente'} · ${(navigator.userAgent.match(/(Firefox|Edg|OPR|Chrome|Version)\/[\d.]+/) || ['?'])[0].replace('Version', 'Safari').replace('Edg/', 'Edge/')} · ${navigator.hardwareConcurrency || '?'} cœurs · écran ×${devicePixelRatio}\nqualité ${SETTINGS.gfx} · résolution ×${PERF.scale.toFixed(2)} · temps ×${accel}`;
+    + ` · pas de simu/image ${f(av(S.ns))}\nmer : ` + ['état de mer', 'ciel/nuages', 'FFT', 'reste'].map((k, i) => `${k} ${f(av(S.se[i]))}/${Math.round(mx(S.se[i]))}`).join(' · ') + `\n3D ${FXP.rt ? FXP.w + '×' + FXP.h + ' → ' : ''}${renderer.domElement.width}×${renderer.domElement.height}${FXP.s < 1 ? ' (' + Math.round(FXP.s * 100) + ' %)' : ''} · qualité ${GFX.level}` + `\nprocesseur : test ${Math.round(PF.bench)} ms · routeur ${RW.ok ? 'en arrière-plan' : RW.failed ? 'sur le fil principal (worker refusé)' : 'en attente'} · ${(navigator.userAgent.match(/(Firefox|Edg|OPR|Chrome|Version)\/[\d.]+/) || ['?'])[0].replace('Version', 'Safari').replace('Edg/', 'Edge/')} · ${navigator.hardwareConcurrency || '?'} cœurs · écran ×${devicePixelRatio}\nqualité ${SETTINGS.gfx} · résolution ×${PERF.scale.toFixed(2)} · temps ×${accel}`;
 }
 function frame(now) {
   const dd = now - FCAP.last; FCAP.last = now; if (dd > 2 && dd < 50) FCAP.ref += (dd - FCAP.ref) * 0.05;
