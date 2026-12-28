@@ -570,7 +570,7 @@ body.hud2.ckp #balP{bottom:124px}
     <button id="mapBig" title="Agrandir la carte (M)">⛶</button><button id="mapClose" class="mob">✕ Fermer</button>
     <button id="mapBoat" title="Centrer sur le bateau">⌖</button>
     <button id="mapFit" title="Vue d'ensemble">◱</button>
-    <button id="mapIso" class="on" title="Afficher les isochrones">≋ Isochrones</button>
+    <button id="mapIso" class="on" title="Afficher les isochrones">≋ Isochrones</button><button id="mapFond" title="Afficher les fonds marins">Fonds</button>
     <span id="rtFilt" class="rtOnly" title="Flotte affichée sur la carte"><button data-rtf="none">Aucun</button><button data-rtf="top" class="on">Top 10</button><button data-rtf="near">Autour de moi</button><button data-rtf="all">Tous</button><button id="rtSolo" title="Course solo : masque les autres bateaux en 3D">Solo</button><button id="rtJrB" title="Journal de pilote : programme ta route (touche J)">📒 Journal</button></span>
     <label class="fc">Prévision <input type="range" id="fcst" min="0" max="120" step="3" value="0"><b id="fcstL">+0 h</b></label>
   </div>
@@ -2555,7 +2555,7 @@ const oceanU = { uAoT: AOV.uAoT, uAoB: AOV.uAoB, uAoN: AOV.uAoN, uAoI: AOV.uAoI,
   uW: { value: WAVES.map(w => new THREE.Vector4(w.dx, w.dz, w.k, w.amp)) }, uWp: { value: WAVES.map(w => new THREE.Vector4(0, w.ph, w.type, w.Q)) }, // x (ω) à 0 : la phase temporelle est dans uPh
   uWind: { value: new THREE.Vector3(0, 1, 10) },
   uFog: { value: 0.000095 }, uRain: { value: 0 }, uGustT: { value: 0 },
-  uSdf: { value: null }, uSdfC: { value: new THREE.Vector2() }, uSdfS: { value: 9000 }, uSdfOn: { value: 0 }, uLag: { value: new THREE.Vector4(0.06, 0.5, 0.52, 0.72) }, uJt: { value: new THREE.Vector2(0.78, 1) }, uAbs: { value: new THREE.Vector3(0.42, 0.13, 0.15) }, uBot: { value: new THREE.Vector4(0.45, 0.42, 0.32, 0.05) }, uWeed: { value: 0.8 }, uSurf: { value: 1 },
+  uSdf: { value: null }, uSdfC: { value: new THREE.Vector2() }, uSdfS: { value: 9000 }, uSdfOn: { value: 0 }, uShelf: { value: 0 }, uLag: { value: new THREE.Vector4(0.06, 0.5, 0.52, 0.72) }, uJt: { value: new THREE.Vector2(0.78, 1) }, uAbs: { value: new THREE.Vector3(0.42, 0.13, 0.15) }, uBot: { value: new THREE.Vector4(0.45, 0.42, 0.32, 0.05) }, uWeed: { value: 0.8 }, uSurf: { value: 1 },
   uGerS: { value: 0 }, uFA: { value: OCN.tex[0] }, uFB: { value: OCN.tex[1] }, uSA: { value: OCN.stex[0] }, uSB: { value: OCN.stex[1] }, uNz: { value: NOISE_TEX.tex }, uNzD: { value: NOISE_TEX.d }, uFG: { value: new THREE.Vector4() }, uFL: { value: new THREE.Vector2(1 / OCN.L[0], 1 / OCN.L[1]) }, uFOn: { value: 1 }, uHs: { value: 1 },
   uBA: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) }, uBB: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) }, uHB: { value: new Array(16).fill(1) }, uBC: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) }, uNB: { value: 0 },
 };
@@ -2629,7 +2629,7 @@ const oceanMat = new THREE.ShaderMaterial({
     float fbmT(vec2 p){ return texture2D(uNz, p * 0.015625).r; }
     vec2 fbmTd(vec2 p){ return (texture2D(uNz, p * 0.015625).gb * 2.0 - 1.0) * uNzD; }
     uniform float uFog; uniform vec2 uG; uniform vec3 uWind; uniform float uRain; uniform float uGustT;
-    uniform sampler2D uSdf; uniform vec2 uSdfC; uniform float uSdfS; uniform float uSdfOn; uniform vec4 uLag; uniform float uSurf;
+    uniform sampler2D uSdf; uniform vec2 uSdfC; uniform float uSdfS; uniform float uSdfOn; uniform float uShelf; uniform vec4 uLag; uniform float uSurf;
     varying vec3 vWorld; varying float vAtt; varying float vAttS; varying float vCrest; varying vec2 vP0;
     #ifdef BOAT_AO
     ${AO_GLSL}
@@ -2711,6 +2711,7 @@ const oceanMat = new THREE.ShaderMaterial({
       float fres = 0.02 + 0.98 * pow(1.0 - nv, 5.0) / (1.0 + 6.0 * sig2); // surface rugueuse : moins de reflet rasant
       vec3 r = reflect(-v, n); r.y = abs(r.y);
       vec3 deep = mix(vec3(0.004, 0.045, 0.095), vec3(0.008, 0.044, 0.070), uSo), shallow = mix(vec3(0.02, 0.26, 0.33), vec3(0.03, 0.19, 0.24), uSo); // Sud : eau froide, bleu ardoise
+      deep = mix(deep, vec3(0.010, 0.066, 0.078), uShelf); shallow = mix(shallow, vec3(0.04, 0.27, 0.27), uShelf); // plateau continental : eau riche en plancton, plus verte que le grand large
       float hh = clamp(vWorld.y * 0.24 / max(uSwell + uAmp, 0.4) + 0.5, 0.0, 1.0), trough = 1.0 - smoothstep(0.0, 0.45, hh);
       float light = (0.1 + 0.9 * uDay) * (1.0 - 0.45 * uCloud), sunUp = smoothstep(-0.03, 0.06, uSun.y), nl = max(dot(n, uSun), 0.0);
       // corps de l'eau : bleu sombre vu d'en haut, un peu plus clair dans les faces éclairées ; plus sombre dans les creux
@@ -2728,9 +2729,11 @@ const oceanMat = new THREE.ShaderMaterial({
       // chaque couleur s'éteint à son rythme : sable clair au bord, turquoise puis vert et bleu quand le fond s'enfonce
       float dSh = 1e4, efS = 0.0; vec3 Tr = vec3(0.0);
       if (uSdfOn > 0.5) { vec2 su = (vWorld.xz - uSdfC) / uSdfS + 0.5; efS = smoothstep(0.0, 0.08, min(min(su.x, su.y), min(1.0 - su.x, 1.0 - su.y)));
-        if (efS > 0.0) { dSh = texture2D(uSdf, su).r * 1500.0;
-          float D = max(dSh * uBot.w * (0.7 + 0.6 * fbmT(wp * 0.006)) + vWorld.y * 0.8, 0.06), ct = sqrt(1.0 - (1.0 - nv * nv) * 0.5625);
-          Tr = exp(-uAbs * D * (1.0 / ct + 1.1)) * efS;
+        vec2 sd2 = texture2D(uSdf, clamp(su, 0.004, 0.996)).rg; if (efS > 0.0) dSh = sd2.r * 1500.0; // distance à la terre, profondeur (codée comme les tuiles) ; hors de la fenêtre : profondeur sous le bateau
+        float Dm = mix(uBot.w, 10.0 * (exp((sd2.g * 255.0 - 1.0) * 0.02757470) - 1.0), efS);
+        if (Dm < 90.0) {
+          float D = max(Dm * (0.72 + 0.56 * fbmT(wp * 0.006)) + vWorld.y * 0.8, 0.06), ct = sqrt(1.0 - (1.0 - nv * nv) * 0.5625);
+          Tr = exp(-uAbs * D * (1.0 / ct + 1.1));
           if (Tr.g > 0.004) { vec2 bp = wp - v.xz * (0.75 * D / ct) + n.xz * D * 0.5; // point du fond : parallaxe du rayon réfracté, qui ondule avec la surface
             float gr = fbmT(bp * 0.09), al = smoothstep(0.5, 0.64, fbmT(bp * 0.021 + 0.3)) * uWeed;
             vec3 bot = mix(uBot.rgb * (0.72 + 0.56 * gr), vec3(0.075, 0.1, 0.05), al * 0.85);
@@ -7320,6 +7323,7 @@ function setMapView(v) { const t = $('tr'), was = t.classList.contains('mid') ? 
 const mapView = () => $('tr').classList.contains('big') ? 'big' : $('tr').classList.contains('mid') ? 'mid' : 'mini';
 const buzz = p => { try { if (isMobile() && navigator.vibrate) navigator.vibrate(p); } catch (e) {} };
 $('mapBig').onclick = () => isMobile() ? setMapView(mapView() === 'big' ? 'mid' : 'big') : toggleMapBig(); $('mapFit').onclick = mapFit; $('mapBoat').onclick = mapBoat;
+$('mapFond').onclick = () => { FND.on = !FND.on; $('mapFond').classList.toggle('on', FND.on); $('legend').classList.toggle('fond', FND.on); $('lgBar').style.background = FND.on ? fndBar() : WBAR; const L = $('legend').querySelectorAll('span'); (FND.on ? [T('Fond', 'Depth'), '0', '50', '1000', '6000 m'] : [T('Vent', 'Wind'), '0', '15', '30', '45 nd']).forEach((t, i) => { L[i].textContent = t; }); windDirty = true; };
 $('mapIso').onclick = () => { ROUTE.showIso = !ROUTE.showIso; $('mapIso').classList.toggle('on', ROUTE.showIso); };
 $('fcst').oninput = e => { fcstH = +e.target.value; $('fcstL').textContent = '+' + fcstH + (MODE === 'race' ? ' h' : ' min'); windDirty = true; };
 let mDrag = null; const mPts = new Map(); let mPinch = 0;
@@ -7347,7 +7351,7 @@ mapCv.addEventListener('wheel', e => { e.preventDefault(); const r = mapCv.getBo
 
 const WSTOPS = [[0, [70, 90, 255]], [8, [47, 179, 255]], [14, [53, 208, 127]], [20, [255, 225, 77]], [28, [255, 138, 61]], [36, [255, 59, 92]], [45, [176, 59, 255]]];
 function windRGB(t) { for (let i = 1; i < WSTOPS.length; i++) if (t <= WSTOPS[i][0]) { const a = WSTOPS[i - 1], b = WSTOPS[i], f = (t - a[0]) / (b[0] - a[0]); return a[1].map((c, k) => Math.round(c + (b[1][k] - c) * f)); } return WSTOPS[WSTOPS.length - 1][1]; }
-$('lgBar').style.background = `linear-gradient(90deg,${WSTOPS.map(s => `rgb(${s[1].join(',')}) ${s[0] / 45 * 100}%`).join(',')})`;
+const WBAR = `linear-gradient(90deg,${WSTOPS.map(s => `rgb(${s[1].join(',')}) ${s[0] / 45 * 100}%`).join(',')})`; $('lgBar').style.background = WBAR;
 function fcstT() { return gameT + fcstH * (MODE === 'race' ? 3600 : 60); }
 
 // Carte : fronts (froid ▲ bleu, chaud ● rouge), dorsales (tirets), goutte froide, ondes tropicales, pot-au-noir
@@ -7389,6 +7393,21 @@ function drawWxFeatures(g, t, fcC) {
    est découpé en tranches de 2,5 ms sur plusieurs images pour les rafraîchissements dus au temps qui passe ; le dessin se fait
    d'un coup à la fin. Changement de vue (glisser, zoom, taille) : calcul immédiat, comme avant. */
 const WLJ = { job: null };
+/* ----- Profondeurs (scripts/fonds.py : ETOPO5 de la NOAA recalé sur les isobathes Natural Earth) : tuiles de 30° au pas de 5' chargées selon les besoins,
+   plus une vue du monde au pas de 15'. Valeurs logarithmiques (0,3 m par petits fonds, 3 % au large), 0 = pas de donnée (terre). Pour le rendu et la carte
+   seulement : ni le moteur de course ni l'échouement ne s'en servent. Ne pas utiliser pour naviguer. ----- */
+const FND = { T: new Map(), W: null, ver: 0, on: false }, FND_K = Math.log(1101) / 254, fndM = v => 10 * (Math.exp((v - 1) * FND_K) - 1), fndV = m => 1 + Math.log(1 + Math.max(0, m) / 10) / FND_K;
+function fndLoad(file, W, H, ok) { const im = new Image(); im.onload = () => { try { const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0); const d = g.getImageData(0, 0, W, H).data, a = new Uint8Array(W * H); for (let i = 0; i < a.length; i++) a[i] = d[i * 4]; ok(a); FND.ver++; if (typeof SDF !== 'undefined') SDF.valid = false; } catch (e) {} }; im.src = 'fonds/' + file + '.webp'; }
+function fndTile(la, lo) { // tuile qui contient le point ; la demande au premier passage
+  const r = clamp(Math.floor((90 - la) / 30), 0, 5), c = clamp(Math.floor((lo + 180) / 30), 0, 11), k = r * 12 + c; let t = FND.T.get(k);
+  if (!t) { t = { a: null, r, c }; FND.T.set(k, t); if (!HEADLESS) fndLoad(`${90 - r * 30}_${-180 + c * 30}`, 361, 361, a => { t.a = a; }); } return t; }
+function fndBi(a, W, H, x, y) { // bilinéaire sur les valeurs codées, en ignorant les points sans donnée
+  const i = clamp(Math.floor(x), 0, W - 2), j = clamp(Math.floor(y), 0, H - 2), u = clamp(x - i, 0, 1), v = clamp(y - j, 0, 1), k = j * W + i, p = a[k], q = a[k + 1], s = a[k + W], t = a[k + W + 1];
+  const wp = p ? (1 - u) * (1 - v) : 0, wq = q ? u * (1 - v) : 0, ws = s ? (1 - u) * v : 0, wt = t ? u * v : 0, w = wp + wq + ws + wt; return w > 0.02 ? (p * wp + q * wq + s * ws + t * wt) / w : 0; }
+function fndCode(la, lo, large) { // valeur codée (0 = inconnue) ; large : vue du monde seulement
+  lo = wrapLon(lo); if (!large) { const t = fndTile(la, lo); if (t.a) return fndBi(t.a, 361, 361, (lo + 180 - t.c * 30) * 12, (90 - t.r * 30 - la) * 12); }
+  if (!FND.W) { FND.W = { a: null }; if (!HEADLESS) fndLoad('monde', 1440, 720, a => { FND.W.a = a; }); } return FND.W.a ? fndBi(FND.W.a, 1440, 720, (lo + 180) * 4 - 0.5, (90 - la) * 4 - 0.5) : 0; }
+const depthAt = (la, lo) => { const v = fndCode(la, lo); return v ? fndM(v) : null; }; // mètres, ou null
 function windLayerJob() {
   const W = mapCv._w, H = mapCv._h, t = fcstT(), cs = 12, cols = Math.ceil(W / cs) + 1, rows = Math.ceil(H / cs) + 1, race = MODE === 'race';
   const gs = 16, gc = Math.ceil(W / gs) + 1, gr = Math.ceil(H / gs) + 1, as = 34, ac = Math.max(0, Math.ceil((W - as / 2) / as)), ar = Math.max(0, Math.ceil((H - as / 2) / as));
@@ -7408,13 +7427,34 @@ function windLayerStep(J, until) {
   }
   return true;
 }
+/* Carte des fonds : dégradé du clair (petits fonds) au bleu nuit (grands fonds), isobathes et sondes en mètres, comme sur une carte marine */
+const FSTOPS = [[0, [186, 226, 222]], [10, [134, 200, 208]], [20, [98, 172, 194]], [50, [66, 138, 172]], [200, [42, 100, 144]], [1000, [27, 72, 114]], [3000, [18, 50, 86]], [6000, [10, 32, 60]], [11000, [5, 16, 36]]].map(s => [fndV(s[0]), s[1]]);
+const FISO = [5, 10, 20, 50, 100, 200, 1000, 2000, 3000, 4000, 5000, 6000];
+function fndRGB(v) { let i = 1; while (i < FSTOPS.length - 1 && v > FSTOPS[i][0]) i++; const a = FSTOPS[i - 1], b = FSTOPS[i], k = clamp((v - a[0]) / (b[0] - a[0]), 0, 1); return [0, 1, 2].map(j => a[1][j] + (b[1][j] - a[1][j]) * k); }
+const fndBar = () => `linear-gradient(90deg,${FSTOPS.map(s => `rgb(${s[1].join(',')}) ${Math.round((s[0] - 1) / 254 * 100)}%`).join(',')})`;
+const fndLayer = typeof document !== 'undefined' ? document.createElement('canvas') : null;
+function fndPaint(g, W, H) {
+  const cs = W > 700 ? 5 : 4, nc = Math.ceil(W / cs) + 2, nr = Math.ceil(H / cs) + 2, V = new Float32Array(nc * nr), large = (unX(W) - unX(0)) > 75; // vue large : le fichier du monde suffit
+  for (let j = 0; j < nr; j++) { const la = clamp(unY(j * cs), -89.9, 89.9); for (let i = 0; i < nc; i++) V[j * nc + i] = fndCode(la, unX(i * cs), large); }
+  fndLayer.width = nc; fndLayer.height = nr; const hg = fndLayer.getContext('2d'), im = hg.createImageData(nc, nr);
+  for (let k = 0; k < V.length; k++) { const c = V[k] ? fndRGB(V[k]) : [10, 36, 56]; im.data[k * 4] = c[0]; im.data[k * 4 + 1] = c[1]; im.data[k * 4 + 2] = c[2]; im.data[k * 4 + 3] = 255; }
+  hg.putImageData(im, 0, 0); g.imageSmoothingEnabled = true; g.drawImage(fndLayer, 0, 0, nc, nr, -cs / 2, -cs / 2, nc * cs, nr * cs);
+  const big = W > 700, zoom = (unX(W) - unX(0)); g.lineWidth = 1;
+  for (const m of FISO) { if (zoom > 40 && m < 200 && m !== 50) continue; if (zoom > 90 && m < 200) continue; const lv = fndV(m); g.strokeStyle = m === 200 ? 'rgba(220,240,255,0.55)' : 'rgba(210,235,250,0.26)'; g.beginPath();
+    for (let j = 0; j < nr - 1; j++) for (let i = 0; i < nc - 1; i++) { const k = j * nc + i, a = V[k], b = V[k + 1], c = V[k + nc + 1], d = V[k + nc]; if (!a || !b || !c || !d) continue; const A = a < lv, B = b < lv, C = c < lv, D = d < lv; if (A === B && B === C && C === D) continue;
+      const x = i * cs, y = j * cs, p = []; if (A !== B) p.push(x + cs * (lv - a) / (b - a), y); if (B !== C) p.push(x + cs, y + cs * (lv - b) / (c - b)); if (D !== C) p.push(x + cs * (lv - d) / (c - d), y + cs); if (A !== D) p.push(x, y + cs * (lv - a) / (d - a));
+      g.moveTo(p[0], p[1]); g.lineTo(p[2], p[3]); if (p.length === 8) { g.moveTo(p[4], p[5]); g.lineTo(p[6], p[7]); } }
+    g.stroke(); }
+  g.font = (big ? '10px' : '9px') + ' system-ui'; g.textAlign = 'center'; const st = big ? 78 : 62; // sondes : semées en quinconce, fixes par rapport au fond de carte
+  for (let y = st / 2, r = 0; y < H; y += st * 0.8, r++) for (let x = (r % 2 ? st : st / 2); x < W; x += st) { const v = fndCode(unY(y), unX(x), large), m = v ? fndM(v) : 0; if (!m) continue; g.fillStyle = m < 20 ? 'rgba(8,38,58,0.8)' : 'rgba(214,236,250,0.62)'; g.fillText(m < 100 ? Math.round(m) : m < 1000 ? Math.round(m / 5) * 5 : Math.round(m / 50) * 50, x, y); }
+  g.textAlign = 'left'; }
 function windLayerPaint(J) {
   const { W, H, t, cs, cols, rows } = J, dpr = mapCv._dpr; mapLayer.width = mapCv.width; mapLayer.height = mapCv.height;
   const g = mapLayer.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
   heat.width = cols; heat.height = rows; const hg = heat.getContext('2d'), img = hg.createImageData(cols, rows); img.data.set(J.img);
   hg.putImageData(img, 0, 0);
   g.fillStyle = '#0a2438'; g.fillRect(0, 0, W, H);
-  g.globalAlpha = 0.55; g.imageSmoothingEnabled = true; g.drawImage(heat, 0, 0, cols * cs, rows * cs); g.globalAlpha = 1;
+  if (FND.on) fndPaint(g, W, H); else { g.globalAlpha = 0.55; g.imageSmoothingEnabled = true; g.drawImage(heat, 0, 0, cols * cs, rows * cs); g.globalAlpha = 1; }
   if (J.anySq) { img.data.set(J.sq); hg.putImageData(img, 0, 0); g.drawImage(heat, 0, 0, cols * cs, rows * cs); }
   if (MODE === 'race' && J.P) {
     const { gs, gc, gr, P } = J;
@@ -7447,7 +7487,7 @@ function drawWindLayer() { WLJ.job = null; const J = windLayerJob(); windLayerSt
 function windLayerTick() { const J = WLJ.job; if (!J) return; if (J.key !== mapKey()) { WLJ.job = null; return; } if (windLayerStep(J, performance.now() + 2.5)) { windLayerPaint(J); WLJ.job = null; } }
 let mapLandKey = '', landLayerKey = '', isoLayerKey = '', isoId = 0;
 const landLayer = document.createElement('canvas'), isoLayer = document.createElement('canvas');
-const mapKey = () => [view.cLon, view.cMy, view.zoom, mapCv._w, mapCv._h, mapCv._dpr, MODE, COURSE.id, $('tr').classList.contains('big')].join('|');
+const mapKey = () => [view.cLon, view.cMy, view.zoom, mapCv._w, mapCv._h, mapCv._dpr, MODE, COURSE.id, $('tr').classList.contains('big'), FND.on ? 'f' + FND.ver : 0].join('|');
 // Terres + isochrones dans un calque en cache : redessiné seulement si la vue, le parcours ou les isochrones changent
 function drawLandLayer() { // terres : redessinées seulement si la vue change ; isochrones dans leur propre calque (avant : terres redessinées à chaque isochrone reçue)
   const key = mapKey();
@@ -7540,7 +7580,8 @@ function drawMap() {
   });
   if (W < 200) return;
   g.fillStyle = 'rgba(8,22,36,0.75)'; g.fillRect(4, 4, 170, 18); g.fillStyle = '#cfe3f1'; g.font = '11px system-ui';
-  g.fillText(fcstH ? `Prévision ${MODE === 'race' ? fmtRace(fcstT()) : '+' + fcstH + ' min'}` : TL('Vent actuel', 'Current wind'), 9, 17);
+  const dB = depthHere(), dTx = dB !== null ? T(' · fond ', ' · depth ') + (dB < 100 ? Math.round(dB) : dB < 1000 ? Math.round(dB / 5) * 5 : Math.round(dB / 50) * 50) + ' m' : '';
+  g.fillText(fcstH ? `Prévision ${MODE === 'race' ? fmtRace(fcstT()) : '+' + fcstH + ' min'}` : TL('Vent actuel', 'Current wind') + dTx, 9, 17);
   if (ROUTE.pickVia) { g.fillStyle = 'rgba(61,255,154,0.92)'; g.fillRect(W / 2 - 190, 8, 380, 24); g.fillStyle = '#04121e'; g.font = 'bold 12px system-ui'; g.textAlign = 'center'; g.fillText(T('Clique en mer : le routeur passera par ce point', 'Click at sea: the router will go through this point'), W / 2, 24); g.textAlign = 'left'; }
   if (ROUTE.pick) { g.fillStyle = 'rgba(255,79,216,0.9)'; g.fillRect(W / 2 - 170, 8, 340, 24); g.fillStyle = '#fff'; g.font = 'bold 12px system-ui'; g.textAlign = 'center'; g.fillText('Clique en mer pour choisir la destination du routage', W / 2, 24); g.textAlign = 'left'; }
   else if (ROUTE.busy) { g.fillStyle = 'rgba(8,22,36,0.85)'; g.fillRect(W / 2 - 110, 8, 220, 22); g.fillStyle = '#ff9fe9'; g.font = 'bold 12px system-ui'; g.textAlign = 'center'; g.fillText(TL(`Calcul du routage… ${ROUTE.steps} isochrones`, `Routing… ${ROUTE.steps} isochrones`), W / 2, 23); g.textAlign = 'left'; }
@@ -8920,7 +8961,7 @@ const I18N = {
   'Voile auto': 'Auto sail', 'Écoute auto': 'Auto trim', 'Foils auto': 'Auto foils', 'Temps': 'Time', 'Vent : variable': 'Wind: variable', 'Force': 'Speed', 'Direction': 'Direction', 'PAUSE': 'PAUSE',
   'Interface téléphone': 'Phone layout', 'Cycle jour / nuit (J)': 'Day / night cycle (J)', 'Son (X)': 'Sound (X)', 'Menu (Échap)': 'Menu (Esc)', 'Aide / pause (H)': 'Help / pause (H)',
   'Choisir un point sur la carte': 'Pick a point on the map', 'Effacer la route': 'Clear route', 'Régler l\'angle au vent conseillé (K)': 'Set the suggested wind angle (K)', 'Suivre la route automatiquement (L) — coûte 1,5 %': 'Follow the route automatically (L) — costs 1.5 %',
-  'Agrandir la carte (M)': 'Enlarge map (M)', 'Centrer sur le bateau': 'Centre on boat', 'Vue d\'ensemble': 'Overview', 'Afficher les isochrones': 'Show isochrones', 'Glisser pour déplacer, molette pour zoomer': 'Drag to pan, wheel to zoom',
+  'Agrandir la carte (M)': 'Enlarge map (M)', 'Centrer sur le bateau': 'Centre on boat', 'Vue d\'ensemble': 'Overview', 'Afficher les isochrones': 'Show isochrones', 'Afficher les fonds marins': 'Show the seabed', 'Fonds': 'Depths', 'Glisser pour déplacer, molette pour zoomer': 'Drag to pan, wheel to zoom',
   '10° à bâbord': '10° to port', '1° à bâbord (← / Q)': '1° to port (← / Q)', 'Verrouiller le cap ou l\'angle au vent (T)': 'Lock heading or wind angle (T)', '1° à tribord (→ / D)': '1° to starboard (→ / D)', '10° à tribord': '10° to starboard',
   'Virer / empanner (Espace)': 'Tack / gybe (Space)', 'Angle VMG optimal (V)': 'Optimal VMG angle (V)', 'Foil bâbord (B)': 'Port foil (B)', 'Foil tribord (N)': 'Starboard foil (N)', 'Foil sous le vent baissé, au vent relevé (F)': 'Leeward foil down, windward up (F)',
   'Larguer un ris (O)': 'Shake a reef (O)', 'Prendre un ris (I)': 'Take a reef (I)', 'Caméra suiveuse / libre / à bord (C)': 'Chase / free / onboard camera (C)', 'Zoom avant': 'Zoom in', 'Zoom arrière': 'Zoom out', 'Réduire / agrandir les commandes': 'Fold / unfold controls',
@@ -10160,36 +10201,48 @@ function updateBoatVisual(b, rdt) {
 }
 const tmpV = new THREE.Vector3();
 /* ----- Hauts-fonds : champ de distance à la terre autour du bateau (teinte de l'eau, ressac) + alerte « terre devant » ----- */
-const SDF_N = 128, SDF_S = 9000, sdfData = new Uint8Array(SDF_N * SDF_N), sdfD = new Float32Array(SDF_N * SDF_N);
-const sdfTex = new THREE.DataTexture(sdfData, SDF_N, SDF_N, THREE.RedFormat); sdfTex.magFilter = sdfTex.minFilter = THREE.LinearFilter; sdfTex.needsUpdate = true;
+const SDF_N = 128, SDF_S = 9000, sdfData = new Uint8Array(SDF_N * SDF_N * 2), sdfD = new Float32Array(SDF_N * SDF_N);
+const sdfTex = new THREE.DataTexture(sdfData, SDF_N, SDF_N, THREE.RGFormat); sdfTex.magFilter = sdfTex.minFilter = THREE.LinearFilter; sdfTex.needsUpdate = true;
 oceanU.uSdf.value = sdfTex;
-const SDF = { lat: 0, lon: 0, on: false, valid: false, warnT: 0 };
+const SDF = { lat: 0, lon: 0, on: false, valid: false, warnT: 0, vis: false, d: 200, sl: 0.04 };
 function computeShoreField() {
-  SDF.lat = player.lat; SDF.lon = player.lon; SDF.valid = true;
+  SDF.lat = player.lat; SDF.lon = player.lon; SDF.valid = true; { const m = depthAt(player.lat, player.lon); SDF.d = m === null ? 200 : m; SDF.vis = SDF.d < 60; }
   // rejet rapide : aucune terre à moins d'une demi-cellule de grille (≈ 15 nm)
-  if (MODE === 'race' && LG) { const r = Math.floor((player.lat - LG0.lat) / LG0.step), c = Math.floor((player.lon - LG0.lon) / LG0.step); if (r >= 0 && c >= 0 && r < LG0.rows && c < LG0.cols && !LG[r * LG0.cols + c]) { SDF.on = false; return; } }
+  if (MODE === 'race' && LG) { const r = Math.floor((player.lat - LG0.lat) / LG0.step), c = Math.floor((player.lon - LG0.lon) / LG0.step); if (r >= 0 && c >= 0 && r < LG0.rows && c < LG0.cols && !LG[r * LG0.cols + c]) { SDF.on = false; if (SDF.vis) { sdfD.fill(1e6); shoreTex(); } return; } }
   const N = SDF_N, px = SDF_S / N, cl = Math.cos(player.lat * D2R), BIG = 1e6; let any = false;
   for (let j = 0; j < N; j++) { const z = (j + 0.5) * px - SDF_S / 2, la = player.lat - z / (60 * NM);
     for (let i = 0; i < N; i++) { const x = (i + 0.5) * px - SDF_S / 2, lo = player.lon + x / (60 * NM * cl), L = MODE === 'race' ? landFast(la, lo) : isLand(la, lo); sdfD[j * N + i] = L ? 0 : BIG; if (L) any = true; } }
-  SDF.on = any; if (!any) return;
+  SDF.on = any; if (!any) { if (SDF.vis) shoreTex(); return; } SDF.vis = true;
   // distance de chanfrein (2 passes), en mètres
   const a = px, b = px * Math.SQRT2;
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const k = j * N + i; let v = sdfD[k]; if (!v) continue;
     if (i > 0) v = Math.min(v, sdfD[k - 1] + a); if (j > 0) { v = Math.min(v, sdfD[k - N] + a); if (i > 0) v = Math.min(v, sdfD[k - N - 1] + b); if (i < N - 1) v = Math.min(v, sdfD[k - N + 1] + b); } sdfD[k] = v; }
   for (let j = N - 1; j >= 0; j--) for (let i = N - 1; i >= 0; i--) { const k = j * N + i; let v = sdfD[k]; if (!v) continue;
     if (i < N - 1) v = Math.min(v, sdfD[k + 1] + a); if (j < N - 1) { v = Math.min(v, sdfD[k + N] + a); if (i < N - 1) v = Math.min(v, sdfD[k + N + 1] + b); if (i > 0) v = Math.min(v, sdfD[k + N - 1] + b); } sdfD[k] = v; }
-  for (let k = 0; k < N * N; k++) sdfData[k] = Math.min(255, Math.round(Math.max(0, sdfD[k] - px * 0.5) / 1500 * 255));
+  shoreTex();
+}
+/* Texture lue par la mer : R = distance à la terre, V = profondeur. Près du rivage, une grille au pas de 9 km ne dit rien : le fond descend depuis le trait
+   de côte avec une pente entre celle de la région et celle que donne la grille, puis rejoint la profondeur mesurée. */
+function shoreTex() {
+  const N = SDF_N, px = SDF_S / N, cl = Math.cos(SDF.lat * D2R), M = 8, G = new Float32Array((M + 1) * (M + 1)), o = SDF.sl; // profondeur mesurée tous les ~1,1 km : bien plus fin que la grille
+  for (let j = 0; j <= M; j++) for (let i = 0; i <= M; i++) G[j * (M + 1) + i] = fndCode(SDF.lat - (j / M - 0.5) * SDF_S / (60 * NM), SDF.lon + (i / M - 0.5) * SDF_S / (60 * NM * cl));
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const k = j * N + i, s = Math.max(0, sdfD[k] - px * 0.5), g = fndBi(G, M + 1, M + 1, (i + 0.5) / N * M, (j + 0.5) / N * M); let m = g ? fndM(g) : 1e4; if (SITE) m = Math.max(m, 12);
+    const sl = g ? Math.max(o * 0.6, Math.sqrt(o * clamp(m / 6000, 0.002, 0.25))) : o; sdfData[k * 2] = Math.min(255, Math.round(s / 1500 * 255)); sdfData[k * 2 + 1] = clamp(Math.round(fndV(m * (1 - Math.exp(-s * sl / m)))), 1, 255); }
   sdfTex.needsUpdate = true;
 }
+// profondeur sous le bateau (m) : près de terre, celle que montre la mer (le fond remonte jusqu'au trait de côte) ; sinon la grille
+function depthHere() {
+  if (SDF.valid && SDF.vis) { const i = Math.floor(((player.lon - SDF.lon) * 60 * NM * Math.cos(SDF.lat * D2R) / SDF_S + 0.5) * SDF_N), j = Math.floor(((SDF.lat - player.lat) * 60 * NM / SDF_S + 0.5) * SDF_N); if (i >= 0 && j >= 0 && i < SDF_N && j < SDF_N) return fndM(sdfData[(j * SDF_N + i) * 2 + 1]); }
+  return depthAt(player.lat, player.lon); }
 // distance (m) à la terre droit devant, jusqu'à 1 nm ; null si dégagé
 function landAheadDist(b) { const lim = SITE ? 260 : NM; for (let m = 40; m <= lim; m += 40) { const q = moveLL(b.lat, b.lon, b.hdg, m / NM); if (landFast(q[0], q[1])) return m; } return null; }
 function updateShoreField(rdt) {
   const moved = SDF.valid ? Math.hypot((player.lat - SDF.lat) * 60 * NM, (player.lon - SDF.lon) * 60 * NM * Math.cos(player.lat * D2R)) : 1e9;
   if (moved > 1300 || !SDF.valid) computeShoreField();
-  const c = rel(SDF.lat, SDF.lon); oceanU.uSdfC.value.set(c[0], c[1]); oceanU.uSdfOn.value = SDF.on && GFX.shore ? 1 : 0; { const cm = SITE ? 0 : reliefAt(player.lat, player.lon).cm, q = [[0.03, 0.2, 0.2, 0.42], [0.04, 0.36, 0.42, 0.6], [0.06, 0.5, 0.52, 0.72], [0.05, 0.42, 0.44, 0.65], [0.03, 0.15, 0.17, 0.35]][cm]; oceanU.uLag.value.set(q[0], q[1], q[2], q[3]);
+  const c = rel(SDF.lat, SDF.lon); oceanU.uSdfC.value.set(c[0], c[1]); oceanU.uSdfOn.value = SDF.vis && GFX.shore ? 1 : 0; { const cm = SITE ? 0 : reliefAt(player.lat, player.lon).cm, q = [[0.03, 0.2, 0.2, 0.42], [0.04, 0.36, 0.42, 0.6], [0.06, 0.5, 0.52, 0.72], [0.05, 0.42, 0.44, 0.65], [0.03, 0.15, 0.17, 0.35]][cm]; oceanU.uLag.value.set(q[0], q[1], q[2], q[3]);
     // absorption par mètre (R, V, B), couleur et pente du fond, algues : tempéré, méditerranéen, tropical, subtropical, froid ; Lorient : eau de rade chargée
     const o = SITE === 'lorient' ? [0.62, 0.27, 0.36, 0.40, 0.36, 0.26, 0.03, 0.9] : [[0.42, 0.12, 0.14, 0.50, 0.46, 0.34, 0.045, 0.9], [0.34, 0.065, 0.055, 0.62, 0.57, 0.44, 0.04, 0.6], [0.30, 0.042, 0.028, 0.80, 0.75, 0.62, 0.02, 0.25], [0.32, 0.055, 0.042, 0.72, 0.67, 0.54, 0.028, 0.35], [0.45, 0.15, 0.18, 0.36, 0.35, 0.30, 0.06, 0.7]][cm];
-    oceanU.uAbs.value.set(o[0], o[1], o[2]); oceanU.uBot.value.set(o[3], o[4], o[5], o[6]); oceanU.uWeed.value = o[7]; oceanU.uSurf.value = smooth(0.08, 0.6, swellAmp + seaAmp * 0.4); }
+    oceanU.uAbs.value.set(o[0], o[1], o[2]); oceanU.uBot.value.set(o[3], o[4], o[5], SDF.d); oceanU.uShelf.value = [0.55, 0.12, 0.05, 0.12, 0.7][cm] * (SITE ? 0 : smooth(220, 60, SDF.d)); if (SDF.sl !== o[6]) { SDF.sl = o[6]; SDF.valid = false; } oceanU.uWeed.value = o[7]; oceanU.uSurf.value = smooth(0.08, 0.6, swellAmp + seaAmp * 0.4); }
   SDF.warnT -= rdt; if (SDF.warnT > 0) return; SDF.warnT = 0.25;
   const el = $('shoreWarn'), d = SDF.on && running && !player.finished ? landAheadDist(player) : null;
   if (d === null && !player.grounded) { el.className = ''; return; }
