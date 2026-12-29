@@ -1,0 +1,9 @@
+Profondeurs du jeu, produites par scripts/fonds.py. Pour le rendu seulement : ne pas utiliser pour naviguer.
+
+ETOPO5 (grille mondiale au pas de 5 minutes), NOAA National Geophysical Data Center, 1988. Domaine public.
+Fichier : https://github.com/NOAA-PMEL/FerretDatasets (data/etopo5.cdf)
+
+Natural Earth, bathymétrie 1:10 000 000 (isobathes 200 à 10 000 m). Domaine public.
+Fichiers : https://github.com/nvkelso/natural-earth-vector (geojson/ne_10m_bathymetry_*.geojson)
+
+Bancs des Bahamas, des Caïques et de Saba, bancs Gorringe et Joséphine : profondeur corrigée à la main.

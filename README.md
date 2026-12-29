@@ -70,7 +70,59 @@ Pour vérifier : `https://offing.vercel.app/api/health` (ou le domaine attribué
 
 ## Modèles 3D
 
-`public/models/imoca-hi.json` (joueur) et `imoca-lo.json` (bots, qualité basse) contiennent l'IMOCA importé des STL : coque, pont, quille, foils, safrans. Le mât, la bôme et les voiles restent générés par le jeu. Pour régénérer après une modification des STL : `python3 tools/stl_to_model.py` (voir l'en-tête du script). Si le fichier ne se charge pas, le jeu garde le modèle paramétrique.
+Le Class40 et le Mini 6.50 viennent de `python3 tools/gen_ponts.py` : coque, pont, rouf, cockpit et accastillage dessinés aux cotes des jauges 2026 (le script s'arrête si une cote sort de la jauge). Le modèle fournit aussi les cotes de l'habitacle du Class40 (`meta.cab`), le pied des safrans (`meta.safran`) et le couvercle qui cache l'eau dans la coque (`meta.masque`).
+
+L'IMOCA et l'Ocean Fifty viennent de `python3 tools/gen_grands.py` (`-hi` : joueur, aménagement compris ; `-lo` : adversaires). Le script s'arrête si une cote sort de la jauge. IMOCA : étrave haute et fine, pont bombé, rouf vitré, cockpit fermé avec siège de veille central. Ocean Fifty : flotteurs fins à l'arrière ouvert, bras en X, cabane fermée avec volant. Le mât, le gréement, la bôme, la quille et les foils de l'IMOCA viennent du modèle d'origine (`tools/imoca-greement-{hi,lo}.json`), sans retouche des foils, que la Rafale 30 utilise aussi. `meta.cab` donne la place de l'œil, les écrans, les winchs et les pivots ; le module `CKP` y branche les écrans vivants, les manivelles, le volant et la lumière de nuit. Si un fichier ne se charge pas, le jeu garde le modèle paramétrique.
+
+## Tests avant fusion
+
+Trois contrôles tournent sur chaque PR (`.github/workflows/ci.yml`) :
+
+| Contrôle | Commande | Ce qu'il protège |
+|---|---|---|
+| `test` | `npm test` | rejeux de référence, API, course temps réel |
+| `unitaires` | `npm run test:unit` | polaires, navigation, virement, échouement, parcours, météo, sauvegarde, fichiers publics |
+| `navigateur` | `npm run test:browser` | le vrai jeu dans Chromium : menu, départ, barre, routeur, sons, reprise, téléphone |
+
+La sécurité a son propre flux (`securite.yml`), sur chaque PR et chaque lundi :
+
+| Contrôle | Outil | Ce qu'il cherche |
+|---|---|---|
+| `secrets` | gitleaks | clés, jetons et mots de passe dans tout l'historique |
+| `dependances` | npm audit | failles connues dans les paquets npm |
+| `codeql` | CodeQL | injections, XSS, chemins de fichiers, droits des flux GitHub ; alertes dans l'onglet Security |
+
+Pour bloquer la fusion quand un contrôle échoue : GitHub, Settings, Rules, nouvelle règle sur `main` avec ces contrôles obligatoires. En local, `PW_CHROME=/chemin/vers/chromium` utilise un navigateur déjà installé.
+
+## Sons
+
+`public/sons` (1,6 Mo, chargé à la demande, module `SMP`) : 6 ambiances, 8 chocs d'étrave, 8 claquements de voile ; auteurs dans `public/sons/CREDITS.txt`. Si un fichier manque, la synthèse d'origine joue seule. Les sifflements (`AUD.aeol`) sont synthétisés : trois câbles de 8, 5 et 3 mm, note f = 0,2 × vent / diamètre, suivie par les rafales (`gustHear`).
+
+**Rendu** (qualités moyenne et haute ; « Basse » garde l'ancien rendu, sauf le ciel) :
+- **Nuages en lancer de rayons** (`SKY_CLOUDS`, `cuDen`) : cumulus en volume (28 à 44 pas par rayon, 5 mesures vers le soleil, diffusion multiple approchée en 3 octaves), calculés à demi-résolution et accumulés d'une image à l'autre (`renderClouds`). « Auto » : volume sur ordinateur, photo sur téléphone et en qualité basse.
+- **Écume au jacobien** (`fftCompute`, `uJt`) : la mousse naît là où la surface se replie, reste 2 à 7 s, et les embruns partent des mêmes crêtes (`foamAt`). Seuil calé sur la couverture de moutons observée en mer (0,4 % à 15 nd, 2,7 % à 26 nd, 7 % à 35 nd).
+- **Absorption selon la profondeur** (`uAbs`, `uBot`, `uWeed`) : Beer-Lambert par couleur, un jeu de valeurs par région ; fond de sable et d'herbiers, caustiques, carène et foils visibles sous l'eau (`uSub`). La profondeur vient des tuiles ci-dessous.
+- **Fonds marins** (`FND`, `depthAt`, `shoreTex`, `fndPaint`) : `public/fonds`, 72 tuiles de 30° au pas de 5' (≈ 9 km) et une vue du monde, 1,65 Mo en tout, chargées selon la position (40 Ko au plus par tuile). ETOPO5 (NOAA) recalé sur les isobathes Natural Earth, domaine public. Près du rivage, le fond descend du trait de côte du jeu vers la profondeur mesurée. Bouton « Fonds » de la carte : dégradé, isobathes, sondes. Rendu et carte seulement : ni le moteur de course ni l'échouement ne s'en servent. Pour plus fin, avec une grille GEBCO : `python3 scripts/fonds.py gebco.nc --isobathes dossier/ public/fonds`.
+- **Ciel photo** (`PHS`) : `public/ciel/cumulus.webp` (95 Ko), tiré d'un panorama HDR par `scripts/ciel.py`. La carte météo décide de la couverture, le jeu refait la lumière. Pour un ciel plus fin : `python3 scripts/ciel.py panorama_4k.hdr public/ciel/cumulus.webp`.
+- **Occlusion** (`AOV`, `aoBuild`) : volume 3D calculé une fois par bateau, lu par la coque, le pont et la mer ; relief : 8 directions par sommet (`LT`).
+- **Matières PBR** (`PBR`, `surfShader`) : rugosité, métal, vernis, motifs et bruit par matière, greffés dans les nuanceurs standard.
+- **Passe finale** (`FXP`, `LOOKS`) : flou de mouvement par la profondeur (pose de 1/60 s, bateau net) et étalonnage selon l'heure, la couverture et la latitude.
+- **Voiles** (`CLOTH`, `clothSails`) : simulation de tissu pour les voiles du joueur (315 points par voile, 120 pas/s, ≈ 0,6 ms par voile et par image). La forme réglée donne la coupe ; vent apparent, poids et mouvements du bateau donnent le reste. La chute est retenue laize par laize (`tenir`) : au plus 4,5° de vrillage en plus de la forme réglée sous le vent, 2,5° au vent, davantage quand la voile bat. Les autres bateaux gardent la forme calculée par le nuanceur.
+- **Élagage hors champ** : mer en 3 couronnes et secteurs (`oceanCull`), relief en 36 tuiles, bâtiments, arbres et bateaux de Lorient par cellules de 700 m (`decoupe`), voiles par sphère englobante.
+- **Upscaling** (`FXP.s`, `upBase`, `agr`) : la 3D est dessinée plus petite, puis agrandie par la passe finale (bicubique Catmull-Rom en 5 lectures, netteté adaptée au contraste local). Auto : 77 % en moyenne, 100 % en haute et sur téléphone ; `perfAdapt` descend jusqu'à 50 % si ça rame. Sans effet en basse. F8 affiche les deux définitions.
+- **Fluidité** : carte graphique puissante demandée au navigateur (`powerPreference`, sauf téléphone) ; qualité « Auto » déduite du nom de la carte (`gpuTier`, repli sur le nombre de cœurs) ; nuanceurs compilés en arrière-plan pendant le chargement (`warmShaders`) ; carte d'ombre redessinée une image sur deux et recalée sur le bateau entre-temps (`drawScene`, `SHD`) ; `castShadow` ne bascule plus jamais en jeu (recompilation de tous les nuanceurs), seule `shadow.intensity` change ; pas de `backdrop-filter` au-dessus de la 3D. Mesure : F8.
+- **Garde-fou** (`SAFE`, `gpuCheck`) : nuanceur refusé, image noire ou contexte perdu → l'effet en cause est coupé et mémorisé (`offing.gpu`). Bilan et bouton « Réessayer » dans Réglages > Qualité graphique. Pas de flou sur téléphone (`PHONE`) : il impose de copier une profondeur anticrénelée.
+
+Réglages : Résolution 3D, Nuages, Couleurs, Flou de mouvement. Finition, pavillon et sillage sont enregistrés par bateau (`COS.by`).
+
+## First 31.7, rade de Lorient, côtes et mers du Sud
+
+- **First 31.7** (`f31`, module `F31`) : modèle procédural aux cotes réelles (9,5 × 3,23 m, tirant d'eau 1,90 m, I 11,87 / J 3,44 / P 10,80 / E 3,90, quille en L à bulbe, barre franche). Polaire `V0_F31` : valeurs ORC publiées (4 à 24 nd), estimation au-delà. Solo seulement (`SOLO_CLASSES`) : pas de classement en ligne.
+- **Moteur et hissage** : `player.rig` (`m` grand-voile, `h` voile d'avant, `eng` gaz) et `rigStep`. La grand-voile ne monte que face au vent. En course, le moteur est plombé. Le champ `rig` n'existe sur aucun autre bateau : l'état des courses classées ne change pas.
+- **Rade de Lorient** (`SITES.lorient`, `SITEV`) : navigation libre au départ de Kernével. Contours des communes (données IGN via france-geojson, Licence Ouverte), balisage simplifié, première version. Ne sert pas à la navigation.
+- **Terres en relief** (`LT`, `RELIEF`) : deux grilles autour du bateau, altitude tirée de la distance au trait de côte. Rendu seulement : échouement et routage gardent leurs polygones.
+- **Mers du Sud** (`southSea`, `seaTargets`) : hauteurs calées sur une bouée au sud de l'île Campbell (moyenne 3,75 m, 1 % au-dessus de 8,1 m). Rendu seulement.
+- Tests : `scripts/test-first.js`.
 
 ## Rafale 30 (classe fictive)
 
@@ -92,7 +144,7 @@ Plus de va-et-vient entre deux voiles voisines : la voile auto change tout de su
 
 - **Résolution** : qualité haute plafonnée à ×1,5 (mobile ×1,25) ; la résolution adaptative baisse dès ~50 i/s.
 - **Océan** : le shader saute ce qui vaut zéro (sillage loin des coques, lune le jour, stries d'écume sous 24 nd, motif d'écume au-delà de 420 m, houle au-delà de 6 km) ; anneaux lointains allégés. Sous ciel couvert, le ciel reflété vire au gris mat (teinte analytique, sans carte d'environnement) ; la petite cascade de vagues n'est plus lue au-delà de 450 m.
-- **Ocean Fifty (cockpit)** : winchs tournés, barre franche sur pivot avec barre d'accouplement entre les deux safrans, colonne de moulin à café (manivelles animées pendant les manœuvres), répétiteurs de vitesse et d'angle au vent sur le mât.
+- **Ocean Fifty (cockpit)** : cabane fermée, volant qui suit la barre, quatre winchs et colonne de moulin à café animés pendant les manœuvres, écrans course, carte, vitesse-vent-angle-cap et flotteurs-foils, poste extérieur sur chaque bras arrière (vue à bord).
 - **Bateau mouillé** (`WET`, joueur seul, qualités moyenne et haute) : humidité 0..1 qui monte avec les paquets de mer, l'eau d'étrave, la mer formée à vitesse et la pluie, puis sèche (vent, soleil). Greffe sur les matériaux du pont, du rouf, des vitres et de la coque : antidérapant assombri, film brillant, flaques sous le vent, filets d'eau le long de la pente (vers le bord sous le vent sur le pont quand le bateau gîte), gouttes posées. Aucun coût quand le pont est sec.
 - **Embruns** : gouttes filées dans le sens de leur vitesse et effacées au contact de l'eau, deux fois plus fines et nombreuses en qualité haute ; brume (bouffées lentes, rétroéclairées à contre-jour) sur les gros impacts, la moustache et les crêtes qui fument, plafonnée selon la qualité (280 / 120 / 0). Lame d'eau sur le pont après un paquet de mer : front blanc de l'étrave au tableau, traînée qui s'écoule sous le vent.
 - **Son** (tout est synthétisé, aucun fichier) : bus ambiance (vent, mer, pluie), effets (chocs, manœuvres, faune) et interface, avec un volume par bus dans les réglages (mémorisé). Ambiance et effets sont étouffés en vue cabine. Compresseur puis limiteur doux : rien ne sature, même gerbes et tonnerre cumulés. Plafond de 28 sons ponctuels (les secondaires sautent). Contexte suspendu quand le son est coupé ou l'onglet masqué, repris au geste suivant après une interruption. Sons d'événements : cliquet de winch, claquement de voile au choc, paquet de mer sur le pont, bôme à l'empannage ; le ruissellement de coque s'efface quand le bateau vole.

@@ -17,7 +17,7 @@ const mem = require('./memdb').memDb(); setDb(mem);
 const PLACES = +process.argv[2] || 150, N = PLACES + 10, T_ALL = Date.now();
 // moteur « bots » : le même jeu, avec un accès aux fonctions internes (vent, routeur, conversion du routage en journal)
 const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
-const SB = makeSandbox(scriptOf(html).replace("'use strict';", "'use strict'; window.__G = s => eval(s);")), G = SB.__G;
+const SB = makeSandbox(scriptOf(html).replace("'use strict';", "'use strict'; window.__G = s => eval(s);")), G = SB.__G, avec = (vars, code) => { SB.__A = vars; return G(code); };
 const E = loadRtEngine(SB.__ENGINE.rtVersion), RACE = E.rtRaces()[0];
 const START = Date.parse('2027-01-04T20:00:00Z'), CLOSE = START + 42 * 3600_000;
 const at = (s) => { process.env.TEST_NOW = new Date(START + s * 1000).toISOString(); };
@@ -40,15 +40,15 @@ const R = G(`(() => { rtSetup('${RACE}'); const s0 = rtStart('${RACE}'), b = rtB
   const dest = COURSE.marks[COURSE.marks.length - 1], st = makeRouteState(dest, b, false, null); let x, n = 0; while ((x = routeStep(st)) === null && ++n < 5000);
   return flatNodes(st.best).map(n => ({ t: n.t, lat: n.lat, lon: n.lon, twa: n.twa })); })()`);
 function journalPlan(lv, kit) { // « Appliquer le routage » du jeu, avec la garde-robe du joueur : points à l'endroit, compilés comme dans le jeu (armés à l'enregistrement)
-  return G(`(() => { const id = '${RACE}', s0 = rtStart(id, ${kit ? JSON.stringify(kit) : 'undefined'});
+  return avec({ R, kit }, `(() => { const { R, kit } = globalThis.__A, id = '${RACE}', s0 = rtStart(id, kit || undefined);
     const comp = (pts, arm) => [[arm, 'p', { r: 1 }]].concat(pts.map(p => [arm, 'p', { la: p.la, lo: p.lo, h: p.h, tl: Math.round(Math.max(p.t, arm) + 6 * 3600),
       o: [['c', [p.mode === 'fin' ? 'cap' : p.mode, p.v, 0.25, 1, 1, 1, 0, 0, 0, -0.1, 0.5, 1, 0, 2, ${lv}]]], ...(p.mode === 'fin' ? { go: [COURSE.marks[COURSE.marks.length - 1].lat, COURSE.marks[COURSE.marks.length - 1].lon] } : {}) }]));
-    const g = rtJGenInit(${JSON.stringify(R)}, s0, 60); g.id = id; g.st0t = 0; let n = 0; while (!g.done && n++ < 2000) rtJGenStep(g, comp);
+    const g = rtJGenInit(R, s0, 60); g.id = id; g.st0t = 0; let n = 0; while (!g.done && n++ < 2000) rtJGenStep(g, comp);
     return comp(g.pts, 0); })()`);
 }
 // bot en direct : depuis sa dernière position connue, vise la route 15 nm devant et en tire l'angle au vent
 function liveDecision(st, t) {
-  return G(`(() => { const R = ${JSON.stringify(R)}, b = ${JSON.stringify({ lat: st.b.lat, lon: st.b.lon, hdg: st.b.hdg })};
+  return avec({ R, b: { lat: st.b.lat, lon: st.b.lon, hdg: st.b.hdg } }, `(() => { const { R, b } = globalThis.__A;
     let bi = 0, bd = 1e9; R.forEach((n, i) => { const d = gcDist(b.lat, b.lon, n.lat, n.lon); if (d < bd) { bd = d; bi = i; } });
     const tg = R[Math.min(R.length - 1, bi + 1)], w = wind(b.lat, b.lon, ${t}), hT = gcBrg(b.lat, b.lon, tg.lat, tg.lon), twaT = norm180(w.twd - hT);
     const side = Math.sign(norm180(w.twd - b.hdg)) || 1, a = Math.abs(twaT);
