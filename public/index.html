@@ -3362,7 +3362,7 @@ function stlDeckKit(G) {
 /* Modèle IMOCA 60 v6 (OBJ converti) : coque, pont, rouf, cockpit, accastillage, mât quêté, barres de flèche, outriggers, gréement, bôme,
    quille pendulaire, foils, safrans. Les voiles restent celles du jeu (animées), recalées sur ce gréement (CD_IMOCA_M).
    Pièces regroupées par matériau et par partie animée : 22 maillages pour le bateau du joueur, 8 pour les bots (couleurs par sommet). */
-const IMOCA_NAV = [[-0.18, 28.69, 1.95], [0.18, 28.69, 1.95], [0, 28.74, 2.15], [-0.66, 1.68, -7.86], [0.66, 1.68, -7.86], [0, 1.3, 9.08]];
+const IMOCA_NAV = [[-0.18, 28.69, 1.95], [0.18, 28.69, 1.95], [0, 28.74, 2.15], [-0.66, 2.02, -7.86], [0.66, 2.02, -7.86], [0, 1.3, 9.08]];
 function imocaMats(M) {
   if (M.matCache) return M.matCache; const C = {};
   for (const k in M.mats) { const d = M.mats[k]; C[k] = new THREE.MeshStandardMaterial({ color: new THREE.Color(d.kd[0], d.kd[1], d.kd[2]), roughness: clamp(1 - d.ns / 230, 0.22, 0.95),
@@ -3408,7 +3408,7 @@ function unmergeStatic(V) {
 function applyImocaModel2(V, M) {
   unmergeStatic(V); if (V.stlMeshes) V.stlMeshes.forEach(m => m.parent && m.parent.remove(m));
   V.param.forEach(o => o.visible = false); (V.oldRig || []).forEach(o => o.visible = false);
-  const meta = M.meta, C = imocaMats(M), list = []; if (IMI_ON) IMI.mats(M, C);
+  const meta = M.meta, C = imocaMats(M), list = []; CKP.mats(M, C);
   if (!V.m2) { // groupes créés une fois : mât (axe quêté, tourne sur lui-même), gréement fixe
     const outer = new THREE.Group(); outer.position.set(...meta.mastBase); outer.rotation.x = meta.mastRake; V.root.add(outer);
     const inner = new THREE.Group(); outer.add(inner); const rig = new THREE.Group(); V.root.add(rig);
@@ -3419,6 +3419,7 @@ function applyImocaModel2(V, M) {
   const LIVE = (V.isPlayer || V.port || PORT_BUILD) && (LIV.imoca || []).length > 0, DL = (V.isPlayer || V.port || PORT_BUILD) && (LIV.imoca_deck || []).length > 0, BL = (V.isPlayer || V.port || PORT_BUILD) && botOn('imoca'), matOf = k => k === 'hull' ? (LIVE ? liveryHullMat('imoca') : V.mats.hullMat) : k === 'acc' ? (LIVE ? liveryHullMat('imoca') : (V.isPlayer || V.port || PORT_BUILD) ? accMatFor('imoca', V.mats.accMat) : V.mats.accMat) : k === 'foil' ? V.mats.accMat : (DL && k === 'Deck_Grip') ? liveryDeckMat('imoca') : (BL && k === 'Bottom_Teal') ? liveryBotMat('imoca') : C[k] || C.vcol;
   const HB = (h => h ? new THREE.Box3().setFromBufferAttribute(h.geo.attributes.position) : null)(M.parts.find(q => q.mat === 'hull' && q.grp === 'static')); // repère de livrée commun
   for (const p of M.parts) {
+    if (CKP.GRP.has(p.grp)) continue;
     if (p.grp === 'foil') { [V.foilS, V.foilP].forEach(g => { const m = new THREE.Mesh(p.geo, matOf('foil')); g.add(m); list.push(m); }); continue; }
     if (p.grp === 'static') { if (p.mat === 'hull') planReg('imoca', p.geo, 'side'); else if (p.mat === 'Deck_Grip') planReg('imoca_deck', p.geo, 'top'); else if (p.mat === 'Bottom_Teal') planReg('imoca_bot', p.geo, 'top'); }
     const m = new THREE.Mesh(LIVE && (p.mat === 'hull' || p.mat === 'acc') ? liveryGeo(p.geo, HB) : (DL && p.mat === 'Deck_Grip' ? deckGeo(p.geo) : (BL && p.mat === 'Bottom_Teal' ? deckGeo(p.geo) : p.geo)), matOf(p.mat)); m.userData.m2 = true; (par[p.grp] || V.root).add(m); list.push(m);
@@ -3428,12 +3429,12 @@ function applyImocaModel2(V, M) {
   V.vane.position.set(0, 28.79, 2.0); V.cd = CD_IMOCA_M;
   if (V.isPlayer) list.forEach(o => { o.castShadow = true; o.receiveShadow = true; });
   if (V.ghost) list.forEach(o => { o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = 0.3; o.material.depthWrite = false; });
-  if (IMI_ON && !V.ghost) { IMI.attach(V, M); V.cabEye = IMI.EYE; }
-  if (M === IMOCA_MODEL.hi) wetBoat(V, [[C.Deck_Grip, 'deck'], [C.Cockpit_Floor, 'deck'], [matOf('Deck_Grip'), 'deck'], [C.Coach_White, 'gel'], [C.Hatch_Grey, 'gel'], [C.Window_Tint, 'glass'], [C.Solar_Panel, 'glass'], [matOf('hull'), 'hull']], (M.parts.find(q => q.mat === 'hull' && q.grp === 'static') || {}).geo);
+  CKP.attach(V, M);
+  if (M === IMOCA_MODEL.hi && GFX.level !== 'low') wetBoat(V, [[C.Deck_Grip, 'deck'], [C.Cockpit_Floor, 'deck'], [matOf('Deck_Grip'), 'deck'], [C.Coach_White, 'gel'], [C.Hatch_Grey, 'gel'], [C.Window_Tint, 'glass'], [C.Solar_Panel, 'glass'], [matOf('hull'), 'hull']], (M.parts.find(q => q.mat === 'hull' && q.grp === 'static') || {}).geo);
   V.stlMeshes = list; V.stl = M; V.fp = null; mergeStatic(V);
 }
 function applyImocaModel(V) {
-  const M = ((V.isPlayer || V.hiq || PORT_HI) && GFX.level !== 'low' ? IMOCA_MODEL.hi : IMOCA_MODEL.lo) || IMOCA_MODEL.hi || IMOCA_MODEL.lo; if (!M || V.stl === M) return;
+  const M = (V.isPlayer || ((V.hiq || PORT_HI) && GFX.level !== 'low') ? IMOCA_MODEL.hi : IMOCA_MODEL.lo) || IMOCA_MODEL.hi || IMOCA_MODEL.lo; if (!M || V.stl === M) return;
   if (M.v === 2) return applyImocaModel2(V, M);
   unmergeStatic(V); if (V.stlMeshes) V.stlMeshes.forEach(m => m.parent && m.parent.remove(m));
   V.param.forEach(o => o.visible = false); const G = M.geo, list = [], m3 = (geo, mat, parent = V.root) => { if (!geo) return null; const m = new THREE.Mesh(geo, mat); parent.add(m); list.push(m); return m; };
@@ -3635,234 +3636,57 @@ const CA = cwz(ZA); const ZS = []; for (let z = ZB; z < ZA; z += 0.2) ZS.push(z)
   }
   return { mats, attach, uIn, EYE };
 })();
-const IMI_ON = true; // vue cabine IMOCA (prototype)
-/* ===== IMOCA : cockpit fermé de dernière génération (vue « Cabine ») =====
-   Inspiré des IMOCA 2023-2024 (MACIF Santé Prévoyance, Paprec Arkéa, Malizia, Charal) : cockpit entièrement fermé et intégré à la
-   cellule de vie, skipper au centre dans un baquet carbone moulé à son corps, monté sur amortisseur, en « mission control » :
-   colonne de moulin et 4 winchs à portée de main, écoutes qui arrivent par des tunnels, écran principal sur bras en U (répété à la
-   table à cartes), caméra anticollision (OSCAR), écran foils / quille / ballast, bandeau d'instruments au plafond, vigies en plexi
-   vers l'avant. Le poste de pilotage est reculé sous l'arrière du rouf, ouvert sur le cockpit d'origine (on a une partie dehors) ;
-   la couchette-cocon est à l'avant, sous la console, derrière un panneau fermé (pas accessible pour l'instant). Carbone brut, LED froides.
-   patch(M) retouche le modèle importé (rouf rehaussé de 30 %, sans entonnoir, ouvert à l'arrière) ; shell() pour tous les IMOCA ;
-   fit() pour le bateau du joueur. Repère : mètres (modèle IMOCA à l'échelle 1), x tribord, y haut, z vers l'arrière. */
-const IMI = (() => {
-  const DE = [[0, 1.32], [1, 1.28], [2, 1.25], [3, 1.22], [4, 1.19], [5, 1.16], [6, 1.13], [7, 1.10], [8, 1.07], [9, 1.03]];
-  const lerpT = (T, z) => { if (z <= T[0][0]) return T[0][1]; for (let i = 1; i < T.length; i++) if (z <= T[i][0]) { const [z0, a] = T[i - 1], [z1, b] = T[i]; return a + (b - a) * (z - z0) / (z1 - z0); } return T[T.length - 1][1]; };
-  const deck = z => lerpT(DE, z);
-  const KWI = 1.2; // rouf et cockpit élargis de 20 % (vue cabine plus spacieuse)
-  const ZCUT = 4.85, ZEND = 6.35, ZB = 2.3, ZK = 3.55, YF = 0.3, YC = 0.96, CW = 1.40 * KWI, KH = 1.3 * 1.1 * 1.1, ZS = 5.15, EYE = { x: 0, y: 1.56, z: 5.08 };
-  const uIn = { value: 0 }, uWM = { value: null }; // uWM : silhouette des hublots latéraux (profil z, y) où la paroi du rouf est ajourée
-  let RING = null; // section du rouf (x, y) à ZCUT, pour fermer l'arrière
-  const comps = g => { const P = g.attributes.position.array, I = g.index.array, n = P.length / 3, par = new Int32Array(n).map((_, i) => i), first = {};
-    for (let i = 0; i < n; i++) { const k = P[i * 3].toFixed(4) + ',' + P[i * 3 + 1].toFixed(4) + ',' + P[i * 3 + 2].toFixed(4); if (first[k] === undefined) first[k] = i; else par[i] = first[k]; }
-    const f = i => { while (par[i] !== i) i = par[i] = par[par[i]]; return i; };
-    for (let t = 0; t < I.length; t += 3) { const a = f(I[t]), b = f(I[t + 1]), c = f(I[t + 2]); par[b] = a; par[f(c)] = a; }
-    const id = new Int32Array(n), box = {}; for (let i = 0; i < n; i++) { const r = id[i] = f(i), b = box[r] = box[r] || { mn: [1e9, 1e9, 1e9], mx: [-1e9, -1e9, -1e9] };
-      for (let k = 0; k < 3; k++) { b.mn[k] = Math.min(b.mn[k], P[i * 3 + k]); b.mx[k] = Math.max(b.mx[k], P[i * 3 + k]); } } return { id, box }; };
-  function patch(M) {
-    if (M.imi) return; const parts = M.parts.filter(p => p.grp === 'static'), of = n => parts.filter(p => p.mat === n);
-    const done = g => { g.attributes.position.needsUpdate = true; g.computeVertexNormals(); g.computeBoundingSphere(); g.computeBoundingBox(); };
-    const edit = (n, fn) => of(n).forEach(p => { const g = p.geo, P = g.attributes.position.array, C = comps(g); let ch = false;
-      for (let k = 0; k < P.length / 3; k++) { const r = fn(P[k * 3], P[k * 3 + 1], P[k * 3 + 2], C.box[C.id[k]]); if (!r) continue; P[k * 3] = r[0]; P[k * 3 + 1] = r[1]; P[k * 3 + 2] = r[2]; ch = true; } if (ch) done(g); });
-    const carve = (n, drop) => of(n).forEach(p => { const g = p.geo, P = g.attributes.position.array, I = g.index.array, keep = [], a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), nn = new THREE.Vector3(), e = new THREE.Vector3();
-      for (let t = 0; t < I.length; t += 3) { a.fromArray(P, I[t] * 3); b.fromArray(P, I[t + 1] * 3); c.fromArray(P, I[t + 2] * 3); nn.subVectors(b, a).cross(e.subVectors(c, a)).normalize();
-        if (!drop((a.x + b.x + c.x) / 3, (a.y + b.y + c.y) / 3, (a.z + b.z + c.z) / 3, nn, a, b, c)) keep.push(I[t], I[t + 1], I[t + 2]); }
-      if (keep.length < I.length) g.setIndex(keep); });
-    // rouf rehaussé de 30 % au-dessus du pont (on voit dehors depuis le siège), puis section prise avant qu'il ne se resserre et
-    // extrudée jusqu'à ZEND (léger prolongement, plus d'entonnoir), arrière ouvert sur le cockpit d'origine
-    const inC0 = b => b.mn[2] > 1.0 && b.mx[2] < 6.3 && b.mn[1] > 0.9 && b.mx[0] < 1.55 && b.mn[0] > -1.55;
-    ['Coach_White', 'Window_Tint', 'Hatch_Grey', 'Solar_Panel', 'Steel_Dark'].forEach(n => edit(n, (x, y, z, b) => { if (!(inC0(b) || (n === 'Coach_White' && b.mx[1] > 1.65 && b.mx[2] < 6.5))) return null; const d = deck(z) - 0.05; return [x * KWI, y > d ? d + (y - d) * KH : y, z]; }));
-    of('Coach_White').forEach(p => { const g = p.geo, P = g.attributes.position.array, I = g.index.array, C = comps(g);
-      const main = Object.keys(C.box).find(k => C.box[k].mx[1] > 1.65 && C.box[k].mx[2] < 6.5); if (main === undefined) return; const inM = k => String(C.id[k]) === main;
-      let zc = ZCUT, bd = 1e9; for (let k = 0; k < P.length / 3; k++) if (inM(k) && P[k * 3 + 1] > 1.55) { const z = P[k * 3 + 2]; if (Math.abs(z - ZCUT) < bd) { bd = Math.abs(z - ZCUT); zc = z; } }
-      const ring = [], seen = new Set(); for (let k = 0; k < P.length / 3; k++) { if (!inM(k)) continue; const x = P[k * 3], y = P[k * 3 + 1], z = P[k * 3 + 2];
-        if (Math.abs(z - zc) < 0.006 && y > 1.17) { const key = x.toFixed(3) + ',' + y.toFixed(3); if (!seen.has(key)) { seen.add(key); ring.push([x, y]); } } }
-      if (ring.length < 4) return; ring.sort((a, b) => Math.atan2(a[0], a[1] - 1.12) - Math.atan2(b[0], b[1] - 1.12)); RING = { ring, zc };
-      const keep = []; for (let t = 0; t < I.length; t += 3) { const cz = (P[I[t] * 3 + 2] + P[I[t + 1] * 3 + 2] + P[I[t + 2] * 3 + 2]) / 3; if (!(inM(I[t]) && cz > zc + 0.003)) keep.push(I[t], I[t + 1], I[t + 2]); }
-      const zs = []; for (let z = zc; z < ZEND - 1e-6; z += 0.12) zs.push(z); zs.push(ZEND); const n0 = P.length / 3, n = ring.length, pos = Array.from(P);
-      zs.forEach(z => ring.forEach(([x, y]) => pos.push(x, y + deck(z) - deck(zc), z)));
-      for (let j = 0; j < zs.length - 1; j++) for (let k = 0; k < n - 1; k++) { const a = n0 + j * n + k, b = a + 1, c = a + n, d = c + 1; keep.push(a, c, b, b, c, d); }
-      const ng = new THREE.BufferGeometry(); ng.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-      for (const an in g.attributes) { if (an === 'position' || an === 'normal') continue; const A = g.attributes[an], arr = new Float32Array((n0 + zs.length * n) * A.itemSize); arr.set(A.array); ng.setAttribute(an, new THREE.BufferAttribute(arr, A.itemSize)); }
-      ng.setIndex(keep); ng.computeVertexNormals(); p.geo = ng; });
-    // hublots latéraux descendus jusqu'au pont : le bord bas de chaque vitre latérale est posé sur la paroi du rouf, au ras du pont
-    // (lancer de rayon horizontal sur la paroi, aucun sommet du rouf déplacé ; la paroi derrière la vitre est percée plus bas)
-    { const wall = new THREE.Group(); of('Coach_White').forEach(p => wall.add(new THREE.Mesh(p.geo, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })))); wall.updateMatrixWorld(true);
-      const rc = new THREE.Raycaster(), o = new THREE.Vector3(), dir = new THREE.Vector3();
-      const wx = (y, z, k) => { o.set(0, y, z); dir.set(k, 0, 0); rc.set(o, dir); rc.far = 4; const h = rc.intersectObject(wall, true); return h.length ? h[h.length - 1].point.x : null; };
-      of('Window_Tint').forEach(p => { const g = p.geo, P = g.attributes.position.array, C = comps(g); let ch = false;
-        for (let k = 0; k < P.length / 3; k++) { const b = C.box[C.id[k]]; const side = b.mn[0] > 0.8 ? 1 : b.mx[0] < -0.8 ? -1 : 0; if (!side || b.mn[2] < 0.8 || b.mx[2] > 5.0 || b.mn[1] < 1.2) continue;
-          const x = P[k * 3], y = P[k * 3 + 1], z = P[k * 3 + 2]; if (y > b.mn[1] + 0.04) continue;
-          const yn = deck(z) + 0.03, x0 = wx(y, z, side), x1 = wx(yn, z, side); if (x0 == null || x1 == null) continue;
-          P[k * 3] = x1 + (x - x0); P[k * 3 + 1] = yn - (b.mn[1] - y); ch = true; }
-        if (ch) done(g); });
-      // masque de découpe : silhouette (z, y) des vitres latérales, rouge = tribord, vert = bâbord ; la paroi y est ajourée au pixel près
-      const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 256; const cg = cv.getContext('2d'); cg.fillStyle = '#000'; cg.fillRect(0, 0, 1024, 256);
-      const U = z => z / 8 * 1024, V = y => (1 - (y - 0.9) / 1.3) * 256;
-      cg.globalCompositeOperation = 'lighter';
-      of('Window_Tint').forEach(p => { const g = p.geo, P = g.attributes.position.array, I = g.index.array, C = comps(g);
-        for (let t = 0; t < I.length; t += 3) { const b = C.box[C.id[I[t]]], side = b.mn[0] > 0.8 ? 1 : b.mx[0] < -0.8 ? -1 : 0; if (!side || b.mn[2] < 0.8 || b.mx[2] > 5.0) continue;
-          cg.fillStyle = side > 0 ? '#f00' : '#0f0'; cg.beginPath();
-          for (let q = 0; q < 3; q++) { const v = I[t + q]; const X = U(P[v * 3 + 2]), Y = V(P[v * 3 + 1]); q ? cg.lineTo(X, Y) : cg.moveTo(X, Y); } cg.closePath(); cg.fill(); } });
-      cg.globalCompositeOperation = 'source-over'; const wt = new THREE.CanvasTexture(cv); wt.magFilter = wt.minFilter = THREE.NearestFilter; wt.generateMipmaps = false; uWM.value = wt; }
-    // hublots : le rouf d'origine est plein derrière -> on le perce sous chaque vitre
-    const WIN = []; of('Window_Tint').forEach(p => { const P = p.geo.attributes.position.array, I = p.geo.index.array; for (let t = 0; t < I.length; t += 3) WIN.push(new THREE.Triangle(...[0, 1, 2].map(k => new THREE.Vector3().fromArray(P, I[t + k] * 3)))); });
-    const _c = new THREE.Vector3(), _q = new THREE.Vector3(), underWin = (x, y, z) => { _c.set(x, y, z); for (const w of WIN) { w.closestPointToPoint(_c, _q); if (_q.distanceToSquared(_c) < 0.0004) return true; } return false; };
-    carve('Cockpit_Floor', (x, y, z) => z < ZEND + 0.02);
-    carve('Coach_White', (x, y, z) => (z > 6.0 && z < ZEND + 0.06 && Math.abs(x) < 1.35 && y < 1.3) || (z > ZB - 0.05 && z < ZEND + 0.05 && Math.abs(x) < CW + 0.05 && y < 1.22) || (y > 1.3 && z > 1.0 && z < ZCUT && underWin(x, y, z)));
-    carve('Deck_Grip', (x, y, z) => Math.abs(x) < CW + 0.03 && z > ZB && z < ZEND && y < 1.45);
-    carve('Window_Tint', (x, y, z) => z > 6.0 && z < 6.4 && Math.abs(x) < 0.7);
-    carve('Hatch_Grey', (x, y, z) => z > 6.0 && z < 6.4 && Math.abs(x) < 0.7);
-    carve('Steel_Dark', (x, y, z) => z > 5.9 && z < 8.8 && y > 1.4 && Math.abs(x) < 1.8);                                       // poignées de l'ancienne descente
-    M.imi = true;
-  }
+/* ===== Cockpits de l'IMOCA et de l'Ocean Fifty (vue « Cabine ») =====
+   Tout l'aménagement est dans le modèle (tools/gen_grands.py) : IMOCA, cockpit fermé et vitré, siège de veille suspendu au centre, deux winchs de
+   chaque côté ; Ocean Fifty, cabane fermée avec volant, winchs et colonne derrière le siège. meta.cab donne la place de l'œil, les écrans, les
+   winchs et les pivots ; ici : verre, écrans vivants, gouttes, manivelles et volant qui tournent, éclairage de nuit.
+   L'aménagement est regroupé dans « cabIn » : il n'est dessiné qu'à bord ou à moins de ~18 m. Mètres, x tribord, y haut, z vers l'arrière. */
+const CKP = (() => {
+  const uIn = { value: 0 }, uJour = { value: 1 }, GRP = new Set(['cabine', 'siege', 'maniv', 'volant']); let MV = null, MT = null;
   function mats(M, C) {
-    if (!M.imi || C.__imi) return; C.__imi = true;
+    if (!M.meta.cab || C.__ckp) return; C.__ckp = true;
     if (C.Window_Tint) { Object.assign(C.Window_Tint, { transparent: true, opacity: 0.26, depthWrite: false, roughness: 0.04, metalness: 0.1 }); C.Window_Tint.color.setHex(0x0b1216); }
-    const m = C.Coach_White; if (m) { m.onBeforeCompile = sh => { sh.uniforms.uIn = uIn;
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vPM;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPM = position;');
-      sh.uniforms.uWM = uWM; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vPM; uniform float uIn; uniform sampler2D uWM;').replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n  { vec2 wu = vec2(vPM.z / 8.0, (vPM.y - 0.9) / 1.3); if (abs(vPM.x) > 0.9 && wu.x > 0.0 && wu.x < 1.0 && wu.y > 0.0 && wu.y < 1.0) { vec4 wm = texture2D(uWM, wu); if ((vPM.x > 0.0 ? wm.r : wm.g) > 0.5) discard; } }').replace('#include <color_fragment>', `#include <color_fragment>
-        { vec3 pm = vPM; float k = uIn * step(1.2, pm.y) * step(1.0, pm.z) * step(pm.z, ${(ZEND + 0.05).toFixed(2)}) * step(abs(pm.x), 1.56);
-          float tw = 0.5 + 0.5 * sign(sin(pm.x * 260.0 + pm.z * 260.0) * sin(pm.x * 260.0 - pm.z * 260.0)); // sergé du carbone brut
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.07, 0.075, 0.085) * (0.85 + 0.3 * tw), k); }`); };
-      m.customProgramCacheKey = () => 'imiin'; m.needsUpdate = true; }
+    ['Coach_White', 'Carbon'].forEach(n => { const m = C[n]; if (!m) return; m.onBeforeCompile = sh => { sh.uniforms.uIn = uIn; sh.uniforms.uJour = uJour; // en cabine, le plafond reçoit la lumière renvoyée par le pont et les parois blanches (sinon il prend le bleu de la mer)
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uIn, uJour;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  if (uIn > 0.5 && !gl_FrontFacing) totalEmissiveRadiance += diffuseColor.rgb * uJour * vec3(0.30, 0.275, 0.25);'); };
+      m.customProgramCacheKey = () => 'ckpin'; m.needsUpdate = true; });
   }
-  // ---------- matériaux ----------
-  let MT = null; const rnd = (a, b) => a + Math.random() * (b - a);
-  const cvTex = (w, h, draw, rep) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.anisotropy = 8; if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]); } return t; };
-  function mtl() {
-    if (MT) return MT;
-    // sergé 2x2 de carbone brut (fibres claires/sombres alternées, léger vernis)
-    const twill = (base, rep, gl = 0.07) => cvTex(256, 256, (g, w, h) => { g.fillStyle = base; g.fillRect(0, 0, w, h); const s = 16;
-      for (let y = 0; y < h; y += s) for (let x = 0; x < w; x += s) { const k = ((x / s + y / s) >> 1) & 1, gr = k ? g.createLinearGradient(x, y, x + s, y) : g.createLinearGradient(x, y, x, y + s);
-        gr.addColorStop(0, `rgba(255,255,255,${gl * 0.2})`); gr.addColorStop(0.5, `rgba(255,255,255,${gl})`); gr.addColorStop(1, `rgba(255,255,255,${gl * 0.2})`); g.fillStyle = gr; g.fillRect(x, y, s, s); } }, rep);
-    const grate = cvTex(256, 256, (g, w, h) => { g.fillStyle = '#16181b'; g.fillRect(0, 0, w, h); g.fillStyle = '#2a2e33'; for (let y = 0; y < h; y += 16) for (let x = 0; x < w; x += 16) g.fillRect(x + 2, y + 2, 12, 12);
-      for (let i = 0; i < 4000; i++) { g.fillStyle = `rgba(255,255,255,${rnd(0, 0.05)})`; g.fillRect(rnd(0, w), rnd(0, h), 1.5, 1.5); } }, [6, 12]);
-    const mesh = cvTex(128, 128, (g, w, h) => { g.clearRect(0, 0, w, h); g.strokeStyle = 'rgba(30,32,36,0.95)'; g.lineWidth = 2; for (let i = -w; i < w * 2; i += 10) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i + h, h); g.stroke(); g.beginPath(); g.moveTo(i, h); g.lineTo(i + h, 0); g.stroke(); } }, [8, 8]);
-    const rope = (c1, c2) => cvTex(64, 16, (g, w, h) => { g.fillStyle = c1; g.fillRect(0, 0, w, h); for (let x = -16; x < w + 16; x += 8) { g.strokeStyle = 'rgba(0,0,0,0.25)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 8, h); g.stroke(); }
-      g.fillStyle = c2; for (let x = 0; x < w; x += 16) g.fillRect(x, rnd(2, h - 6), 5, 3); }, [6, 1]);
-    const M = o => new THREE.MeshStandardMaterial(Object.assign({ roughness: 0.6, metalness: 0, side: THREE.DoubleSide, envMapIntensity: 0.4 }, o));
-    MT = { carbon: M({ map: twill('#23272c', [3, 3]), roughness: 0.3, metalness: 0.25, envMapIntensity: 0.7, emissive: 0x07090b }), carbonM: M({ map: twill('#25292e', [4, 4], 0.04), roughness: 0.7, metalness: 0.15, envMapIntensity: 0.6, emissive: 0x06080a }),
-      floor: M({ map: grate, roughness: 0.9 }), black: M({ color: 0x0b0c0e, roughness: 0.45 }), ti: M({ color: 0x8a9097, roughness: 0.28, metalness: 0.9 }), ti2: M({ color: 0x4d535a, roughness: 0.32, metalness: 0.85 }),
-      anod: M({ color: 0x1e3c6e, roughness: 0.3, metalness: 0.7 }), foam: M({ color: 0x2c3036, roughness: 0.97 }), foamL: M({ color: 0x4a5058, roughness: 0.97 }), orange: M({ color: 0xff6a13, roughness: 0.6 }),
-      net: new THREE.MeshStandardMaterial({ map: mesh, transparent: true, alphaTest: 0.3, side: THREE.DoubleSide, roughness: 0.9, envMapIntensity: 0.3 }), red: M({ color: 0xc8102e, roughness: 0.6 }), yellow: M({ color: 0xf2c21b, roughness: 0.6 }),
-      glass: new THREE.MeshStandardMaterial({ color: 0x0b1216, roughness: 0.04, metalness: 0.1, transparent: true, opacity: 0.24, side: THREE.DoubleSide, depthWrite: false }), lens: M({ color: 0x0a0a20, roughness: 0.05 }) };
-    MT.ropes = [['#d42b2b', '#ffffff'], ['#1f5fd1', '#ffffff'], ['#f2c21b', '#1a1a1a'], ['#2e9e46', '#ffffff'], ['#f2f2f2', '#d42b2b'], ['#ef6c1a', '#1a1a1a'], ['#7b2fbf', '#ffffff'], ['#111111', '#f2c21b'], ['#19b5c9', '#111111']].map(([a, b]) => M({ map: rope(a, b), roughness: 0.85 }));
-    return MT;
-  }
-  const kit = G => { const add = (geo, m, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, p = G) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); p.add(o); return o; };
-    return { add, box: (w, h, d, m, x, y, z, rx, ry, rz, p) => add(new THREE.BoxGeometry(w, h, d), m, x, y, z, rx, ry, rz, p),
-      cyl: (r0, r1, h, m, x, y, z, rx, ry, rz, seg = 20, p) => add(new THREE.CylinderGeometry(r0, r1, h, seg), m, x, y, z, rx, ry, rz, p),
-      tube: (pts, r, m, seg = 24, rs = 6) => add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p))), seg, r, rs, false), m),
-      quad: (a, b, c, d, m, nu = 1, nv = 1) => { const g = new THREE.BufferGeometry(), pos = [], uv = [], idx = [];
-        for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const u = i / nu, v = j / nv; for (let k = 0; k < 3; k++) pos.push((a[k] * (1 - u) + b[k] * u) * (1 - v) + (d[k] * (1 - u) + c[k] * u) * v); uv.push(u * Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), v * Math.hypot(d[0] - a[0], d[1] - a[1], d[2] - a[2])); }
-        for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const o = j * (nu + 1) + i; idx.push(o, o + 1, o + nu + 2, o, o + nu + 2, o + nu + 1); }
-        g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return add(g, m); },
-      ribbon: (A, B, m) => { const pos = [], uv = [], idx = []; A.forEach((a, i) => { pos.push(...a, ...B[i]); uv.push(i / (A.length - 1) * 4, 0, i / (A.length - 1) * 4, 1); if (i) { const o = (i - 1) * 2; idx.push(o, o + 2, o + 1, o + 1, o + 2, o + 3); } });
-        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return add(g, m); },
-      poly: (pts, z, m) => { const g = new THREE.BufferGeometry(), pos = [], idx = []; let cx = 0, cy = 0; pts.forEach(([x, y]) => { cx += x; cy += y; }); cx /= pts.length; cy /= pts.length; pos.push(cx, cy, z);
-        pts.forEach(([x, y]) => pos.push(x, y, z)); for (let i = 1; i < pts.length; i++) idx.push(0, i, i + 1); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return add(g, m); } }; };
-  // ---------- coque intérieure (tous les IMOCA) ----------
-  function shell(G) {
-    const m = mtl(), { box, quad, ribbon, poly } = kit(G), zz = []; for (let z = ZB; z < ZEND; z += 0.25) zz.push(z); zz.push(ZEND);
-    quad([-CW, YF, ZB], [CW, YF, ZB], [CW, YF, ZEND], [-CW, YF, ZEND], m.floor, 4, 8);
-    [1, -1].forEach(k => { ribbon(zz.map(z => [k * CW, YF, z]), zz.map(z => [k * CW, deck(z) + 0.04, z]), m.carbonM);
-      ribbon(zz.map(z => [k * (CW - 0.01), deck(z) + 0.04, z]), zz.map(z => [k * (CW + 0.14), deck(z) + 0.0, z]), m.carbonM);
-      for (let z = ZB + 0.6; z < ZEND - 0.3; z += 0.7) box(0.06, deck(z) - YF, 0.08, m.carbon, k * (CW - 0.03), (deck(z) + YF) / 2, z); }); // membrures
-    const YD = deck(ZB) + 0.04; quad([-CW, YF, ZB], [CW, YF, ZB], [CW, YD, ZB], [-CW, YD, ZB], m.carbon, 4, 2);
-    quad([-CW, YD, ZB], [CW, YD, ZB], [CW - 0.1, 1.3, 1.62], [-CW + 0.1, 1.3, 1.62], m.black, 3, 2);                   // planche anti-reflets sous les vigies
-    // console avant : la couchette est dessous, derrière un panneau fermé ; on voit par-dessus vers les vigies
-    const YK = 1.08; quad([-CW, YF, ZK], [CW, YF, ZK], [CW, YK, ZK], [-CW, YK, ZK], m.carbon, 4, 2); quad([-CW, YK, ZK], [CW, YK, ZK], [CW, YK - 0.02, ZB], [-CW, YK - 0.02, ZB], m.carbonM, 4, 2);
-    box(0.62, 0.62, 0.02, m.black, 0.55, YF + 0.42, ZK + 0.011); [0.25, 0.85].forEach(x => box(0.03, 0.66, 0.03, m.ti2, x, YF + 0.42, ZK + 0.02)); box(0.08, 0.03, 0.03, m.ti, 0.32, YF + 0.42, ZK + 0.03); // panneau de la couchette (fermé)
-    // arrière ouvert sur le cockpit d'origine : marches jusqu'à son fond, joues jusqu'au pont
-    const yd = deck(ZEND); quad([-CW, YF, ZEND], [CW, YF, ZEND], [CW, YC, ZEND], [-CW, YC, ZEND], m.carbon, 4, 2);
-    [1, -1].forEach(k => quad([k * 1.04, YC, ZEND], [k * CW, YC, ZEND], [k * CW, yd + 0.04, ZEND], [k * 1.04, yd + 0.04, ZEND], m.carbon));
-    // paroi de flanc arrière : suit la section du rouf (même blanc que la cabine), du bord des hublots jusqu'à l'arrière
-    { const wm = new THREE.MeshStandardMaterial({ color: 0xd9dde0, roughness: 0.5, side: THREE.DoubleSide });
-      if (RING) { const zc = RING.zc, pts = RING.ring.filter(([x, y]) => y > 1.17); [1, -1].forEach(k => { const f = pts.filter(([x]) => k * x > 0.3).sort((a, b) => a[1] - b[1]);
-        const P = (x, y, z) => [k * x, y + deck(z) - deck(zc), z];
-        const z0 = 5.16; for (let i = 0; i < f.length - 1; i++) { const [x0, y0] = f[i], [x1, y1] = f[i + 1]; quad(P(x0, y0, z0), P(x1, y1, z0), P(x1, y1, ZEND), P(x0, y0, ZEND), wm); } }); 
-    } }
-    box(2.1, 0.03, 0.08, m.ti2, 0, YC + 0.015, ZEND - 0.02); [0.25, 0.55, 0.8].forEach(t => box(0.7, 0.035, 0.2, m.carbon, 0, YF + (YC - YF) * t, ZEND - 0.12));
-  }
-  // ---------- aménagement « mission control » (joueur), reculé sous l'arrière du rouf ----------
-  function fit(G, V, M) {
-    const m = mtl(), { add, box, cyl, tube, quad } = kit(G), ropes = m.ropes, P = player, YK = 1.08;
-    const noM = o => (o.userData.noMerge = true, o);
-    // --- baquet carbone sur amortisseur ---
-    const seat = new THREE.Group(); seat.userData.noMergeTree = true; seat.position.set(0, YF + 0.07, ZS); G.add(seat); const sk = kit(seat);
-    sk.box(0.08, 0.32, 0.08, m.ti2, 0, 0.16, 0.05); sk.cyl(0.035, 0.035, 0.22, m.orange, 0, 0.2, -0.1, 0.5, 0, 0, 12); sk.cyl(0.018, 0.018, 0.26, m.ti, 0, 0.2, -0.1, 0.5, 0, 0, 8); // pied + amortisseur VTT
-    for (let i = 0; i < 9; i++) sk.add(new THREE.TorusGeometry(0.042, 0.006, 5, 14), m.yellow, 0, 0.12 + i * 0.018, -0.07 - i * 0.008, Math.PI / 2 + 0.5, 0, 0);
-    sk.box(0.62, 0.04, 0.5, m.ti2, 0, 0.32, 0);
-    sk.box(0.5, 0.05, 0.46, m.carbon, 0, 0.37, -0.02); sk.box(0.46, 0.06, 0.42, m.foam, 0, 0.41, -0.03);
-    sk.box(0.5, 0.72, 0.05, m.carbon, 0, 0.74, 0.24, 0.16, 0, 0); sk.box(0.42, 0.64, 0.05, m.foam, 0, 0.74, 0.2, 0.16, 0, 0);
-    [1, -1].forEach(k => { sk.box(0.05, 0.5, 0.42, m.carbon, k * 0.27, 0.62, 0.06, 0.08, 0, k * 0.12); sk.box(0.05, 0.16, 0.44, m.carbon, k * 0.26, 0.45, -0.03, 0, 0, k * 0.25);
-      sk.box(0.05, 0.25, 0.05, m.carbon, k * 0.25, 1.06, 0.29, 0.2, 0, k * 0.2); sk.box(0.045, 0.3, 0.012, m.orange, k * 0.13, 0.9, 0.205, 0.16, 0, 0); });
-    sk.box(0.42, 0.012, 0.05, m.orange, 0, 0.48, -0.18); sk.box(0.08, 0.06, 0.03, m.ti, 0, 0.5, -0.2);
-    const pads = [];
-    [1, -1].forEach(k => { sk.box(0.12, 0.05, 0.36, m.carbon, k * 0.36, 0.62, -0.1); const c = document.createElement('canvas'); c.width = 128; c.height = 256; const t = new THREE.CanvasTexture(c);
-      const pl = sk.add(new THREE.PlaneGeometry(0.1, 0.2), new THREE.MeshBasicMaterial({ map: t, toneMapped: false }), k * 0.36, 0.646, -0.12, -Math.PI / 2, 0, 0); pads.push({ c, g: c.getContext('2d'), t, k });
-      if (k > 0) sk.cyl(0.012, 0.016, 0.07, m.black, k * 0.36, 0.68, -0.22, 0.25, 0, 0, 10); });
-    // --- colonne de moulin (manivelles qui tournent) + 4 winchs animés ---
-    const ZP = 4.3; cyl(0.12, 0.16, 0.62, m.carbon, 0, YF + 0.31, ZP, 0, 0, 0, 24); box(0.3, 0.12, 0.18, m.carbon, 0, YF + 0.66, ZP);
-    const crank = new THREE.Group(); crank.position.set(0, YF + 0.66, ZP); crank.userData.noMergeTree = true; G.add(crank); const ck = kit(crank);
-    ck.cyl(0.022, 0.022, 0.5, m.ti, 0, 0, 0, 0, 0, Math.PI / 2, 10); [1, -1].forEach(k => { ck.box(0.025, 0.26, 0.035, m.ti2, k * 0.24, k * 0.11, 0); ck.cyl(0.022, 0.022, 0.12, m.black, k * 0.29, k * 0.23, 0, 0, 0, Math.PI / 2, 10); });
-    const rots = [], winch = (x, y, z, s = 1.15) => { const g = new THREE.Group(); g.position.set(x, y, z); g.scale.setScalar(s); g.userData.noMergeTree = true; G.add(g); const r = new THREE.Group(); g.add(r); rots.push(r);
-      add(new THREE.CylinderGeometry(0.1, 0.11, 0.03, 28), m.ti2, 0, 0.015, 0, 0, 0, 0, g); add(new THREE.CylinderGeometry(0.075, 0.095, 0.12, 28), m.ti, 0, 0.09, 0, 0, 0, 0, r);
-      for (let i = 0; i < 8; i++) add(new THREE.TorusGeometry(0.08 - i * 0.002, 0.003, 4, 28), m.ti2, 0, 0.04 + i * 0.013, 0, Math.PI / 2, 0, 0, r);
-      for (let i = 0; i < 6; i++) add(new THREE.BoxGeometry(0.01, 0.1, 0.006), m.ti2, Math.cos(i * 1.047) * 0.088, 0.09, Math.sin(i * 1.047) * 0.088, 0, -i * 1.047, 0, r);
-      add(new THREE.CylinderGeometry(0.09, 0.085, 0.03, 28), m.black, 0, 0.165, 0, 0, 0, 0, r); add(new THREE.CylinderGeometry(0.062, 0.072, 0.025, 28), m.anod, 0, 0.192, 0, 0, 0, 0, r);
-      add(new THREE.BoxGeometry(0.06, 0.03, 0.08), m.black, 0.08, 0.165, 0, 0, 0.3, 0, r); };
-    [[0.62, 4.35], [-0.62, 4.35], [0.86, 5.72], [-0.86, 5.72]].forEach(([x, z]) => { box(0.34, 0.5, 0.34, m.carbon, x, YF + 0.25, z); winch(x, YF + 0.5, z); });
-    // --- bloqueurs sur la console avant, écoutes qui sortent des tunnels et courent jusqu'aux winchs ---
-    let ri = 0; [1, -1].forEach(k => { for (let i = 0; i < 6; i++) { const x = k * (0.42 + i * 0.075), y = YK + 0.04, z = ZK + 0.08; box(0.06, 0.06, 0.13, m.black, x, y, z, 0.1, 0, 0); box(0.035, 0.012, 0.1, i % 3 ? m.black : m.red, x, y + 0.04, z + 0.02, -0.05, 0, 0);
-        cyl(0.02, 0.02, 0.06, m.black, x, y, ZK - 0.12, Math.PI / 2, 0, 0, 10);
-        const tx = k * (i < 3 ? 0.62 : 0.86), tz = i < 3 ? 4.35 : 5.72, sg = rnd(-0.04, 0.04);
-        tube([[x, y, z + 0.07], [x * 0.95, y - 0.15, z + 0.3], [tx * 0.9 + sg, YF + 0.06, (z + tz) / 2], [tx + k * 0.12, YF + 0.04, tz - 0.25], [k * rnd(0.3, 0.6), YF + 0.03, tz + rnd(-0.3, 0.3)]], 0.0055, ropes[(ri++) % ropes.length], 26); } });
-    // --- écrans ---
-    const disp = [], mkDisp = (w, h, pw, ph, x, y, z, rx, ry, kind, parent = G, tex = null) => { let c = null, t = tex; if (!t) { c = document.createElement('canvas'); c.width = pw; c.height = ph; t = new THREE.CanvasTexture(c); t.anisotropy = 8; }
-      const fr = box(w + 0.03, h + 0.03, 0.025, m.black, x, y, z, rx, ry, 0, parent), scr = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, toneMapped: false })); scr.position.z = 0.0135; fr.add(scr); noM(fr);
-      if (c) disp.push({ c, g: c.getContext('2d'), t, kind }); return t; };
-    const YM = 1.28, ZM = 3.9, YR = 1.86;
-    // arceau de cabine retiré (montants et barre au-dessus des écrans)
-    const mainT = mkDisp(0.66, 0.4, 768, 466, 0, YM, ZM, -0.12, 0, 'main');
-    // écran course (à la place de l'ancienne caméra de mât) : position, heure, routage, prochaine manœuvre
-    const mcam = null;
-    { const fr = box(0.45, 0.3, 0.025, m.black, -0.62, YM - 0.03, ZM + 0.14, -0.14, 0.42, 0);
-      const oc = document.createElement('canvas'); oc.width = 640; oc.height = 412; const ot = new THREE.CanvasTexture(oc), scr = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.27), new THREE.MeshBasicMaterial({ map: ot, toneMapped: false })); scr.position.z = 0.0135; fr.add(scr); noM(fr);
-      disp.push({ c: oc, g: oc.getContext('2d'), t: ot, kind: 'race' }); } mkDisp(0.42, 0.27, 640, 412, 0.62, YM - 0.03, ZM + 0.14, -0.14, -0.42, 'perf');
-    [['BSP', -0.66], ['TWS', -0.33], ['TWA', 0], ['AWA', 0.33], ['POL', 0.66]].forEach(([k, x]) => mkDisp(0.28, 0.09, 320, 103, x, 1.87, 3.75 + Math.abs(x) * 0.08, 0.3, -x * 0.15, 'bar:' + k));
-    // bandeau d'instruments fixé sous le toit (rouf rehaussé) : rail plaqué au plafond + attaches, hors du champ de vision vers l'avant
-    box(1.6, 0.015, 0.04, m.carbon, 0, 1.94, 3.78); [-0.66, -0.33, 0, 0.33, 0.66].forEach(x => box(0.02, 0.03, 0.02, m.ti2, x, 1.92, 3.76 + Math.abs(x) * 0.08));
-    // écrans posés sur des bras partant de la console (plus d'arceau)
-    box(0.1, 0.035, 0.4, m.carbon, 0, 1.075, 3.74); [1, -1].forEach(k => box(0.08, 0.035, 0.5, m.carbon, k * 0.62, 1.085, 3.8));
-    // --- couchette-cocon sous la console avant (fermée) : on la devine par la grille d'aération du panneau ---
-    { const x = 0.55, z0 = 2.45, z1 = 3.45; box(0.6, 0.12, z1 - z0, m.foam, x, YF + 0.2, (z0 + z1) / 2); box(0.08, 0.3, z1 - z0, m.foamL, x + 0.31, YF + 0.32, (z0 + z1) / 2); quad([x - 0.33, YF + 0.5, z0], [x + 0.33, YF + 0.5, z0], [x + 0.33, YF + 0.5, z1], [x - 0.33, YF + 0.5, z1], m.net);
-      for (let i = 0; i < 5; i++) box(0.4, 0.012, 0.012, m.ti2, 0.55, YF + 0.6 + i * 0.05, ZK + 0.02); }
-    // --- trappes latérales 3 positions dans les flancs du rouf, vigies ---
-    [1, -1].forEach(k => { const z = 5.6; box(0.04, 0.34, 0.6, m.carbon, k * (CW - 0.02), deck(z) + 0.3, z); box(0.02, 0.26, 0.5, m.glass, k * (CW - 0.035), deck(z) + 0.3, z).renderOrder = 2; box(0.05, 0.05, 0.12, m.ti, k * (CW - 0.05), deck(z) + 0.3, z - 0.22); });
-    [-0.6, 0, 0.6].forEach(x => box(0.04, 0.04, 0.5, m.foamL, x, 1.95, 2.1));
-    // --- divers : sacs de matossage, casque anti-bruit, gourdes, caméra embarquée, extincteur, LED ---
-    [[-1.15, 4.0], [1.15, 4.7], [-1.18, 5.9]].forEach(([x, z]) => box(0.2, 0.3, 0.55, m.foam, x, YF + 0.15, z));
-    { const hx = CW - 0.12, hy = 1.25, hz = 5.0; add(new THREE.TorusGeometry(0.09, 0.012, 6, 20, Math.PI), m.black, hx, hy, hz, 0, Math.PI / 2, 0); [1, -1].forEach(k => cyl(0.045, 0.045, 0.04, m.foam, hx, hy - 0.08, hz + k * 0.09, Math.PI / 2, 0, 0, 16)); }
-    [[-0.5, 4.75], [-0.46, 4.8]].forEach(([x, z]) => cyl(0.035, 0.035, 0.22, m.anod, x, YF + 0.11, z, 0, 0, 0, 12));
-    box(0.06, 0.045, 0.05, m.black, 0, 1.85, 6.05); cyl(0.016, 0.016, 0.02, m.lens, 0, 1.85, 6.02, Math.PI / 2, 0, 0, 12);
-    cyl(0.06, 0.06, 0.35, m.red, 1.2, YF + 0.2, 6.0, 0, 0, 0, 14);
-    const led = new THREE.MeshBasicMaterial({ color: 0x9fe8ff }); [1, -1].forEach(k => noM(box(0.012, 0.012, ZEND - ZB - 0.4, led, k * 1.74, deck((ZB + ZEND) / 2) + 0.06, (ZB + ZEND) / 2, -0.025, 0, 0))); // LED au ras de l'appui des hublots noM(box(1.2, 0.012, 0.012, led, 0, YK + 0.01, ZK + 0.01));
-    G.traverse(o => { if (o.isMesh && !(o.material && o.material.transparent)) { o.castShadow = true; o.receiveShadow = true; } });
-    // ---------- écrans ----------
+  const mtl = () => MT || (MT = { black: new THREE.MeshStandardMaterial({ color: 0x0d0f11, roughness: 0.5 }), ti: new THREE.MeshStandardMaterial({ color: 0xa8afb5, roughness: 0.3, metalness: 0.85 }), ti2: new THREE.MeshStandardMaterial({ color: 0x4d535a, roughness: 0.35, metalness: 0.8 }) });
+  // ---------- bateau du joueur : tout ce qui vit ----------
+  function fit(G, D, V, M, P3) {
+    const c = M.meta.cab, P = player, m = mtl(), disp = [], rots = [];
+    // écrans : chaque dalle est posée à la place donnée par le modèle (centre, axe droite, axe haut)
+    const PX = { main: 768, perf: 640, race: 640, nav: 512, float: 512, strip: 720 };
+    c.ecrans.forEach(q => { const w = q.k.startsWith('big:') ? 256 : q.k.startsWith('bar:') ? 320 : PX[q.k] || 512, cv = document.createElement('canvas'); cv.width = w; cv.height = Math.round(w * q.h / q.w); const t = new THREE.CanvasTexture(cv); t.anisotropy = 8;
+      const o = new THREE.Mesh(new THREE.PlaneGeometry(q.w, q.h), new THREE.MeshBasicMaterial({ map: t, toneMapped: false })), X = new THREE.Vector3(...q.r), Y = new THREE.Vector3(...q.u);
+      o.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, new THREE.Vector3().crossVectors(X, Y))); o.position.set(...q.c); o.userData.noMerge = true; D.add(o); disp.push({ c: cv, g: cv.getContext('2d'), t, kind: q.k }); });
+    // couronnes des winchs : bras de self-tailer et nervures, pour voir le tambour tourner
+    c.winchs.forEach(([x, y, z, s]) => { const g = new THREE.Group(); g.position.set(x, y, z); g.scale.setScalar(s); g.userData.noMergeTree = true; D.add(g); rots.push(g); const add = (geo, mt, X, Y, Z, ry = 0) => { const o = new THREE.Mesh(geo, mt); o.position.set(X, Y, Z); o.rotation.y = ry; g.add(o); };
+      add(new THREE.BoxGeometry(0.05, 0.028, 0.075), m.black, 0.09, 0.262, 0, 0.3); for (let i = 0; i < 6; i++) add(new THREE.BoxGeometry(0.008, 0.006, 0.04), m.ti, Math.cos(i * 1.047) * 0.085, 0.231, Math.sin(i * 1.047) * 0.085, -i * 1.047 + Math.PI / 2); add(new THREE.CylinderGeometry(0.02, 0.02, 0.02, 10), m.black, 0, 0.258, 0); });
+    D.traverse(o => { if (o.isMesh && !(o.material && o.material.isMeshBasicMaterial)) { o.castShadow = true; o.receiveShadow = true; } });
+    const amb = cabAmbient(G, c.lampes, c.leds), dropMat = dropLayer(); M.parts.filter(p => p.mat === 'Window_Tint' && p.grp === 'static').forEach(p => dropOverlay(D, p.geo, dropMat));
     const norm180 = a => ((a % 360) + 540) % 360 - 180;
     const data = () => { const bsp = P.dspd || 0, tws = P.tws || 0, twa = norm180((P.twd || 0) - (P.dispHdg || 0)), tr = twa * Math.PI / 180, ax = tws * Math.cos(tr) + bsp, ay = tws * Math.sin(tr);
       let pol = 0; try { const pot = bestFull(Math.abs(twa), tws); pol = pot > 0.5 ? P.spd / pot * 100 : 0; } catch (e) {}
       return { bsp, tws, twa, aws: Math.hypot(ax, ay), awa: Math.atan2(ay, ax) * 180 / Math.PI, vmg: bsp * Math.cos(tr), hdg: ((P.dispHdg || 0) % 360 + 360) % 360, mode: P.mode, lock: P.lockTwa, heel: P.heel || 0, pitch: (V.root.rotation.x || 0) * 57.3,
         cant: (P.cant || 0) * 57.3, fS: P.foilS ?? 1, fP: P.foilP ?? 1, lift: P.lift || 0, pol }; };
-    const C = (night, a) => night ? `rgba(255,${a > 0.8 ? 60 : 40},40,${a})` : `rgba(120,230,255,${a})`;
-    let tt = 0;
-    const draw = (d, s, night) => { const g = d.g, w = d.c.width, h = d.c.height, fg = night ? '#ff4433' : '#eaf6ff', dim = night ? '#992218' : '#6d8191', acc = night ? '#ff3b2f' : '#38d3f5'; g.textBaseline = 'alphabetic'; g.textAlign = 'left';
+const draw = (d, s, night) => { const g = d.g, w = d.c.width, h = d.c.height, fg = night ? '#ff4433' : '#eaf6ff', dim = night ? '#992218' : '#6d8191', acc = night ? '#ff3b2f' : '#38d3f5'; g.textBaseline = 'alphabetic'; g.textAlign = 'left';
       g.fillStyle = night ? '#070000' : '#05090d'; g.fillRect(0, 0, w, h);
       if (d.kind.startsWith('bar:')) { const k = d.kind.slice(4), v = k === 'BSP' ? s.bsp.toFixed(1) : k === 'TWS' ? s.tws.toFixed(1) : k === 'TWA' ? Math.round(Math.abs(s.twa)) + '°' : k === 'AWA' ? Math.round(Math.abs(s.awa)) + '°' : Math.round(s.pol) + '%';
         g.fillStyle = dim; g.font = 'bold 22px Arial'; g.fillText(k === 'POL' ? T('POLAIRE', 'POLAR') : k, 12, 30); g.fillStyle = k === 'POL' ? (s.pol >= 95 ? (night ? fg : '#5cff9a') : s.pol >= 85 ? '#ffd23a' : '#ff5a4a') : fg;
         g.font = 'bold 78px "Arial Narrow", Arial'; g.textAlign = 'right'; g.fillText(v, w - 12, h - 14); if (k === 'TWA' || k === 'AWA') { g.fillStyle = (k === 'TWA' ? s.twa : s.awa) < 0 ? '#e53935' : '#43a047'; g.fillRect(12, h - 10, 60, 5); } }
+      else if (d.kind.startsWith('big:')) { const k = d.kind.slice(4), v = k === 'BSP' ? s.bsp.toFixed(1) : k === 'TWS' ? s.tws.toFixed(1) : k === 'TWA' ? String(Math.round(Math.abs(s.twa))) + '°' : String(Math.round(s.hdg) % 360).padStart(3, '0');
+        g.fillStyle = dim; g.font = 'bold 26px Arial'; g.fillText(k === 'BSP' ? T('VITESSE', 'SPEED') : k === 'TWS' ? T('VENT RÉEL', 'TRUE WIND') : k === 'TWA' ? T('ANGLE VENT', 'WIND ANGLE') : T('CAP', 'HEADING'), 12, 30);
+        g.fillStyle = fg; g.font = 'bold 104px "Arial Narrow", Arial'; g.textAlign = 'center'; g.fillText(v, w / 2, h - 22); if (k === 'TWA') { g.fillStyle = s.twa < 0 ? '#e53935' : '#43a047'; g.fillRect(0, h - 8, w, 8); } }
+      else if (d.kind === 'strip') { const it = [[T('VITESSE', 'SPEED'), s.bsp.toFixed(1)], [T('VENT', 'WIND'), s.tws.toFixed(1)], [T('ANGLE', 'ANGLE'), Math.round(Math.abs(s.twa)) + '°'], [T('CAP', 'HDG'), String(Math.round(s.hdg) % 360).padStart(3, '0')]];
+        it.forEach(([a, b], i) => { const x = i * w / 4; g.fillStyle = dim; g.font = 'bold 26px Arial'; g.fillText(a, x + 16, 38); g.fillStyle = i === 2 ? (s.twa < 0 ? '#ff6b62' : '#5fd070') : fg; g.font = 'bold 92px "Arial Narrow", Arial'; g.textAlign = 'center'; g.fillText(b, x + w / 8, h - 30); g.textAlign = 'left'; if (i) { g.fillStyle = 'rgba(150,190,210,0.2)'; g.fillRect(x, 18, 2, h - 36); } }); }
+      else if (d.kind === 'nav') { const map = document.getElementById('map'); if (map && map.width) { try { g.globalAlpha = night ? 0.45 : 1; const r = Math.max(w / map.width, (h - 34) / map.height); g.drawImage(map, (w - map.width * r) / 2, 34, map.width * r, map.height * r); g.globalAlpha = 1; } catch (e) {} }
+        g.fillStyle = night ? '#200' : '#14212e'; g.fillRect(0, 0, w, 32); g.fillStyle = night ? '#f44' : '#cfe3f2'; g.font = 'bold 20px Arial'; g.fillText(`SOG ${s.bsp.toFixed(1)} · COG ${String(Math.round(s.hdg) % 360).padStart(3, '0')}° · TWS ${s.tws.toFixed(0)}`, 10, 23); }
+      else if (d.kind === 'float') { // vue de l'arrière du trimaran : flotteur sous le vent qui porte, foil, gîte ; jauges vol et charge
+        g.fillStyle = dim; g.font = 'bold 18px Arial'; g.fillText(T('FLOTTEURS · FOILS · GÎTE', 'FLOATS · FOILS · HEEL'), 10, 24); g.save(); g.translate(w * 0.4, h * 0.5); g.rotate(-s.heel * Math.PI / 180);
+        g.strokeStyle = fg; g.lineWidth = 3; g.strokeRect(-14, -12, 28, 26); [1, -1].forEach(k => { g.beginPath(); g.moveTo(k * 14, -6); g.lineTo(k * 120, -14); g.stroke(); g.strokeRect(k * 120 - 10, -18, 20, 18);
+          const f = k > 0 ? s.fS : s.fP; g.strokeStyle = f > 0.5 ? acc : dim; g.beginPath(); g.moveTo(k * 112, 0); g.lineTo(k * 112, 30 + 20 * f); g.lineTo(k * (112 - 30 * f), 44 + 20 * f); g.stroke(); g.strokeStyle = fg; }); g.restore();
+        const bar = (y, lab, v, txt) => { g.fillStyle = dim; g.font = 'bold 15px Arial'; g.fillText(lab, w * 0.72, y); g.fillStyle = '#222'; g.fillRect(w * 0.72, y + 6, w * 0.25, 12); g.fillStyle = acc; g.fillRect(w * 0.72, y + 6, w * 0.25 * Math.max(0, Math.min(1, v)), 12); g.fillStyle = fg; g.textAlign = 'right'; g.fillText(txt, w - 8, y); g.textAlign = 'left'; };
+        bar(80, T('VOL', 'LIFT'), s.lift / 1.2, Math.round(Math.min(1, s.lift / 1.2) * 100) + '%'); bar(150, T('GÎTE', 'HEEL'), Math.abs(s.heel) / 20, Math.round(Math.abs(s.heel)) + '°'); bar(220, T('FOIL SV', 'LEE FOIL'), s.twa >= 0 ? s.fP : s.fS, Math.round((s.twa >= 0 ? s.fP : s.fS) * 100) + '%'); }
       else if (d.kind === 'main') { const map = document.getElementById('map'); if (map && map.width) { try { g.globalAlpha = night ? 0.45 : 0.95; const r = Math.max(w / map.width, (h - 60) / map.height); g.drawImage(map, (w - map.width * r) / 2, 44 + (h - 60 - map.height * r) / 2, map.width * r, map.height * r); g.globalAlpha = 1; } catch (e) {} }
         g.fillStyle = night ? 'rgba(20,0,0,0.9)' : 'rgba(6,14,22,0.92)'; g.fillRect(0, 0, w, 42); g.fillRect(0, h - 40, w, 40); g.fillStyle = acc; g.fillRect(0, 42, w, 2);
         g.font = 'bold 22px Arial'; g.fillStyle = fg; const it = [['SOG', s.bsp.toFixed(1)], ['COG', String(Math.round(s.hdg) % 360).padStart(3, '0') + '°'], ['TWS', s.tws.toFixed(1)], ['TWA', Math.round(s.twa) + '°'], ['VMG', s.vmg.toFixed(1)], ['POL', Math.round(s.pol) + '%']];
@@ -3908,52 +3732,59 @@ const IMI = (() => {
           row(y0 + 92, T('QUILLE', 'KEEL'), Math.round(Math.abs(s.cant)) + '° ' + (s.cant < 0 ? T('bâb', 'port') : T('tri', 'stbd')), false);
           row(y0 + 116, T('GÎTE · VOL', 'HEEL · LIFT'), Math.round(Math.abs(s.heel)) + '° · ' + Math.round(Math.min(1, s.lift / 1.2) * 100) + '%', s.lift > 0.6); } }
       d.t.needsUpdate = true; };
-    const drawPad = (p, night) => { const g = p.g, w = p.c.width, h = p.c.height; g.fillStyle = '#050607'; g.fillRect(0, 0, w, h); const lab = p.k > 0 ? [T('QUILLE ◀', 'KEEL ◀'), T('QUILLE ▶', 'KEEL ▶'), 'FOIL ▲', 'FOIL ▼'] : ['AUTO', 'TWA', T('CAP', 'HDG'), '-1° / +1°'];
-      lab.forEach((t, i) => { const y = 14 + i * 60; g.strokeStyle = night ? '#a01' : '#2ab6d6'; g.lineWidth = 3; g.strokeRect(10, y, w - 20, 48); g.fillStyle = night ? '#f43' : '#bff2ff'; g.font = 'bold 20px Arial'; g.textAlign = 'center'; g.fillText(t, w / 2, y + 32); }); p.t.needsUpdate = true; };
-    // éclairage d'ambiance de nuit : plafonnier sous la casquette + rubans LED (sous la barre d'instruments, au pied des bancs)
-    const amb = cabAmbient(G, [[0, 1.98, 4.5, 1.5], [0, 1.7, 5.7, 0.9]], [[1.58, 0.012, 0.014, 0, 1.783, 3.56], [0.012, 0.012, 1.3, 0.74, YF + 0.03, 5.0], [0.012, 0.012, 1.3, -0.74, YF + 0.03, 5.0]]);
-    let acc = 1, wet = 0, padDone = -1;
-    const dropMat = dropLayer(); M.parts.filter(p => p.mat === 'Window_Tint' && p.grp === 'static').forEach(p => dropOverlay(G, p.geo, dropMat));
-    return { mcam, eye: () => new THREE.Vector3(EYE.x, EYE.y, EYE.z), wetHit(p) { wet = Math.min(1, wet + p); },
-      update(dt, night, active) { wet = Math.max(0, wet - dt * 0.06); const tgt = 0.12 + 0.55 * Math.max(wet, ENV.rain || 0); dropMat.opacity += (tgt - dropMat.opacity) * Math.min(1, dt * 2); amb.update(dt);
-        acc += dt; if (!active || acc < 0.25) return; acc = 0; const s = data(); disp.forEach(d => draw(d, s, night)); if (padDone !== +night) { pads.forEach(p => drawPad(p, night)); padDone = +night; }
-        led.color.setHex(night ? 0xff2200 : 0x9fe8ff); },
-      look(az) { seat.visible = Math.abs(az) < 100; },
-      anim(dt, grind, ease) { const w = dt * (grind * 7 - ease * 4); rots.forEach((r, i) => r.rotation.y -= w * (i % 2 ? -1 : 1)); crank.rotation.x += dt * grind * 9; } };
+    const ax = c.volant ? new THREE.Vector3(...c.volant.n) : null; let acc = 1, wet = 0, helm = 0;
+    return { eye: () => new THREE.Vector3(...c.oeil), wetHit(p) { wet = Math.min(1, wet + p); },
+      update(dt, night, active) { wet = Math.max(0, wet - dt * 0.06); const tgt = 0.12 + 0.55 * Math.max(wet, ENV.rain || 0); dropMat.opacity += (tgt - dropMat.opacity) * Math.min(1, dt * 2); amb.update(dt); uJour.value = 1 - clamp((ENV.night || 0) * 1.15, 0, 1);
+        if (P3.volant) { helm += ((V.hd ? V.hd.rotation.y : 0) * 2.4 - helm) * Math.min(1, dt * 4); P3.volant.quaternion.setFromAxisAngle(ax, helm); }
+        acc += dt; if (!active || acc < 0.25) return; acc = 0; const s = data(); disp.forEach(d => draw(d, s, night)); },
+      look(az) { if (P3.siege) P3.siege.visible = Math.abs(az) < 100; },
+      anim(dt, grind, ease) { const w = dt * (grind * 7 - ease * 4); rots.forEach((r, i) => r.rotation.y -= w * (i % 2 ? -1 : 1)); if (P3.maniv) P3.maniv.rotation.x += dt * grind * 9; } };
   }
   function attach(V, M) {
-    if (V.imig) { V.imig.parent && V.imig.parent.remove(V.imig); V.imig = null; V.cab = null; } if (!M.imi) return;
-    const G = new THREE.Group(); G.name = 'imocab'; shell(G); if (V.isPlayer && !V.ghost) V.cab = cabWrap(G, V, () => fit(G, V, M)); V.root.add(G); V.imig = G;
+    if (V.ckg) { V.ckg.parent && V.ckg.parent.remove(V.ckg); V.ckg = V.cabIn = V.cab = null; } const c = M.meta.cab; if (!c || V.ghost) return;
+    if (!MV) MV = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.05, side: THREE.DoubleSide, envMapIntensity: 0.6 });
+    const G = new THREE.Group(), D = new THREE.Group(), P3 = {}; G.name = 'cockpit'; D.name = 'cabIn'; G.add(D);
+    M.parts.forEach(p => { if (!GRP.has(p.grp)) return; const o = new THREE.Mesh(p.geo, MV); o.userData.noMerge = true; if (p.grp === 'maniv') o.position.set(...c.colonne); else if (p.grp === 'volant') o.position.set(...c.volant.c); P3[p.grp] = o; D.add(o); });
+    V.root.add(G); V.ckg = G; V.cabIn = D; V.cabEye = { x: c.oeil[0], y: c.oeil[1], z: c.oeil[2] }; if (V.isPlayer) V.cab = fit(G, D, V, M, P3);
   }
-  return { patch, mats, attach, uIn, EYE, ZEND };
+  return { mats, attach, uIn, GRP };
 })();
-/* Mini 6.50 et Class40 : coques et ponts générés aux cotes de jauge par tools/gen_ponts.py. Mât, gréement, voiles et bout-dehors restent ceux du jeu.
+/* Mini 6.50 et Class40 (tools/gen_ponts.py), Ocean Fifty (tools/gen_grands.py) : coques et ponts générés aux cotes de jauge. Mât, gréement, voiles et bout-dehors restent ceux du jeu.
    Chargés à la première construction d'un bateau de la classe ; en attendant, le modèle procédural reste affiché. */
-const SMALL_MODEL = { mini: { hi: null, lo: null }, c40: { hi: null, lo: null } }, SMALL_VIS = [], SMALL_REQ = {};
+const SMALL_MODEL = { mini: { hi: null, lo: null }, c40: { hi: null, lo: null }, o50: { hi: null, lo: null } }, SMALL_VIS = [], SMALL_REQ = {};
 function loadSmallModels(kind) { if (!SMALL_MODEL[kind]) return;
   if (SMALL_REQ[kind] || typeof fetch !== 'function') return SMALL_REQ[kind]; const get = lvl => fetch(`models/${kind}-${lvl}.json`).then(r => r.ok ? r.json() : Promise.reject(r.status))
     .then(j => { const M = parseModelBin(b64buf(j.b64)); M.mats = j.mats || {}; SMALL_MODEL[kind][lvl] = M; SMALL_VIS.forEach(applySmallModel); }).catch(() => {});
   return SMALL_REQ[kind] = get('lo').then(() => get('hi'));
 }
 function applySmallModel(V) {
-  const S = SMALL_MODEL[V.kind]; if (!S) return; const M = ((V.isPlayer || V.hiq || PORT_HI) && GFX.level !== 'low' ? S.hi : S.lo) || S.hi || S.lo; if (!M || V.stl === M) return;
+  const S = SMALL_MODEL[V.kind]; if (!S) return; const TRI = V.kind === 'o50', M = ((V.isPlayer && TRI) || ((V.isPlayer || V.hiq || PORT_HI) && GFX.level !== 'low') ? S.hi : S.lo) || S.hi || S.lo; if (!M || V.stl === M) return;
   unmergeStatic(V); if (V.stlMeshes) V.stlMeshes.forEach(m => m.parent && m.parent.remove(m));
-  V.param.forEach(o => o.visible = false); const C = imocaMats(M), list = [], LIVE = (V.isPlayer || V.port || PORT_BUILD) && (LIV[V.kind] || []).length > 0, DL = (V.isPlayer || V.port || PORT_BUILD) && (LIV[V.kind + '_deck'] || []).length > 0, BL = (V.isPlayer || V.port || PORT_BUILD) && botOn(V.kind), matOf = k => k === 'hull' ? (LIVE ? liveryHullMat(V.kind) : V.mats.hullMat) : k === 'acc' ? (LIVE ? liveryHullMat(V.kind) : (V.isPlayer || V.port || PORT_BUILD) ? accMatFor(V.kind, V.mats.accMat) : V.mats.accMat) : (DL && k === 'Deck_Grip') ? liveryDeckMat(V.kind) : (BL && k === 'Bottom_Teal') ? liveryBotMat(V.kind) : C[k] || C.vcol; if (V.kind === 'c40') C40I.mats(M, C);
-  V.keel.position.set(...M.meta.keelPivot); if (V.hd) V.hd.position.y = V.kind === 'c40' ? 0.68 : 0.88;
+  V.param.forEach(o => o.visible = false); const C = imocaMats(M), list = [], LIVE = (V.isPlayer || V.port || PORT_BUILD) && (LIV[V.kind] || []).length > 0, DL = (V.isPlayer || V.port || PORT_BUILD) && (LIV[V.kind + '_deck'] || []).length > 0, BL = (V.isPlayer || V.port || PORT_BUILD) && botOn(V.kind), matOf = k => k === 'hull' ? (LIVE ? liveryHullMat(V.kind) : V.mats.hullMat) : k === 'acc' ? (LIVE ? liveryHullMat(V.kind) : (V.isPlayer || V.port || PORT_BUILD) ? accMatFor(V.kind, V.mats.accMat) : V.mats.accMat) : (DL && k === 'Deck_Grip') ? liveryDeckMat(V.kind) : (BL && k === 'Bottom_Teal') ? liveryBotMat(V.kind) : k === 'uni' ? V.mats.hullMat : k === 'foil' ? ((V.isPlayer || V.port || PORT_BUILD) ? accMatFor(V.kind, V.mats.accMat) : V.mats.accMat) : k === 'filet' ? V.mats.netMat : C[k] || C.vcol; if (V.kind === 'c40') C40I.mats(M, C); if (TRI) CKP.mats(M, C);
+  V.keel.position.set(...M.meta.keelPivot); if (V.hd && !TRI) V.hd.position.y = V.kind === 'c40' ? 0.68 : 0.88;
   const HB = (h => h ? new THREE.Box3().setFromBufferAttribute(h.geo.attributes.position) : null)(M.parts.find(q => q.mat === 'hull' && q.grp !== 'keel'));
-  for (const p of M.parts) { if (p.grp !== 'keel') { if (p.mat === 'hull') planReg(V.kind, p.geo, 'side'); else if (p.mat === 'Deck_Grip') planReg(V.kind + '_deck', p.geo, 'top'); else if (p.mat === 'Bottom_Teal') planReg(V.kind + '_bot', p.geo, 'top'); }
+  for (const p of M.parts) { if (CKP.GRP.has(p.grp)) continue;
+    if (p.grp === 'flot' || p.grp === 'bras' || p.grp === 'filet') { list.push(...triPart(V, p, matOf(p.mat), LIVE && (p.mat === 'hull' || p.mat === 'acc') ? HB : null, BL && p.mat === 'Bottom_Teal', M.meta.flotX)); continue; }
+    if (p.grp !== 'keel') { if (p.mat === 'hull') planReg(V.kind, p.geo, 'side'); else if (p.mat === 'Deck_Grip') planReg(V.kind + '_deck', p.geo, 'top'); else if (p.mat === 'Bottom_Teal') planReg(V.kind + '_bot', p.geo, 'top'); }
     const m = new THREE.Mesh(LIVE && (p.mat === 'hull' || p.mat === 'acc') ? liveryGeo(p.geo, HB) : (DL && p.mat === 'Deck_Grip' ? deckGeo(p.geo) : (BL && p.mat === 'Bottom_Teal' ? deckGeo(p.geo) : p.geo)), matOf(p.mat)); (p.grp === 'keel' ? V.keel : V.root).add(m); list.push(m); }
   if (V.cd === CD_PROTO) { const em = (V.isPlayer || V.port || PORT_BUILD) ? accMatFor(V.kind, V.mats.accMat) : V.mats.accMat; [1, -1].forEach(k => { const e = new THREE.Mesh(MINI_ELEV_GEO(), em); const s = M.meta.safran; e.position.set(k * s[0], s[1], s[2]); V.root.add(e); list.push(e); }); } // safrans en T du proto, au pied des safrans du modèle
   if (V.isPlayer) list.forEach(o => { o.castShadow = true; o.receiveShadow = true; });
   if (V.ghost) list.forEach(o => { o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = 0.3; o.material.depthWrite = false; });
-  if (V.kind === 'c40' && !V.ghost) { C40I.attach(V, M); V.cabEye = C40I.EYE; }
-  if (M === S.hi) wetBoat(V, [[C.Deck_Grip, 'deck'], [C.Cockpit_Floor, 'deck'], [matOf('Deck_Grip'), 'deck'], [C.Coach_White, 'gel'], [C.Hatch_Grey, 'gel'], [C.Window_Tint, 'glass'], [C.Solar_Panel, 'glass'], [matOf('hull'), 'hull']], (M.parts.find(q => q.mat === 'hull' && q.grp !== 'keel') || {}).geo);
+  if (V.kind === 'c40' && !V.ghost) { C40I.attach(V, M); V.cabEye = C40I.EYE; } if (TRI) CKP.attach(V, M);
+  if (M === S.hi && GFX.level !== 'low') wetBoat(V, [[C.Deck_Grip, 'deck'], [C.Cockpit_Floor, 'deck'], [matOf('Deck_Grip'), 'deck'], [C.Coach_White, 'gel'], [C.Hatch_Grey, 'gel'], [C.Window_Tint, 'glass'], [C.Solar_Panel, 'glass'], [matOf('hull'), 'hull']], (M.parts.find(q => q.mat === 'hull' && q.grp !== 'keel') || {}).geo);
   V.stlMeshes = list; V.stl = M; V.fp = null; mergeStatic(V);
+}
+// trimaran : flotteurs (une pièce dans son repère, copie miroir à bâbord), bras et trampolines, dans le groupe à part V.tri
+function triPart(V, p, mat, HB, bot, X) {
+  const add = (g, x) => { const m = new THREE.Mesh(g, mat); m.position.x = x; V.tri.add(m); return m; }, map = g => HB ? liveryGeo(g, HB) : bot ? deckGeo(g) : g;
+  if (p.grp === 'flot') return [add(map(p.geo), X), add(map(p.geo.__m || (p.geo.__m = mirrorX(p.geo))), -X)];
+  if (p.grp === 'filet' && !p.geo.attributes.uv) { const P = p.geo.attributes.position, uv = new Float32Array(P.count * 2); for (let i = 0; i < P.count; i++) { uv[2 * i] = P.getX(i) / 5; uv[2 * i + 1] = P.getZ(i) / 5; } p.geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); }
+  return [add(p.geo, 0)];
 }
 const applyModel = V => V.kind ? applySmallModel(V) : applyImocaModel(V);
 function loadImocaModels() {
   if (typeof fetch !== 'function') return; const b64 = b64buf;
-  const get = (lvl, url) => fetch(url).then(r => r.ok ? r.json() : Promise.reject(r.status)).then(j => { IMOCA_MODEL[lvl] = parseModelBin(b64(j.b64)); IMOCA_MODEL[lvl].mats = j.mats || {}; if (IMI_ON && IMOCA_MODEL[lvl].v === 2) try { IMI.patch(IMOCA_MODEL[lvl]); } catch (e) { console.warn('imoca cabine', e); } IMOCA_VIS.forEach(applyImocaModel); }).catch(() => {});
+  const get = (lvl, url) => fetch(url).then(r => r.ok ? r.json() : Promise.reject(r.status)).then(j => { IMOCA_MODEL[lvl] = parseModelBin(b64(j.b64)); IMOCA_MODEL[lvl].mats = j.mats || {}; IMOCA_VIS.forEach(applyImocaModel); }).catch(() => {});
   return get('lo', 'models/imoca-lo.json').then(() => get('hi', 'models/imoca-hi.json'));
 }
 function makeBoat(hull, accent, name, isPlayer) {
@@ -4012,11 +3843,11 @@ function makeBoat(hull, accent, name, isPlayer) {
 const SAIL_DEFS_M = { // relevés sur le modèle IMOCA 60 v6, franc-bord réduit de 20 % (mât quêté de 1,9°, grand-voile à corne carrée, J2 amuré à l'étrave, bout-dehors à −10,9 m)
   main: { T: [0, 3.0, 1.07], H: [0, 27.94, 2.18], C: [0, 3.07, 7.84], HA: [0, 27.74, 4.4], roach: 0.11, camber: 0.085, twist: 9, min: 1, max: 30, kind: 'main' },
   foc:  { T: [0, 2.23, -8.58], H: [0, 22.39, 1.56], C: [0, 2.94, 1.35], camber: 0.10, twist: 9, min: 8, max: 36, kind: 'jib' },
-  gen:  { T: [0, 1.84, -10.9], H: [0, 27.34, 2.0], C: [0, 2.54, 3.6], camber: 0.12, twist: 10, min: 8, max: 40, kind: 'jib' },
-  spi:  { T: [0, 1.84, -12.6], H: [0, 28.04, 1.95], C: [0, 5.04, 8.0], camber: 0.24, twist: 12, min: 20, max: 82, kind: 'spi' },
+  gen:  { T: [0, 2.10, -10.9], H: [0, 27.34, 2.0], C: [0, 2.54, 3.6], camber: 0.12, twist: 10, min: 8, max: 40, kind: 'jib' },
+  spi:  { T: [0, 2.10, -12.6], H: [0, 28.04, 1.95], C: [0, 5.04, 8.0], camber: 0.24, twist: 12, min: 20, max: 82, kind: 'spi' },
 };
 const CD_IMOCA = { furlers: true, surf: 0, sails: SAIL_DEFS, boomPivot: [0, 3.1, -0.12], boomEnd: [0, 3.1, 8.4], trav: [0.8, 1.25, 7.9], leads: [[1.6, 1.5, 1.2], [2.6, 1.35, 2.6], [2.5, 1.2, 7.6]], foils: true, cant: true, mastRot: 0.8, k: 1, bw: 1, heel: 0.8 };
-CD_IMOCA.imoca = true; const CD_IMOCA_M = { ...CD_IMOCA, sails: SAIL_DEFS_M, boomPivot: [0, 2.84, 1.135], boomEnd: [0, 2.84, 7.94], trav: [1.15, 1.16, 7.7], leads: [[1.7, 1.3, 2.2], [2.5, 1.2, 3.6], [2.3, 1.16, 8.6]] };
+CD_IMOCA.imoca = true; const CD_IMOCA_M = { ...CD_IMOCA, sails: SAIL_DEFS_M, boomPivot: [0, 2.84, 1.135], boomEnd: [0, 2.84, 7.94], trav: [1.15, 0.72, 8.32], leads: [[1.72, 1.58, 2.3], [2.5, 1.42, 3.6], [2.3, 1.27, 8.6]] };
 /* ----- Mini 6.50 série (6,50 × 3,00 m, mât ~12 m, quille fixe, safrans jumeaux sur le tableau, long bout-dehors) ----- */
 const SAIL_DEFS_MINI = {
   main: { T: [0, 1.55, -0.45], H: [0, 12.0, -0.5], C: [0, 1.6, 2.85], HA: [0, 11.75, 0.95], camber: 0.085, twist: 9, min: 1, max: 30, kind: 'main' },
@@ -4489,188 +4320,23 @@ const HK_O50F = { t: [0, 0.15, 0.35, 0.55, 0.75, 0.88, 0.95, 1], bD: [0.26, 0.36
   yD: [1.5, 1.5, 1.51, 1.52, 1.53, 1.54, 1.55, 1.55], yC: [0.52, 0.26, 0.05, 0.0, 0.04, 0.18, 0.34, 0.7], yB: [0.3, -0.06, -0.28, -0.32, -0.28, -0.14, 0.04, 0.34] };
 HULLDEF.o50 = { HK: HK_O50, L: 15.24, cock: { z0: 1.6, z1: 1.95, dep: 0.9, xi: 0.78, xr: 0.66, cam: 0.05 } }; // creusé de 0,9 m : on tient assis sous la bulle (vue cabine) // cockpit creusé sous la coque ajourée, ouvert vers le tableau
 HULLDEF.o50f = { HK: HK_O50F, L: 15.0, cock: { z0: 99, z1: 100, dep: 0, xi: 0.2, xr: 0.3, cam: 0.05 } };
-const O50_X = 6.8, O50_ZF = 0.3, O50_MZ = 0.3, O50_BY = u => 1.3 + 0.15 * u + 0.38 * Math.sin(Math.PI * u); /* bras arqués qui arrivent au ras du pont (dessus du bras = livet), pas posés dessus */ // bras en aile arquée
+const O50_X = 7.15, O50_ZF = 0.3, O50_MZ = 0.3, O50_BY = u => 1.3 + 0.15 * u + 0.38 * Math.sin(Math.PI * u); /* bras arqués qui arrivent au ras du pont (dessus du bras = livet), pas posés dessus */ // bras en aile arquée
 /* d'après la vue du dessus (Edenred) : bras en X — le bras avant part de la coque juste derrière le mât et file vers l'avant jusqu'au
    flotteur (≈ 2,3 m de flèche), bordé d'un carénage blanc ; le bras arrière, blanc, très large à l'emplanture (il porte l'arrière du cockpit)
    et effilé vers le flotteur, file un peu vers l'arrière. Cockpit tout à l'arrière de la coque centrale ; la bôme arrive à son extrémité. */
 const O50_FZ = u => O50_ZF - 2.3 * Math.pow(u, 1.1), O50_FC = u => 0.95 + 0.9 * Math.exp(-u * 5), O50_AZ = u => 5.25 + 0.35 * u, O50_AC = u => 1.2 + 2.2 * Math.exp(-u * 4);
 const O50_FW = u => O50_FZ(u) + O50_FC(u) * 0.5 + 0.45; // carénage blanc derrière le bras avant
 const SAIL_DEFS_O50 = {
-  main: { T: [0, 2.45, 0.45], H: [0, 23.45, 0.35], C: [0, 2.55, 7.25], HA: [0, 22.95, 4.0], roach: 0.12, camber: 0.08, twist: 8, min: 1, max: 28, kind: 'main' },
-  foc:  { T: [0, 1.85, -7.45], H: [0, 18.6, 0.05], C: [0, 2.2, 2.35], camber: 0.09, twist: 8, min: 8, max: 34, kind: 'jib' },
-  gen:  { T: [0, 1.85, -7.5], H: [0, 22.9, 0.1], C: [0, 2.5, 3.45], camber: 0.12, twist: 10, min: 8, max: 40, kind: 'jib' },
+  main: { T: [0, 2.72, 0.45], H: [0, 23.45, 0.35], C: [0, 2.82, 7.25], HA: [0, 22.95, 4.0], roach: 0.12, camber: 0.08, twist: 8, min: 1, max: 28, kind: 'main' },
+  foc:  { T: [0, 1.95, -7.3], H: [0, 18.6, 0.05], C: [0, 2.5, 2.35], camber: 0.09, twist: 8, min: 8, max: 34, kind: 'jib' },
+  gen:  { T: [0, 1.95, -7.4], H: [0, 22.9, 0.1], C: [0, 2.65, 3.45], camber: 0.12, twist: 10, min: 8, max: 40, kind: 'jib' },
   spi:  { T: [0, 1.85, -7.55], H: [0, 23.25, 0.15], C: [0, 4.4, 6.8], camber: 0.22, twist: 12, min: 20, max: 80, kind: 'spi' },
 };
-const CD_O50 = { sails: SAIL_DEFS_O50, boomPivot: [0, 2.35, 0.45], boomEnd: [0, 2.35, 7.25], trav: [2.4, 1.75, 5.7], leads: [[1.5, 1.75, 2.25], [3.4, 1.95, 3.85], [O50_X - 0.3, 1.5, 6.8]],
+const CD_O50 = { sails: SAIL_DEFS_O50, boomPivot: [0, 2.62, 0.45], boomEnd: [0, 2.62, 7.25], trav: [2.0, 1.85, 6.4], leads: [[1.45, 1.68, 3.9], [3.4, 1.93, 4.7], [O50_X, 1.55, 6.8]],
   foils: true, cant: false, mastRot: 1.2, k: 0.85, bw: 0.65, heel: 0.7, surf: 0.25, furlers: true, tri: true }; // gîte plus franche : le flotteur au vent décolle dès ~14 nd (cf. photos)
 let O50_KIT = null; const O50_DOME = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.32, metalness: 0.05, alphaTest: 0.5, side: THREE.DoubleSide }), O50_BEAM = new THREE.MeshStandardMaterial({ color: 0xf1f3f5, roughness: 0.32, metalness: 0.1, side: THREE.DoubleSide });
 // copie miroir (x → −x) avec l'ordre des sommets inversé et des normales recalculées : une échelle −1 éclairait le bras bâbord par en dessous
 function mirrorX(geo) { const g = geo.clone(); g.scale(-1, 1, 1); const ix = g.index.array; for (let i = 0; i < ix.length; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; } g.index.needsUpdate = true; g.computeVertexNormals(); return g; }
-/* ===== Ocean Fifty : poste de pilotage sous la bulle (vue « Cabine »), d'après les photos d'Edenred 5 =====
-   Sur Edenred, le skipper est dans une petite bulle blanche posée sur la coque centrale, entre le bras arrière et la bôme : un damier de
-   hublots sombres sur le dessus et l'avant, un hublot latéral, un bandeau de découpes sur le pourtour, et l'arrière ouvert sur le cockpit ;
-   à l'intérieur on aperçoit un baquet rouge. Ici : bulle rehaussée (on voit dehors), hublots vitrés, arrière ouvert, cockpit de la coque
-   centrale creusé dessous, bras arrière ajouré sous la bulle. Assis au centre, regard vers l'avant à travers le damier : étrave, bras,
-   flotteurs ; par les découpes latérales on voit les flotteurs et les trampolines, par l'arrière la barre et le sillage.
-   Mètres, repère du trimaran (x tribord, y haut, z vers l'arrière), modèle procédural (échelle 1). */
-const O50I = (() => {
-  const ZC0 = 2.85, ZC1 = 7.25, XC = 0.78, YF = 0.6, ZS = 5.25, XW = 0.97, EYE = { x: 0, y: 2.04, z: 5.2 };
-  const uIn = { value: 0 };
-  let dropM = null, wetO = 0; // gouttes sur la bulle (vue cabine)
-  // ---------- appliqué une fois au kit (partagé par tous les Ocean Fifty) ----------
-  function patchKit(K) {
-    // bulle rehaussée (0,78 -> 0,98 de hauteur) : le dôme est une demi-sphère étirée, on recalcule ses sommets
-    { const P = K.dome.attributes.position.array; for (let i = 0; i < P.length; i += 3) P[i + 1] = 1.48 + (P[i + 1] - 1.48) * (0.98 / 0.78); }
-    // la bulle déborde sur les bras arrière (Edenred 5) : le bas des flancs s'évase vers l'extérieur au droit du bras, en joue qui se fond dans l'aile
-    { const P = K.dome.attributes.position.array; for (let i = 0; i < P.length; i += 3) { const x = P[i], y = P[i + 1], z = P[i + 2], nx = x / 1.18, ny = Math.max(0, Math.min(1, (y - 1.48) / 0.98)), nz = (z - 5.0) / 2.3, rho = Math.hypot(nx, nz);
-        if (rho < 1e-4) continue; const side = Math.abs(nx) / rho, fl = 0.48 * Math.exp(-Math.pow((z - 5.35) / 0.95, 2)) * Math.pow(1 - ny, 1.7) * Math.pow(side, 1.5); P[i] = x + Math.sign(x) * fl; P[i + 1] = y - 0.06 * fl / 0.48 * (1 - ny); }
-      K.dome.attributes.position.needsUpdate = true; K.dome.computeVertexNormals(); K.dome.computeBoundingSphere(); }
-    // texture refaite entièrement, comme les casquettes d'Ocean Fifty : coque de bulle pleine (blanc), vitrages en PMMA fumé dans des cadres
-    // noirs — pare-brise enveloppant en 3 panneaux à l'avant, une longue vitre latérale de chaque bord, une vigie de toit — et arrière ouvert.
-    // Repère de la texture (demi-sphère) : u = 0 bâbord, 0,25 arrière, 0,5 tribord, 0,75 avant ; v (canvas y) = 0 au sommet, 256 au pied.
-    const c = K.domeTex.image, g = c.getContext('2d'), W = c.width, H = c.height, sx = W / 512, sy = H / 256;
-    g.setTransform(sx, 0, 0, sy, 0, 0); g.clearRect(0, 0, 512, 256);
-    const gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#f4f5f6'); gr.addColorStop(1, '#e2e5e8'); g.fillStyle = gr; g.fillRect(0, 0, 512, 256);
-    g.strokeStyle = 'rgba(120,128,136,0.35)'; g.lineWidth = 1.2; [244, 250].forEach(y => { g.beginPath(); g.moveTo(0, y); g.lineTo(512, y); g.stroke(); }); // liseré de pied
-    const rr = (x, y, w, h, r) => { g.beginPath(); g.roundRect ? g.roundRect(x, y, w, h, r) : g.rect(x, y, w, h); };
-    const pane = (x, y, w, h, r, wrap) => [0].concat(wrap ? [-512, 512] : []).forEach(o => { // vitrage = trou dans la peau + verre fumé + cadre noir
-      g.save(); g.globalCompositeOperation = 'destination-out'; rr(x + o, y, w, h, r); g.fill(); g.restore();
-      g.strokeStyle = '#1b1f23'; g.lineWidth = 2.6; rr(x + o, y, w, h, r); g.stroke(); g.strokeStyle = 'rgba(60,66,72,.9)'; g.lineWidth = 0.8; rr(x + o + 1.6, y + 1.6, w - 3.2, h - 3.2, Math.max(1, r - 1.6)); g.stroke(); }); // vitrage = trou net (transparent) dans la coque, cadre noir seul
-    // pare-brise enveloppant : panneau central + deux panneaux d'angle (montants noirs entre eux)
-    // pare-brise resserré sur l'avant (u 0,6 à 0,9) : 6 px de montant entre chaque vitre, rien ne déborde sur les flancs
-    pane(352, 58, 64, 176, 10); pane(306, 70, 40, 160, 12); pane(422, 70, 40, 160, 12);
-    // longues vitres latérales basses, une par flanc, entre l'arche arrière et le pare-brise (6 px de marge de chaque côté)
-    pane(212, 150, 90, 62, 16); pane(-45, 150, 90, 62, 16, true);
-    // vigie de toit, à l'avant du dessus
-    pane(384 - 40, 8, 80, 38, 10);
-    // arrière ouvert en arche, bord renforcé
-    g.save(); g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.moveTo(128 - 78, 256); g.lineTo(128 - 78, 168); g.quadraticCurveTo(128, 92, 128 + 78, 168); g.lineTo(128 + 78, 256); g.closePath(); g.fill(); g.restore();
-    g.strokeStyle = '#c9ced3'; g.lineWidth = 6; g.beginPath(); g.moveTo(128 - 78, 256); g.lineTo(128 - 78, 168); g.quadraticCurveTo(128, 92, 128 + 78, 168); g.lineTo(128 + 78, 256); g.stroke();
-    g.setTransform(1, 0, 0, 1, 0, 0); K.domeTex.needsUpdate = true;
-    // bras arrière : ajouré sous la bulle (le cockpit de la coque centrale passe dessous)
-    const B = K.BEAM_A, P = B.attributes.position.array, I = B.index.array, keep = [];
-    for (let t = 0; t < I.length; t += 3) { let cx = 0, cz = 0; for (let j = 0; j < 3; j++) { cx += P[I[t + j] * 3]; cz += P[I[t + j] * 3 + 2]; } cx /= 3; cz /= 3; if (!(Math.abs(cx) < XC + 0.25 && cz > ZC0 && cz < ZC1)) keep.push(I[t], I[t + 1], I[t + 2]); }
-    B.setIndex(keep);
-  }
-  function domeMat(m) {
-    if (m.__o50i) return; m.__o50i = true; Object.assign(m, { transparent: true, alphaTest: 0.02, depthWrite: true });
-    m.onBeforeCompile = sh => { sh.uniforms.uIn = uIn; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uIn;')
-      .replace('#include <color_fragment>', '#include <color_fragment>\n  if (uIn > 0.5 && !gl_FrontFacing) diffuseColor.rgb = vec3(0.2, 0.215, 0.23);'); }; // face intérieure plus sombre en vue cabine
-    m.customProgramCacheKey = () => 'o50in'; m.needsUpdate = true;
-  }
-  // ---------- matériaux ----------
-  let MT = null; const rnd = (a, b) => a + Math.random() * (b - a);
-  const cvTex = (w, h, draw, rep) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.anisotropy = 8; if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]); } return t; };
-  function mtl() {
-    if (MT) return MT;
-    const grip = (base, rep) => cvTex(256, 256, (g, w, h) => { g.fillStyle = base; g.fillRect(0, 0, w, h); for (let i = 0; i < 14000; i++) { const v = rnd(-40, 40); g.fillStyle = `rgba(${v > 0 ? 255 : 0},${v > 0 ? 255 : 0},${v > 0 ? 255 : 0},${Math.abs(v) / 260})`; g.fillRect(rnd(0, w), rnd(0, h), 1.6, 1.6); } }, rep);
-    const rope = (c1, c2) => cvTex(64, 16, (g, w, h) => { g.fillStyle = c1; g.fillRect(0, 0, w, h); for (let x = -16; x < w + 16; x += 8) { g.strokeStyle = 'rgba(0,0,0,0.25)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 8, h); g.stroke(); }
-      g.fillStyle = c2; for (let x = 0; x < w; x += 16) g.fillRect(x, rnd(2, h - 6), 5, 3); }, [6, 1]);
-    const M = o => new THREE.MeshStandardMaterial(Object.assign({ roughness: 0.6, metalness: 0, side: THREE.DoubleSide, envMapIntensity: 0.5 }, o));
-    MT = { white: M({ color: 0xd9dde0, roughness: 0.5 }), grey: M({ color: 0x8c949b, roughness: 0.6 }), floor: M({ map: grip('#9aa3aa', [3, 6]), roughness: 0.95 }), dark: M({ color: 0x15181b, roughness: 0.5 }),
-      carbon: M({ color: 0x25292d, roughness: 0.3, metalness: 0.3 }), red: M({ color: 0xd2161e, roughness: 0.45 }), redD: M({ color: 0x8e0f14, roughness: 0.8 }), orange: M({ color: 0xff7a1a, roughness: 0.6 }),
-      ti: M({ color: 0x9aa1a8, roughness: 0.28, metalness: 0.9 }), ti2: M({ color: 0x575e65, roughness: 0.32, metalness: 0.85 }), foam: M({ color: 0x3a3f45, roughness: 0.97 }) };
-    MT.ropes = [['#ff7a1a', '#ffffff'], ['#d42b2b', '#ffffff'], ['#1f5fd1', '#ffffff'], ['#f2f2f2', '#d42b2b'], ['#f2c21b', '#1a1a1a'], ['#2e9e46', '#ffffff']].map(([a, b]) => M({ map: rope(a, b), roughness: 0.85 }));
-    return MT;
-  }
-  const kit = G => { const add = (geo, m, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, p = G) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); p.add(o); return o; };
-    return { add, box: (w, h, d, m, x, y, z, rx, ry, rz, p) => add(new THREE.BoxGeometry(w, h, d), m, x, y, z, rx, ry, rz, p),
-      cyl: (r0, r1, h, m, x, y, z, rx, ry, rz, seg = 20, p) => add(new THREE.CylinderGeometry(r0, r1, h, seg), m, x, y, z, rx, ry, rz, p),
-      tube: (pts, r, m, seg = 24) => add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p))), seg, r, 6, false), m) }; };
-  // ---------- tous les Ocean Fifty : fond du cockpit, parois, consoles sous les winchs ----------
-  function shell(G) {
-    const m = mtl(), { box } = kit(G);
-    box(1.24, 0.04, ZC1 - ZC0 + 0.2, m.floor, 0, YF, (ZC0 + ZC1) / 2);
-    [1, -1].forEach(k => { box(0.03, 1.5 - YF, ZC1 - ZC0 + 0.3, m.white, k * 0.62, (1.5 + YF) / 2, (ZC0 + ZC1) / 2 + 0.15); box(0.36, 0.03, ZC1 - ZC0 + 0.3, m.white, k * 0.79, 1.51, (ZC0 + ZC1) / 2 + 0.15); }); // parois du cockpit (blanches, devant les flancs du pont) + plat-bord
-    box(XC * 2, 1.5 - YF, 0.04, m.white, 0, (1.5 + YF) / 2, ZC0);
-  }
-  // ---------- bateau du joueur : baquet rouge, instruments, winchs animés ----------
-  function fit(G, V) {
-    const m = mtl(), { add, box, cyl, tube } = kit(G), noM = o => (o.userData.noMerge = true, o), P = player;
-    // baquet rouge sur pied, face à l'avant
-    const seat = new THREE.Group(); seat.userData.noMergeTree = true; seat.position.set(0, YF + 0.12, ZS); G.add(seat); const sk = kit(seat);
-    sk.cyl(0.05, 0.07, 0.45, m.ti2, 0, 0.22, 0, 0, 0, 0, 12); sk.box(0.5, 0.05, 0.46, m.red, 0, 0.47, 0); sk.box(0.44, 0.05, 0.4, m.redD, 0, 0.5, -0.02);
-    sk.box(0.5, 0.66, 0.05, m.red, 0, 0.82, 0.23, 0.18, 0, 0); [1, -1].forEach(k => { sk.box(0.05, 0.42, 0.42, m.red, k * 0.26, 0.68, 0.05, 0.08, 0, k * 0.12); sk.box(0.04, 0.28, 0.012, m.orange, k * 0.12, 0.98, 0.2, 0.18, 0, 0); });
-    // tableau de bord (refait) : un pupitre carbone incliné face au barreur, sous la ligne de vue du pare-brise.
-    // Rangée du haut : 4 afficheurs (vitesse, vent, angle, cap) ; rangée du bas : écran course, carte, flotteurs/foils. Casquette anti-reflets au-dessus.
-    const disp = [], ZD = 3.72, YD = 1.27, dash = new THREE.Group(); dash.rotation.order = 'YXZ'; dash.position.set(0, YD, ZD); dash.rotation.x = -Math.atan2(EYE.y - YD, EYE.z - ZD); G.add(dash); dash.userData.noMergeTree = true;
-    const dk = kit(dash);
-    const mk = (w, h, pw, ph, x, y, kind) => { const c = document.createElement('canvas'); c.width = pw; c.height = ph; const t = new THREE.CanvasTexture(c); t.anisotropy = 8;
-      const fr = dk.box(w + 0.022, h + 0.022, 0.022, m.dark, x, y, 0.012), scr = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, toneMapped: false })); scr.position.z = 0.012; fr.add(scr); disp.push({ c, g: c.getContext('2d'), t, kind }); return fr; };
-    dk.box(1.22, 0.62, 0.04, m.carbon, 0, 0, -0.02); dk.box(1.26, 0.025, 0.16, m.carbon, 0, 0.32, 0.06); [1, -1].forEach(k => dk.box(0.025, 0.66, 0.1, m.carbon, k * 0.62, 0, 0.03)); // pupitre, casquette, joues
-    [['BSP', -0.435], ['TWS', -0.145], ['TWA', 0.145], ['HDG', 0.435]].forEach(([k, x]) => mk(0.27, 0.165, 256, 160, x, 0.175, 'big:' + k));
-    mk(0.4, 0.25, 512, 320, 0, -0.13, 'nav'); mk(0.33, 0.21, 512, 330, 0.405, -0.15, 'float');
-    // afficheurs de pied de mât (vitesse, angle au vent) : vivants pour le joueur
-    [[3.17, 'big:BSP'], [2.92, 'big:TWA']].forEach(([y, kd]) => { const c = document.createElement('canvas'); c.width = 256; c.height = 160; const t = new THREE.CanvasTexture(c); t.anisotropy = 8;
-      const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.19), new THREE.MeshBasicMaterial({ map: t, toneMapped: false })); scr.position.set(0, mY(y), 0.512 / MZS); scr.scale.z = 1 / MZS; noM(scr); if (V.mast) V.mast.add(scr); disp.push({ c, g: c.getContext('2d'), t, kind: kd }); });
-    // sous le pupitre : caisson jusqu'au plancher, poignée de maintien devant la casquette, télécommande de pilote à droite
-    box(1.22, 0.44, 0.55, m.carbon, 0, YF + 0.22, ZD + 0.02); tube([[-0.5, 1.62, ZD - 0.22], [0, 1.66, ZD - 0.26], [0.5, 1.62, ZD - 0.22]], 0.016, m.ti2, 12);
-    { const pk = box(0.13, 0.05, 0.09, m.dark, 0.5, 1.07, ZD + 0.34, -0.3, -0.25, 0); noM(pk); for (let i = 0; i < 6; i++) noM(box(0.022, 0.008, 0.018, i === 2 ? m.red : m.grey, 0.465 + (i % 3) * 0.035, 1.1, ZD + 0.32 + (i > 2 ? 0.03 : 0), -0.3, -0.25, 0)); }
-    // caméra en tête de mât (mi-hauteur) : proue, flotteurs et plan d'eau devant ; infrarouge la nuit — écran en bas à gauche du pupitre
-    const mcam = null; // écran course à la place de l'ancienne caméra de mât
-    { const fr = dk.box(0.352, 0.232, 0.022, m.dark, -0.405, -0.15, 0.012);
-      const oc = document.createElement('canvas'); oc.width = 640; oc.height = 408; const ot = new THREE.CanvasTexture(oc), ov = new THREE.Mesh(new THREE.PlaneGeometry(0.33, 0.21), new THREE.MeshBasicMaterial({ map: ot, toneMapped: false })); ov.position.z = 0.012; fr.add(ov);
-      disp.push({ c: oc, g: oc.getContext('2d'), t: ot, kind: 'race' }); }
-    // éclairage d'ambiance de nuit : plafonnier dans la bulle + rubans LED sous la console et au pied des parois
-    const amb = cabAmbient(G, [[0, 2.3, 4.7, 1], [0, 1.6, 6.2, 0.5]], [[1.18, 0.012, 0.014, 0, YF + 0.45, ZD + 0.3], [0.012, 0.012, 1.6, 0.6, YF + 0.04, 5.2], [0.012, 0.012, 1.6, -0.6, YF + 0.04, 5.2]]);
-    // winchs animés sur les consoles, manivelle sur le winch au vent
-    const rots = [], winch = (x, y, z, crank) => { const g = new THREE.Group(); g.position.set(x, y, z); g.scale.setScalar(1.3); g.userData.noMergeTree = true; G.add(g); const r = new THREE.Group(); g.add(r); rots.push(r);
-      add(new THREE.CylinderGeometry(0.095, 0.105, 0.03, 24), m.ti2, 0, 0.015, 0, 0, 0, 0, g); add(new THREE.CylinderGeometry(0.075, 0.09, 0.11, 24), m.ti, 0, 0.085, 0, 0, 0, 0, r);
-      for (let i = 0; i < 6; i++) add(new THREE.BoxGeometry(0.01, 0.1, 0.006), m.ti2, Math.cos(i * 1.047) * 0.083, 0.085, Math.sin(i * 1.047) * 0.083, 0, -i * 1.047, 0, r);
-      add(new THREE.CylinderGeometry(0.085, 0.08, 0.03, 24), m.dark, 0, 0.155, 0, 0, 0, 0, r); add(new THREE.CylinderGeometry(0.06, 0.07, 0.025, 24), m.ti, 0, 0.182, 0, 0, 0, 0, r);
-      if (crank) { add(new THREE.BoxGeometry(0.25, 0.018, 0.03), m.ti, 0.12, 0.24, 0, 0, 0, 0, r); add(new THREE.CylinderGeometry(0.016, 0.016, 0.1, 10), m.dark, 0.235, 0.29, 0, 0, 0, 0, r); } };
-    [[XW, 3.2, 0], [-XW, 3.2, 0], [XW, 4.4, 1], [-XW, 4.4, 1]].forEach(([x, z, c]) => winch(x, 1.5, z, c));
-    // bloqueurs sur les flancs, écoutes orange et colorées qui courent au fond du cockpit
-    let ri = 0; [1, -1].forEach(k => { box(0.1, 0.14, 0.62, m.carbon, k * 0.57, 1.26, 4.32); for (let i = 0; i < 5; i++) { const z = 4.1 + i * 0.11, y = 1.28; box(0.12, 0.06, 0.06, m.dark, k * 0.55, y, z); box(0.1, 0.012, 0.035, i % 2 ? m.red : m.dark, k * 0.55, y + 0.04, z);
-      tube([[k * 0.5, y, z], [k * 0.4, YF + 0.15, z + 0.3], [k * 0.25, YF + 0.03, z + 0.9 + rnd(0, 0.5)], [k * rnd(0.1, 0.4), YF + 0.03, z + 1.5 + rnd(0, 0.6)]], 0.0055, m.ropes[(ri++) % m.ropes.length], 22); } });
-    // divers : sac de matossage, gourde, poignées, caméra embarquée, pompe de ballast… (cockpit de multicoque : spartiate)
-    box(0.25, 0.3, 0.6, m.foam, -0.55, YF + 0.15, 6.3); cyl(0.035, 0.035, 0.22, m.red, 0.5, YF + 0.11, 5.9, 0, 0, 0, 12);
-    [1, -1].forEach(k => tube([[k * 0.42, 2.2, 4.4], [k * 0.46, 2.24, 5.0], [k * 0.42, 2.2, 5.6]], 0.012, m.ti2, 10)); // mains courantes sous le toit de la bulle (hors du champ des vitres latérales)
-    G.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-    // ---------- écrans ----------
-    const norm = a => ((a % 360) + 540) % 360 - 180;
-    const data = () => { const bsp = P.dspd || 0, tws = P.tws || 0, twa = norm((P.twd || 0) - (P.dispHdg || 0)); return { bsp, tws, twa, hdg: ((P.dispHdg || 0) % 360 + 360) % 360, heel: P.heel || 0, lift: P.lift || 0, fS: P.foilS ?? 1, fP: P.foilP ?? 1 }; };
-    const draw = (d, s, night) => { const g = d.g, w = d.c.width, h = d.c.height, fg = night ? '#ff3b2f' : '#f4f6f7', dim = night ? '#a3261f' : '#8d969c', acc = night ? '#ff3b2f' : '#ff7a1a';
-      if (d.kind === 'race') { drawRaceScreen(g, w, h, night, fg, dim, acc); d.t.needsUpdate = true; return; }
-      g.fillStyle = night ? '#070000' : '#0d0f11'; g.fillRect(0, 0, w, h); g.textAlign = 'left'; g.textBaseline = 'alphabetic';
-      if (d.kind.startsWith('big:')) { const k = d.kind.slice(4), v = k === 'BSP' ? s.bsp.toFixed(1) : k === 'TWS' ? s.tws.toFixed(1) : k === 'TWA' ? String(Math.round(Math.abs(s.twa))) + '°' : String(Math.round(s.hdg) % 360).padStart(3, '0');
-        g.fillStyle = dim; g.font = 'bold 26px Arial'; g.fillText(k === 'BSP' ? T('VITESSE', 'SPEED') : k === 'TWS' ? T('VENT RÉEL', 'TRUE WIND') : k === 'TWA' ? T('ANGLE VENT', 'WIND ANGLE') : T('CAP', 'HEADING'), 12, 30);
-        g.fillStyle = fg; g.font = 'bold 104px "Arial Narrow", Arial'; g.textAlign = 'center'; g.fillText(v, w / 2, h - 22); if (k === 'TWA') { g.fillStyle = s.twa < 0 ? '#e53935' : '#43a047'; g.fillRect(0, h - 8, w, 8); } }
-      else if (d.kind === 'nav') { const map = document.getElementById('map'); if (map && map.width) { try { g.globalAlpha = night ? 0.45 : 1; const r = Math.max(w / map.width, (h - 34) / map.height); g.drawImage(map, (w - map.width * r) / 2, 34, map.width * r, map.height * r); g.globalAlpha = 1; } catch (e) {} }
-        g.fillStyle = night ? '#200' : '#14212e'; g.fillRect(0, 0, w, 32); g.fillStyle = night ? '#f44' : '#cfe3f2'; g.font = 'bold 20px Arial'; g.fillText(`SOG ${s.bsp.toFixed(1)} · COG ${String(Math.round(s.hdg) % 360).padStart(3, '0')}° · TWS ${s.tws.toFixed(0)}`, 10, 23); }
-      else if (d.kind === 'float') { // vue de l'arrière du trimaran : flotteur sous le vent qui porte, foil, gîte ; jauges vol et charge
-        g.fillStyle = dim; g.font = 'bold 18px Arial'; g.fillText(T('FLOTTEURS · FOILS · GÎTE', 'FLOATS · FOILS · HEEL'), 10, 24); g.save(); g.translate(w * 0.4, h * 0.5); g.rotate(-s.heel * Math.PI / 180);
-        g.strokeStyle = fg; g.lineWidth = 3; g.strokeRect(-14, -12, 28, 26); [1, -1].forEach(k => { g.beginPath(); g.moveTo(k * 14, -6); g.lineTo(k * 120, -14); g.stroke(); g.strokeRect(k * 120 - 10, -18, 20, 18);
-          const f = k > 0 ? s.fS : s.fP; g.strokeStyle = f > 0.5 ? acc : dim; g.beginPath(); g.moveTo(k * 112, 0); g.lineTo(k * 112, 30 + 20 * f); g.lineTo(k * (112 - 30 * f), 44 + 20 * f); g.stroke(); g.strokeStyle = fg; }); g.restore();
-        const bar = (y, lab, v, txt) => { g.fillStyle = dim; g.font = 'bold 15px Arial'; g.fillText(lab, w * 0.72, y); g.fillStyle = '#222'; g.fillRect(w * 0.72, y + 6, w * 0.25, 12); g.fillStyle = acc; g.fillRect(w * 0.72, y + 6, w * 0.25 * Math.max(0, Math.min(1, v)), 12); g.fillStyle = fg; g.textAlign = 'right'; g.fillText(txt, w - 8, y); g.textAlign = 'left'; };
-        bar(80, T('VOL', 'LIFT'), s.lift / 1.2, Math.round(Math.min(1, s.lift / 1.2) * 100) + '%'); bar(150, T('GÎTE', 'HEEL'), Math.abs(s.heel) / 20, Math.round(Math.abs(s.heel)) + '°'); bar(220, T('FOIL SV', 'LEE FOIL'), s.twa >= 0 ? s.fP : s.fS, Math.round((s.twa >= 0 ? s.fP : s.fS) * 100) + '%'); }
-      d.t.needsUpdate = true; };
-    let acc = 1;
-    return { mcam, eye: () => new THREE.Vector3(EYE.x, EYE.y, EYE.z), wetHit(p) { wetO = Math.min(1, wetO + p); },
-      update(dt, night, active) { wetO = Math.max(0, wetO - dt * 0.06); if (dropM) { const tgt = 0.12 + 0.55 * Math.max(wetO, ENV.rain || 0); dropM.opacity += (tgt - dropM.opacity) * Math.min(1, dt * 2); } amb.update(dt); acc += dt; if (!active || acc < 0.25) return; acc = 0; const s = data(); disp.forEach(d => draw(d, s, night)); },
-      look(az) { seat.visible = Math.abs(az) < 100; },
-      anim(dt, grind, ease) { const w = dt * (grind * 7 - ease * 4); rots.forEach((r, i) => r.rotation.y -= w * (i % 2 ? -1 : 1)); } };
-  }
-  // gouttes seulement sur les vitrages : le calque suit la peau de la bulle, on le découpe avec la texture de la bulle (vitre = trou)
-  function dropDome(parent, geo) { dropM = dropLayer(); const dm = dropOverlay(parent, geo, dropM); dm.geometry.setAttribute('uvm', geo.attributes.uv); const mask = o50Kit().domeTex;
-    dropM.onBeforeCompile = sh => { sh.uniforms.uMask = { value: mask };
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 uvm; varying vec2 vUvm;').replace('#include <uv_vertex>', '#include <uv_vertex>\n  vUvm = uvm;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uMask; varying vec2 vUvm;').replace('#include <map_fragment>', 'if (texture2D(uMask, vUvm).a > 0.5) discard;\n#include <map_fragment>'); };
-    dropM.customProgramCacheKey = () => 'o50drops'; }
-  function winchPos() { return [[XW, 1.56, 3.2], [-XW, 1.56, 3.2], [XW, 1.56, 4.4], [-XW, 1.56, 4.4]]; }
-  // colonne de moulin à café (une seule, comme sur les Ocean Fifty) derrière le baquet, sous l'arche ouverte de la bulle ; manivelles qui tournent en manœuvre
-  function grinder(G, V) { const m = mtl(), { box, cyl } = kit(G), z = 6.25;
-    cyl(0.2, 0.22, 0.03, m.ti2, 0, YF + 0.02, z); cyl(0.08, 0.11, 0.62, m.carbon, 0, YF + 0.33, z, 0, 0, 0, 16); box(0.3, 0.15, 0.2, m.carbon, 0, YF + 0.7, z); box(0.32, 0.02, 0.22, m.ti2, 0, YF + 0.785, z);
-    const h = new THREE.Group(); h.position.set(0, YF + 0.7, z); h.userData.noMergeTree = true; G.add(h); const hk = kit(h);
-    [1, -1].forEach(k => { hk.cyl(0.02, 0.02, 0.06, m.ti, k * 0.18, 0, 0, 0, 0, Math.PI / 2, 10); hk.box(0.03, 0.26, 0.04, m.ti, k * 0.22, k * 0.11, 0); hk.cyl(0.022, 0.022, 0.12, m.dark, k * 0.28, k * 0.22, 0, 0, 0, Math.PI / 2, 10); });
-    V.grind = h; }
-  // afficheurs de pied de mât tournés vers le cockpit (lisibles à travers le pare-brise) : boîtier carbone, deux écrans
-  // posés sur le mât (ils tournent avec lui) ; le mât est étiré ×2,3 en z : cotes locales divisées d'autant
-  const MZS = 2.3, mY = y => y - (1.3 + 11.1);
-  function mastPods(V) { const M = V.mast; if (!M) return; const m = mtl(), { box } = kit(M); box(0.42, 0.5, 0.07 / MZS, m.carbon, 0, mY(3.05), 0.46 / MZS); [3.17, 2.92].forEach(y => box(0.36, 0.2, 0.012 / MZS, m.dark, 0, mY(y), 0.5 / MZS)); }
-  function attach(V) { const G = new THREE.Group(); G.name = 'o50cab'; shell(G); grinder(G, V); mastPods(V); if (V.isPlayer && !V.ghost) V.cab = fit(G, V); V.root.add(G); V.cabEye = EYE; }
-  return { patchKit, domeMat, attach, uIn, EYE, winchPos, dropDome };
-})();
 function o50Kit() {
   if (O50_KIT) return O50_KIT;
   useHull('o50'); const HM = mkHullGeos(); useHull('o50f'); const HF = mkHullGeos(); useHull('imoca');
@@ -4709,7 +4375,7 @@ function o50Kit() {
     TILLER: new THREE.BoxGeometry(0.05, 0.05, 1.4), WINCH: new THREE.LatheGeometry([[0, -0.09], [0.15, -0.09], [0.15, -0.07], [0.1, -0.05], [0.085, 0.03], [0.1, 0.05], [0.12, 0.07], [0.12, 0.09], [0.07, 0.1], [0, 0.1]].map(([x, y]) => new THREE.Vector2(x, y)), 16) });
 }
 function makeTri(hull, accent, name, isPlayer) {
-  const K = o50Kit(), root = new THREE.Group(); root.rotation.order = 'YXZ'; if (!K.__o50i) { O50I.patchKit(K); O50I.domeMat(O50_DOME); K.__o50i = 1; }
+  const K = o50Kit(), root = new THREE.Group(); root.rotation.order = 'YXZ'; 
   const res = isPlayer ? 512 : 256, num = String(isPlayer ? 50 : 10 + (hull % 40));
   const accMat = (isPlayer || PORT_BUILD) ? accMatFor('o50', new THREE.MeshStandardMaterial({ color: accent, roughness: 0.35, side: THREE.DoubleSide })) : new THREE.MeshStandardMaterial({ color: accent, roughness: 0.35, side: THREE.DoubleSide }), hullMat = new THREE.MeshStandardMaterial({ color: hull, roughness: 0.28, metalness: 0.22, side: THREE.DoubleSide });
   const liv = m => new THREE.MeshStandardMaterial({ map: hullTexture(hull, accent, num, m, isPlayer ? 1024 : 512, (isPlayer || PORT_BUILD) ? 'o50' : null), roughness: 0.25, metalness: 0.18, side: THREE.DoubleSide });
@@ -4717,7 +4383,7 @@ function makeTri(hull, accent, name, isPlayer) {
   // livrée perso : les pièces sans dessin (extrémités, ponts et bras avant) prennent la couleur de fond de la livrée au lieu de la couleur de coque par défaut, et les flancs intérieurs des flotteurs reçoivent la livrée
   const LB = (isPlayer || PORT_BUILD) && (LIV.o50 || []).length ? (LIV.o50.find(x => x.f) || LIV.o50[0]).c : null; if (LB) hullMat.color.set(LB);
   const add = (geo, mat, x = 0, y = 0, z = 0, par = root) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); par.add(m); param.push(m); return m; };
-  const H = K.HM; const DKL = (isPlayer || PORT_BUILD) && (LIV.o50_deck || []).length > 0; add(DKL ? deckGeo(H.deck) : H.deck, DKL ? liveryDeckMat('o50') : hullMat); add(H.topS, livS); add(H.topP, livP); add(H.strS, accMat); add(H.strP, accMat); planReg('o50', H.topS, 'side'); planReg('o50_deck', H.deck, 'top'); planReg('o50_bot', H.bottom, 'top'); const BLo = (isPlayer || PORT_BUILD) && botOn('o50'); add(BLo ? deckGeo(H.bottom) : H.bottom, BLo ? liveryBotMat('o50') : MAT.bottom); add(H.ends, hullMat);
+  const H = K.HM; const DKL = (isPlayer || PORT_BUILD) && (LIV.o50_deck || []).length > 0; add(DKL ? deckGeo(H.deck) : H.deck, DKL ? liveryDeckMat('o50') : hullMat); add(H.topS, livS); add(H.topP, livP); add(H.strS, accMat); add(H.strP, accMat); const BLo = (isPlayer || PORT_BUILD) && botOn('o50'); add(BLo ? deckGeo(H.bottom) : H.bottom, BLo ? liveryBotMat('o50') : MAT.bottom); add(H.ends, hullMat);
   if (!O50_DOME.map) { O50_DOME.map = K.domeTex; O50_DOME.needsUpdate = true; } add(K.dome, O50_DOME);
   // flotteurs, bras et trampolines : groupe à part (exclu de l'empreinte de flottaison et du masque d'eau de la coque centrale)
   const tri = new THREE.Group(); root.add(tri);
@@ -4729,17 +4395,16 @@ function makeTri(hull, accent, name, isPlayer) {
   add(K.STRIKER, MAT.dark, 0, 1.42, O50_ZF, tri);
   // pas de filières sur la coque centrale (absentes sur les photos)
   // cockpit : winches, barre
-  O50I.winchPos().forEach(p => add(K.WINCH, MAT.winch, p[0], p[1], p[2])); // sur le pont, de part et d'autre du cockpit creusé
   const til = new THREE.Group(); til.position.set(0, 1.42, 7.45); root.add(til); // pivot sur la mèche de safran (la barre balaie le cockpit)
   { const tb = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.035, 1.15, 10), MAT.dark); tb.rotation.x = Math.PI / 2 - 0.12; tb.position.set(0, 0.07, -0.57); til.add(tb);
     const st = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.7, 8), MAT.dark); st.rotation.set(0.5, 0, 1.15); st.position.set(0.28, 0.2, -1.05); til.add(st);
-    const hd = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.16, 12), MAT.dark); hd.position.y = 0.02; til.add(hd); }
-  { const lk = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 2 * O50_X, 8), MAT.dark); lk.rotation.z = Math.PI / 2; lk.position.set(0, 1.36, 7.42); root.add(lk); } // barre d'accouplement des trois safrans
+    const hd = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.16, 12), MAT.dark); hd.position.y = 0.02; til.add(hd); param.push(tb, st, hd); } // le modèle a son volant : la barre de secours disparaît, son angle sert au volant
+  { const lk = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 2 * O50_X, 8), MAT.dark); lk.rotation.z = Math.PI / 2; lk.position.set(0, 1.36, 7.42); root.add(lk); param.push(lk); } // barre d'accouplement des trois safrans
   { const r = new THREE.Group(); r.position.set(0, 0.15, 7.45); r.scale.set(0.85, 0.85, 0.85); r.add(new THREE.Mesh(RUDDER_GEO, MAT.bottom)); r.add(new THREE.Mesh(ELEV_GEO, MAT.bottom)); root.add(r); param.push(r); }
-  const keel = new THREE.Group(); keel.position.set(0, -0.35, 0.7); root.add(keel); { const d = new THREE.Mesh(K.BOARD, accMat); keel.add(d); param.push(d); }
-  const mast = new THREE.Mesh(K.MAST, MAT.dark); mast.position.set(0, 1.3 + 11.1, O50_MZ); mast.scale.set(1, 1, 2.3); root.add(mast);
+  const keel = new THREE.Group(); keel.position.set(0, -0.35, 0.7); root.add(keel); { const d = new THREE.Mesh(K.BOARD, accMat); keel.add(d); }
+  const mast = new THREE.Mesh(K.MAST, MAT.dark); mast.position.set(0, 1.3 + 11.1, O50_MZ); mast.scale.set(1, 1, 1.6); root.add(mast);
   root.add(new THREE.LineSegments(K.rig, MAT.rig));
-  const boomPivot = new THREE.Group(); boomPivot.position.set(0, 2.35, 0.45); root.add(boomPivot);
+  const boomPivot = new THREE.Group(); boomPivot.position.set(0, 2.62, 0.45); root.add(boomPivot);
   const boom = new THREE.Mesh(K.BOOM, MAT.dark); boom.rotation.x = Math.PI / 2; boom.position.z = 3.4; boomPivot.add(boom); // jusqu'à l'arrière du cockpit
   const sm = (kind, base) => { const tx = sailTexture(kind, base, (isPlayer || PORT_BUILD) && sailAcc('o50') !== null ? sailAcc('o50') : accent, num, res, (isPlayer || PORT_BUILD) ? sailCloth('o50', kind) : null, (isPlayer || PORT_BUILD) ? sailPat('o50') : null); return new THREE.MeshStandardMaterial({ map: tx, emissiveMap: tx, emissive: 0xffffff, emissiveIntensity: 0, roughness: kind === 'main' ? 0.5 : 0.62, metalness: kind === 'main' ? 0.1 : 0.02, side: THREE.DoubleSide }); };
   const mkSail = mat => { const m = sailGPU(new THREE.Mesh(makeSailGeo(), mat)); root.add(m); return m; };
@@ -4748,7 +4413,7 @@ function makeTri(hull, accent, name, isPlayer) {
   const sheetGeo = new THREE.BufferGeometry(); sheetGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(12), 3));
   const sheets = new THREE.LineSegments(sheetGeo, MAT.sheet); sheets.frustumCulled = false; root.add(sheets);
   const bowWave = makeBowWave(); root.add(bowWave);
-  const [foilS, foilP] = [1, -1].map(k => { const g = new THREE.Group(); g.scale.x = k; const f = new THREE.Mesh(K.FOIL, O50_BEAM); /* foils blancs, en crosse (rendus) */ g.add(f); param.push(f); root.add(g); return g; });
+  const [foilS, foilP] = [1, -1].map(k => { const g = new THREE.Group(); g.scale.x = k; const f = new THREE.Mesh(K.FOIL, O50_BEAM); /* foils blancs, en crosse (rendus) */ g.add(f); root.add(g); return g; });
   const label = makeLabel(name, hexCss(isPlayer ? accent : hull), isPlayer ? 160 : 256); label.position.set(0, 29, 0); root.add(label);
   const navMats = [];
   const nav = (c, x, y, z, sz) => { const m = new THREE.SpriteMaterial({ map: GLOW_TEX, color: c, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0 }); navMats.push(m); const sp = new THREE.Sprite(m); sp.position.set(x, y, z); sp.scale.set(sz, sz, 1); root.add(sp); };
@@ -4758,12 +4423,9 @@ function makeTri(hull, accent, name, isPlayer) {
   vane.add(new THREE.Mesh(VANE_GEO, MAT.dark)); const vFin = new THREE.Mesh(VANE_FIN, accMat); vFin.position.set(0, 0.18, 0.72); vane.add(vFin);
   if (isPlayer) root.traverse(o => { if (o.isMesh && o.material && o.material.isMeshStandardMaterial) { o.castShadow = true; o.receiveShadow = true; } });
   scene.add(root);
-  const V = { root, boomPivot, mainMesh, heads, sheets, bowWave, keel, mast, hd: til, foilS, foilP, foilPos: [O50_X - 0.22, -0.55, O50_FZ(1) + 0.4, 0, 1.25], tri, wake: makeWake(), navMats, vane, awa: 0, cd: CD_O50,
-    kind: 'o50', param, mats: { hullMat, accMat, livS, livP }, isPlayer, merge: true };
-  if (isPlayer) root.children.forEach(o => { if (o.geometry === K.WINCH) o.visible = false; }); // remplacés par les winchs animés de la cabine
-  if (isPlayer && !V.ghost) O50I.dropDome(root, K.dome); O50I.attach(V);
-  if (isPlayer && GFX.level !== 'low') wetBoat(V, [[hullMat, 'gel'], [livS, 'hull'], [livP, 'hull'], [DKL ? liveryDeckMat('o50') : null, 'deck']], H.topS);
-  return V;
+  const V = { root, boomPivot, mainMesh, heads, sheets, bowWave, keel, mast, hd: til, foilS, foilP, foilPos: [O50_X - 0.08, -0.55, 0.05, 0, 1.25], tri, wake: makeWake(), navMats, vane, awa: 0, cd: CD_O50,
+    kind: 'o50', param, mats: { hullMat, accMat, livS, livP, netMat }, isPlayer };
+  SMALL_VIS.push(V); loadSmallModels('o50'); applySmallModel(V); return V; // formes simples tant que le modèle n'est pas arrivé
 }
 
 /* ----- Terres en relief (rendu seulement : l'échouement et le routage gardent leurs polygones) -----
@@ -7836,7 +7498,7 @@ function livSave() {
 const LIV_DIM = { imoca: [18.3, 2.4, 5.6], o50: [15.2, 2.0, 2.6], c40: [12.2, 1.9, 4.4], mini: [6.5, 1.3, 2.9] };
 // contours des pièces relevés directement sur le modèle chargé (le bateau n'a pas forcément été construit avant d'ouvrir l'éditeur)
 function livPlans(cls) { const S = cls === 'imoca' ? IMOCA_MODEL : SMALL_MODEL[cls], M = S && (S.hi || S.lo); if (!M) { if (SMALL_MODEL[cls]) loadSmallModels(cls); return; }
-  M.parts.forEach(p => { if (p.grp === 'keel' || p.grp === 'foil') return; if (p.mat === 'hull') planReg(cls, p.geo, 'side'); else if (p.mat === 'Deck_Grip') planReg(cls + '_deck', p.geo, 'top'); else if (p.mat === 'Bottom_Teal') planReg(cls + '_bot', p.geo, 'top'); }); }
+  M.parts.forEach(p => { if (p.grp !== 'static') return; if (p.mat === 'hull') planReg(cls, p.geo, 'side'); else if (p.mat === 'Deck_Grip') planReg(cls + '_deck', p.geo, 'top'); else if (p.mat === 'Bottom_Teal') planReg(cls + '_bot', p.geo, 'top'); }); }
 function patLayout(cls) {
   livPlans(cls);
   const W = 1800, ok = [cls, cls + '_deck', cls + '_bot'].every(k => PLAN[k] && PLAN[k].sz), ps = ok && PLAN[cls], pd = ok && PLAN[cls + '_deck'], pb = ok && PLAN[cls + '_bot'], D = LIV_DIM[cls] || [15, 2, 4]; // relevés complets, sinon proportions types (jamais un mélange)
@@ -8311,7 +7973,7 @@ async function launch(info, prep, msg) {
     const r = await prep(); if (m === undefined) m = r;
     step(T('Modèles 3D…', '3D models…'), 0.2); await nextFrame();
     if (CLS.id === 'imoca' || CLS.id === 'r30') await Promise.race([MODELS_P, ldSleep(6000)]);
-    if (CLS.id !== 'imoca' && CLS.id !== 'o50' && CLS.id !== 'r30' && CLS.id !== 'f31') { const k = CLS.id === 'c40' ? 'c40' : 'mini'; await Promise.race([loadSmallModels(k) || Promise.resolve(), ldSleep(6000)]); }
+    if (CLS.id !== 'imoca' && CLS.id !== 'r30' && CLS.id !== 'f31') { const k = CLS.id === 'c40' || CLS.id === 'o50' ? CLS.id : 'mini'; await Promise.race([loadSmallModels(k) || Promise.resolve(), ldSleep(6000)]); }
     IMOCA_VIS.forEach(applyImocaModel); SMALL_VIS.forEach(applySmallModel); if (player.vis) player.vis.fp = null;
     step(T('Météo et prévisions…', 'Weather and forecasts…'), 0.3); await nextFrame(); try { drawMap(); } catch (e) {}
     const t0 = performance.now();
@@ -10529,12 +10191,12 @@ function updateFlecks(rdt, svx, svz) {
 }
 let camFov = 55, camKick = 0;
 // Vue à bord : œil du skipper en mètres, repère du bateau (étrave vers −z), côté au vent (x > 0 = côté qui se lève à la gîte)
-// IMOCA : debout au fond du cockpit, derrière le moulin ; Class40 : assis au poste de barre ; Mini : assis au rappel près de la barre franche
-const ONBOARD = { imoca: { x: 1.55, y: 2.2, z: 7.1 }, c40: { x: 1.55, y: 2.3, z: 4.4 }, mini: { x: 0.85, y: 1.7, z: 2.2 }, proto: { x: 0.85, y: 1.7, z: 2.2 }, r30: { x: 1.25, y: 2.15, z: 3.8 }, f31: { x: 0.72, y: 1.95, z: 3.35 } };
+// IMOCA : assis au poste de barre arrière, à côté du rouf ; Ocean Fifty : siège posé sur le bras arrière ; Class40 : assis au poste de barre ; Mini : assis au rappel près de la barre franche
+const ONBOARD = { imoca: { x: 1.95, y: 2.38, z: 7.75 }, o50: { x: 1.86, y: 2.62, z: 5.5 }, c40: { x: 1.55, y: 2.3, z: 4.4 }, mini: { x: 0.85, y: 1.7, z: 2.2 }, proto: { x: 0.85, y: 1.7, z: 2.2 }, r30: { x: 1.25, y: 2.15, z: 3.8 }, f31: { x: 0.72, y: 1.95, z: 3.35 } };
 const _ob = new THREE.Vector3(); let obWas = false;
 function onboardCamera(rdt) {
   const V = player.vis, R = V.root, cab = cam.mode === 'cabin' && V.cab, E = cab ? V.cabEye : ONBOARD[CLS.id] || ONBOARD.mini, sc = R.scale.x;
-  if (V.hd) V.hd.visible = !cab; C40I.uIn.value = IMI.uIn.value = O50I.uIn.value = cab ? 1 : 0; if (cab) { V.cab.update(rdt, (ENV.night || 0) > 0.5, true); if (V.cab.look) V.cab.look(cam.obAz); const w = sheetWork(rdt); if (V.cab.anim) V.cab.anim(rdt, w.g, w.e); } else if (V.cab) V.cab.update(rdt, false, false);
+  if (V.hd) V.hd.visible = !cab; C40I.uIn.value = CKP.uIn.value = cab ? 1 : 0; if (cab) { V.cab.update(rdt, (ENV.night || 0) > 0.5, true); if (V.cab.look) V.cab.look(cam.obAz); const w = sheetWork(rdt); if (V.cab.anim) V.cab.anim(rdt, w.g, w.e); } else if (V.cab) V.cab.update(rdt, false, false);
   const near = cab ? 0.04 : 0.15; if (camera.near !== near) { camera.near = near; camera.updateProjectionMatrix(); }
   R.children.forEach(c => { if (c.isSprite) c.visible = false; }); // pas d'étiquette de nom devant les yeux
   // le skipper change de bord après le virement (≈ 2 s), seulement quand la gîte est franche
@@ -10728,7 +10390,7 @@ function updateCamera(rdt = 0.016) {
   livCamOff();
   if (cam.mode === 'cabin' && !hasCab()) setCamMode('onboard'); // autre classe, ou modèle pas encore chargé
   const ob = obMode() && !(MENU_CINE && !$('overlay').classList.contains('hide')) && player && player.vis;
-  if (ob !== obWas) { obWas = ob; camera.near = ob ? 0.15 : 0.5; camera.updateProjectionMatrix(); if (!ob && player && player.vis) { player.vis.root.children.forEach(c => { if (c.isSprite) c.visible = true; }); if (player.vis.hd) player.vis.hd.visible = true; C40I.uIn.value = IMI.uIn.value = O50I.uIn.value = 0; } if (!ob) camera.fov = camFov; }
+  if (ob !== obWas) { obWas = ob; camera.near = ob ? 0.15 : 0.5; camera.updateProjectionMatrix(); if (!ob && player && player.vis) { player.vis.root.children.forEach(c => { if (c.isSprite) c.visible = true; }); if (player.vis.hd) player.vis.hd.visible = true; C40I.uIn.value = CKP.uIn.value = 0; } if (!ob) camera.fov = camFov; }
   updateViewOffset(rdt, ob || (MENU_CINE && !$('overlay').classList.contains('hide')));
   if (ob) return onboardCamera(rdt);
   const cine = MENU_CINE && !$('overlay').classList.contains('hide'), cDist = cine ? 46 * Math.max(0.6, CLS.k) : cam.dist, cEl = cine ? 7 + 3 * Math.sin(realT * 0.05) : cam.elev, cAz = cine ? (realT * 3.5) % 360 : cam.az;
