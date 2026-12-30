@@ -1880,9 +1880,9 @@ function dwStep(D, dt, gx, gy, gz) {
 }
 // entrée d'eau : la vraie surface de la mer est lue sur l'avant du pont ; là où elle passe au-dessus, l'eau embarque avec la vitesse du bateau
 function dwSea(b, dt, bv) {
-  const D = DW, { nx, nz, dx, ins, d, m, u, w } = D, R = D.V.root, st = 3, jm = Math.floor(nz * 0.42), rise = 0.24 * Math.min(1.4, D.L / 12.2) * (b.bowWash || 0); let any = 0;
+  const D = DW, { nx, nz, dx, ins, d, m, u, w } = D, R = D.V.root, st = 3, jm = Math.floor(nz * 0.42), rise = 0.12 * Math.min(1.4, D.L / 12.2) * (b.bowWash || 0); let any = 0;
   for (let j = 1; j < jm; j += st) { const u01 = j / jm; for (let i = 1; i < nx - 1; i += st) { let q = j * nx + i, ok = 0; for (let a = 0; a < st && !ok; a++) for (let c = 0; c < st; c++) if (ins[q + a * nx + c]) { ok = 1; q = q + a * nx + c; break; } if (!ok) continue;
-      _dwP.set((D.x0 + ((q % nx) + 0.5) * dx) / D.sc, D.b[q] / D.sc, (D.z0 + (Math.floor(q / nx) + 0.5) * dx) / D.sc).applyMatrix4(R.matrixWorld); const h = Math.min(0.55, seaSurf(_dwP.x, _dwP.z) + rise * (1 - u01) * (1 - u01) - _dwP.y); if (h < 0.02) continue; any = 1;
+      _dwP.set((D.x0 + ((q % nx) + 0.5) * dx) / D.sc, D.b[q] / D.sc, (D.z0 + (Math.floor(q / nx) + 0.5) * dx) / D.sc).applyMatrix4(R.matrixWorld); const h = Math.min(0.32, seaSurf(_dwP.x, _dwP.z) + rise * (1 - u01) * (1 - u01) - _dwP.y); if (h < 0.02) continue; any = 1;
       for (let a = 0; a < st; a++) for (let c = 0; c < st; c++) { const Q = (j + a) * nx + i + c; if (!ins[Q] || d[Q] >= h) continue; const add = Math.min(h - d[Q], h * dt * 14), f = add / (d[Q] + add); m[Q] += add * 0.55; d[Q] += add; w[Q] += (0.9 * bv - w[Q]) * f; w[Q + nx] += (0.9 * bv - w[Q + nx]) * f; u[Q] *= 1 - f; } if (j < D.j0 || D.vol <= 0) D.j0 = j; if (j + st > D.j1) D.j1 = j + st; } }
   if (any && D.vol <= 0) D.vol = 1e-3; return any;
 }
@@ -1890,16 +1890,16 @@ function dwSea(b, dt, bv) {
 function dwHit(p) { if (DW.src > 0 && DW.st < 0.2) { DW.src = Math.max(DW.src, Math.min(1.3, p)); return; } DW.src = Math.min(1.3, p); DW.st = 0; DW.sd = Math.random() * 50; }
 function dwPour(dt, bv) {
   const D = DW, { nx, nz, dx, x0, ins, d, m, u, w } = D; if (D.src <= 0) return; D.st += dt; const T = 0.32, k = Math.max(0, Math.sin(Math.min(1, D.st / T) * Math.PI)), p = D.src, jm = Math.floor(nz * (0.14 + 0.12 * p)); if (D.st > T) { D.src = 0; return; }
-  for (let j = 1; j < jm; j++) for (let i = 1; i < nx - 1; i++) { const q = j * nx + i; if (!ins[q]) continue; const y = 1 - j / jm, n = 0.6 + 0.8 * wh01(i * 0.31 + D.sd, j * 0.23), add = dt / T * 1.57 * k * 0.34 * p * Math.sqrt(y) * n * (D.L / 12.2), f = add / (d[q] + add + 1e-5); d[q] += add; m[q] += add * 0.45; w[q] += (0.8 * bv + 1.2 - w[q]) * f; u[q] += ((x0 + (i + 0.5) * dx) * 0.5 - u[q]) * f; }
+  for (let j = 1; j < jm; j++) for (let i = 1; i < nx - 1; i++) { const q = j * nx + i; if (!ins[q]) continue; const y = 1 - j / jm, n = 0.6 + 0.8 * wh01(i * 0.31 + D.sd, j * 0.23), add = dt / T * 1.57 * k * 0.2 * p * Math.sqrt(y) * n * (D.L / 12.2), f = add / (d[q] + add + 1e-5); d[q] += add; m[q] += add * 0.45; w[q] += (0.8 * bv + 1.2 - w[q]) * f; u[q] += ((x0 + (i + 0.5) * dx) * 0.5 - u[q]) * f; }
   D.j0 = 1; D.j1 = Math.max(D.j1, jm); if (D.vol <= 0) D.vol = 1e-3;
 }
 const wh01 = (x, y) => { const i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j, h = (p, q) => { const s = Math.sin(p * 127.1 + q * 311.7) * 43758.5453; return s - Math.floor(s); }, u = a * a * (3 - 2 * a), v = b * b * (3 - 2 * b); return (h(i, j) * (1 - u) + h(i + 1, j) * u) * (1 - v) + (h(i, j + 1) * (1 - u) + h(i + 1, j + 1) * u) * v; };
 // lames ordinaires : quand l'étrave descend nettement plus bas que sa hauteur moyenne, la gerbe retombe en partie sur le pont. Plus souvent et plus
-// fort dans la mer formée, à vitesse et au près ; presque rien au portant. Une fois sur huit par grosse mer, un vrai paquet de mer.
+// fort dans la mer formée, à vitesse et au près ; presque rien au portant. Une fois sur quinze par grosse mer, un vrai paquet de mer.
 function dwSpray(b, dt, sp) {
-  const D = DW; D.cd = (D.cd || 0) - dt; if (D.cd > 0 || !(b.bowFb > 0) || b.bowClear === undefined || realT - (b.bowClT || -9) > 0.5) return; const k = Math.min(1.4, D.L / 18.3 + 0.35), dip = (b.bowClA - b.bowClear) / b.bowFb; if (dip < 0.07) return;
+  const D = DW; D.cd = (D.cd || 0) - dt; if (D.cd > 0 || !(b.bowFb > 0) || b.bowClear === undefined || realT - (b.bowClT || -9) > 0.5) return; const k = Math.min(1.4, D.L / 18.3 + 0.35), dip = (b.bowClA - b.bowClear) / b.bowFb; if (dip < 0.1) return;
   const twa = Math.abs(b.twa || 0), a = 1 - 0.65 * smooth(80, 140, twa), s = smooth(0.7, 2.4, seaAmp) * smooth(4 * k, 11 * k, sp) * a; if (s < 0.08) return;
-  const big = seaAmp > 1.9 && a > 0.6 && Math.random() < 0.125, q = big ? rnd(0.75, 1) : clamp((0.24 + 0.9 * dip) * (0.6 + 0.6 * s) * rnd(0.7, 1.25), 0.12, 0.6) * Math.min(1, s * 2); D.cd = rnd(1.6, 3.8) / (0.45 + 0.75 * s); if (big) wetImpact(q); else { dwHit(q); WET.w = Math.min(1, WET.w + 0.2 * q); WET.f = Math.min(1, WET.f + 0.6 * q); }
+  const big = seaAmp > 1.9 && a > 0.6 && Math.random() < 0.07, q = big ? rnd(0.7, 1) : clamp((0.24 + 0.9 * dip) * (0.6 + 0.6 * s) * rnd(0.7, 1.25), 0.12, 0.6) * Math.min(1, s * 2); D.cd = rnd(3, 7) / (0.45 + 0.75 * s); if (big) wetImpact(q); else { dwHit(q); WET.w = Math.min(1, WET.w + 0.2 * q); WET.f = Math.min(1, WET.f + 0.6 * q); }
 }
 // gouttes fines : au-dessus de l'étrave quand la lame s'abat, puis arrachées à l'eau blanche qui file ou se cogne
 function dwDrops(b, dt, bv) {
@@ -4982,9 +4982,9 @@ function boatSpray(b, px, pz, fx, fz, rx, rz, hb, rdt) {
   // foil qui perce la surface : panache fin et haut (« queue de coq ») qui retombe derrière, et voile de bruine
   const fk = Math.max(air, b.lift > 0.25 ? b.lift * 0.6 : 0);
   if (fk > 0.05 && sp0 > 8) { const ap = appendWater(b, px, pz, fx, fz, rx, rz), sv = smooth(8, 30, sp0), out = Math.sign((ap.foil[0] - px) * rx + (ap.foil[1] - pz) * rz) || -side;
-    let n3 = Math.floor((150 + 430 * sv) * fk * (1 + 0.35 * Math.min(2.5, seaAmp)) * rdt + Math.random());
+    let n3 = Math.floor((90 + 230 * sv) * fk * (1 + 0.35 * Math.min(2.5, seaAmp)) * rdt + Math.random());
     while (n3-- > 0) { const x = ap.foil[0] + rnd(-0.25, 0.25) * k, z = ap.foil[1] + rnd(-0.3, 0.3) * k, mist = Math.random() < 0.2;
-      spawn(x, waveH(x, z) + 0.05, z, fx * bv * rnd(0.12, 0.3) + rx * out * rnd(0.2, 1.6), (mist ? rnd(1.5, 3) : rnd(4, 8.5)) * (0.6 + 0.6 * sv), fz * bv * rnd(0.12, 0.3) + rz * out * rnd(0.2, 1.6), mist ? rnd(0.8, 1.5) : rnd(0.7, 1.4), (mist ? rnd(0.3, 0.7) : rnd(0.12, 0.34)) * sz); }
+      spawn(x, waveH(x, z) + 0.05, z, fx * bv * rnd(0.12, 0.3) + rx * out * rnd(0.2, 1.6), (mist ? rnd(1.2, 2.4) : rnd(2.4, 5.6)) * (0.6 + 0.6 * sv), fz * bv * rnd(0.12, 0.3) + rz * out * rnd(0.2, 1.6), mist ? rnd(0.7, 1.3) : rnd(0.5, 1.0), (mist ? rnd(0.25, 0.5) : rnd(0.09, 0.26)) * sz); } // basse et ajourée : elle ne doit pas cacher le vide sous la coque
     // voile de bruine qui file derrière le foil
     if (Math.random() < rdt * 4 * fk * sv) mist(ap.foil[0], waveH(ap.foil[0], ap.foil[1]) + 0.5 * k, ap.foil[1], fx * bv * 0.35, fz * bv * 0.35, 1, sz * 0.8);
     // safran : petite gerbe fendue, continue tant que le bateau vole vite
