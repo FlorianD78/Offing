@@ -9920,7 +9920,7 @@ function updateBoatVisual(b, rdt) {
   if (cd.tri) { const roll = M.r * damp + b.heel * D2R, xl = -Math.sign(roll || 1) * O50_X, hf = seaSurf(px + rx * xl, pz + rz * xl),
       bot = y0 - O50_X * Math.abs(Math.sin(roll)) - 0.3 * Math.cos(roll), tgt = Math.max(0, hf - 0.55 - bot);
     b.triL = (b.triL || 0) + (tgt - (b.triL || 0)) * Math.min(1, rdt * (tgt > (b.triL || 0) ? 6 : 2)); } else b.triL = 0;
-  const upF = airUp * (cd.r30 ? 0.14 : 0.28); // en vol, un peu plus d'air sous la coque (visuel) ; le foil sous le vent et les safrans restent dans l'eau
+  const upF = airUp * (cd.r30 ? 0.09 : 0.14); // en vol, un peu plus d'air sous la coque (visuel) ; le foil sous le vent et les safrans restent dans l'eau
   v.root.position.set(px + rx * flyS, y0 + b.triL + upF, pz + rz * flyS);
   if (v.cabIn) v.cabIn.visible = obMode() || camera.position.distanceTo(v.root.position) < 18 * (v.cd.k || 1);
   v.root.rotation.set(M.p * damp + b.lift * 0.025 - (b.surfF - 1) * 0.12 + (b.pitchV || 0) + flyP + shake, -h + M.yw * (1 - 0.6 * hullUp) + flyY, M.r * damp + b.heel * D2R + flyR + shake * 0.5);
