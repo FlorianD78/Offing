@@ -7,6 +7,7 @@ async function ouvre(page, { sansSons = false } = {}) {
   page.on('pageerror', e => pb.erreurs.push(String(e.stack || e).slice(0, 400)));
   page.on('response', r => { const u = new URL(r.url()); if (u.hostname !== 'localhost') return; if (r.status() >= 400 && !u.pathname.startsWith('/_vercel')) pb.absents.push(`${r.status()} ${u.pathname}`); if (u.pathname.startsWith('/sons/') && r.status() === 200) pb.sons.add(u.pathname); });
   await page.addInitScript(() => { if (window !== window.top) return; localStorage.setItem('gl3d_gfxcap', 'low'); if (!localStorage.getItem('gl3d_settings')) localStorage.setItem('gl3d_settings', JSON.stringify({ gfx: 'low', lang: 'fr' })); });
+  await page.route(/data\.geopf\.fr/, r => r.abort()); // photos et altitudes de l'IGN : facultatives, la CI n'en dépend pas
   if (sansSons) await page.route('**/sons/**', r => r.abort());
   await page.route(u => u.pathname === '/', async r => { const x = await r.fetch(); await r.fulfill({ response: x, body: (await x.text()).replace("'use strict';", "'use strict'; window.__G = s => eval(s);") }); });
   await page.goto('/'); await expect(page.locator('#card')).toBeVisible();
@@ -51,6 +52,7 @@ test('plaisance : ponton, amarres, moteur, grand-voile et sons enregistrés', as
 test('plaisance : IMOCA au départ d\'un port breton, puis retour aux classes de course', async ({ page }) => {
   const pb = await ouvre(page); await page.locator('#goPlais').click(); await bateau(page, 'imoca'); await page.locator('#bxPins [data-port="palais"]').click(); await page.locator('#goBzh').click();
   await attend(page, 'running && GAME.loaded && !paused'); await vite(page); expect(await lit(page, '[CLS.id, SITE && SITE.id, SITE_PORT]')).toEqual(['imoca', 'bretagne', 'palais']); await attend(page, 'PORTV.on');
+  await attend(page, 'bzFond(player) !== null && BALI.n[0] > 20'); expect(await lit(page, 'bzFond(player)'), 'fond sous le ponton').toBeGreaterThan(4.5); expect(await lit(page, 'SITE.land.length'), 'trait de côte fin').toBeGreaterThan(1500);
   await page.locator('#rigMoor').click(); await attend(page, 'player.spd > 1.5 && player.mainMesh === undefined && !player.vis.mainMesh.visible');
   await page.evaluate(() => window.__G("unloadGame(); showMenu('plais'); 1")); await bateau(page, 'oc40'); expect(await lit(page, 'CLS.id')).toBe('oc40');
   await page.locator('#back').click(); await page.locator('#goSolo').click(); expect(await lit(page, '!CLS.plais')).toBe(true); expect(await page.locator('[data-cls="oc40"]').count(), 'pas de croiseur en course').toBe(0); propre(pb);
