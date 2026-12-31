@@ -141,7 +141,8 @@ Plus de va-et-vient entre deux voiles voisines : la voile auto change tout de su
 ## Menu et livrées
 
 - **Course rapide** (accueil) : lance d'un clic une des cinq courses côtières les plus courtes.
-- **Éditeur de livrée** : panneau à gauche (feuille en bas sur mobile) et aperçu 3D en direct du bateau au port, qui tourne seul et se fait pivoter au doigt ; chaque trait apparaît sur la coque et le pont pendant qu'on dessine. Palette de 15 couleurs plus les couleurs récentes (mémorisées).
+- **Solo, Multi, Plaisance** (`rxLayout`, `bxDraw`) : la carte du parcours choisi remplit l'écran (fonds, terres, tracé), liste à gauche, fiche, bateau et départ en bas ; une course décrit sa carte par `det().map`. Sur téléphone, flèches pour changer de course, liste complète en touchant le titre. En plaisance, les ports se choisissent sur la carte. Changer de bateau : flèches, ou toutes les classes en touchant son nom.
+- **Éditeur de livrée** (`livartView`, `studioFrame`) : cinq rubriques (livrées prêtes, peindre la coque, voiles, carène et foils, collection), bateau sous voiles devant une image de mer du jeu (`img/studio-mer.jpg`), vu de près pour peindre, hors de l'eau pour la carène. Glisser le fait pivoter ; de haut en bas, on voit le pont. Palette de 15 couleurs plus les couleurs récentes (mémorisées).
 
 ## Rendu (purement visuel, hors rejeu)
 
