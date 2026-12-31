@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { jeu } = require('./_jeu');
 const { G, J, large, avance } = jeu();
-const CLASSES = J('SOLO_CLASSES');
+const CLASSES = J('PLAIS_CLASSES');
 const proche = (a, b, tol, m) => assert.ok(Math.abs(a - b) <= tol, `${m} : ${a} au lieu de ${b} ± ${tol}`);
 
 test('géométrie : distances, caps et déplacements', () => {

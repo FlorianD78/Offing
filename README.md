@@ -119,7 +119,10 @@ Réglages : Résolution 3D, Nuages, Couleurs, Flou de mouvement. Finition, pavil
 
 - **First 31.7** (`f31`, module `F31`) : modèle procédural aux cotes réelles (9,5 × 3,23 m, tirant d'eau 1,90 m, I 11,87 / J 3,44 / P 10,80 / E 3,90, quille en L à bulbe, barre franche). Polaire `V0_F31` : valeurs ORC publiées (4 à 24 nd), estimation au-delà. Solo seulement (`SOLO_CLASSES`) : pas de classement en ligne.
 - **Moteur et hissage** : `player.rig` (`m` grand-voile, `h` voile d'avant, `eng` gaz) et `rigStep`. La grand-voile ne monte que face au vent. En course, le moteur est plombé. Le champ `rig` n'existe sur aucun autre bateau : l'état des courses classées ne change pas.
-- **Rade de Lorient** (`SITES.lorient`, `SITEV`) : navigation libre au départ de Kernével. Contours des communes (données IGN via france-geojson, Licence Ouverte), balisage simplifié, première version. Ne sert pas à la navigation.
+- **Plaisance** (`rxPlais`, `SITES`, `PORTS`, `SITEV`, `PORTV`) : menu à part, sans chrono ni adversaires. Départ amarré à un ponton, moteur (`b.rig`) pour toutes les classes ; les croiseurs (`CRUISE_CLASSES` : First 31.7, Oceanis 40.1, Pogo 36, Boréal 44.2, fabrique `CRO`, fiches `PLB`) ne sont proposés dans aucune course. Leurs polaires sont estimées à partir de celle du First 31.7 (`polCro`), sauf celle du First (certificat ORC).
+  - `lorient` : rade, chenal et tour de Groix ; marques de l'entrée aux positions officielles (arrêté 2010/282 de la préfecture maritime de l'Atlantique, décision DIRM 2020-191).
+  - `bretagne` : 22 ports, contours des communes (IGN via france-geojson, Licence Ouverte, `scripts/bretagne.py`). Profondeurs encore génériques, ni cailloux ni courants.
+  - Ne sert pas à la navigation.
 - **Terres en relief** (`LT`, `RELIEF`) : deux grilles autour du bateau, altitude tirée de la distance au trait de côte. Rendu seulement : échouement et routage gardent leurs polygones.
 - **Mers du Sud** (`southSea`, `seaTargets`) : hauteurs calées sur une bouée au sud de l'île Campbell (moyenne 3,75 m, 1 % au-dessus de 8,1 m). Rendu seulement.
 - Tests : `scripts/test-first.js`.

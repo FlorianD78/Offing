@@ -18,9 +18,10 @@ const attend = (page, s, ms = 90_000) => page.waitForFunction(x => window.__G(x)
 // machine de CI sans carte graphique : image réduite et temps de jeu accéléré, pour attendre l'état du jeu et non le rendu
 const vite = page => page.evaluate(() => window.__G('renderer.setPixelRatio(0.35); accel = ACCELS[ACCELS.length - 1]; 1'));
 async function entrainement(page, bouton) {
+  if (bouton === 'goLorient') { await page.locator('#goPlais').click(); await page.locator('[data-cls="f31"]').click(); await page.locator('#card .rxRow', { hasText: 'Sortie de Lorient' }).first().click(); await page.locator('#goLorient').click(); await attend(page, 'running && GAME.loaded && !paused'); await page.locator('#rigMoor').click(); await vite(page); return; }
   await page.locator('#card button', { hasText: 'Solo' }).first().click();
   await page.locator('[data-tab="train"]').click();
-  if (bouton !== 'goLorient') await page.locator('#card [data-key="free"], #card button', { hasText: /Navigation libre|Archipel/ }).first().click().catch(() => {});
+  await page.locator('#card [data-key="free"], #card button', { hasText: /Navigation libre|Archipel/ }).first().click().catch(() => {});
   await page.locator('#' + bouton).click(); await attend(page, 'running && GAME.loaded && !paused');
   await vite(page);
 }
@@ -34,12 +35,22 @@ test('le jeu démarre et affiche le menu', async ({ page }) => {
   propre(pb);
 });
 
-test('Lorient : moteur, grand-voile et sons enregistrés', async ({ page }) => {
-  const pb = await ouvre(page); await entrainement(page, 'goLorient');
-  expect(await lit(page, '[CLS.id, SITE && SITE.id, isLand(player.lat, player.lon)]')).toEqual(['f31', 'lorient', false]);
-  await page.locator('#rigEng [data-eng="0.6"]').click(); await attend(page, 'player.spd > 3');
-  await page.locator('#rigM').click(); await expect(page.locator('#rigM')).toContainText('Affaler'); expect(await lit(page, 'player.rig.mT')).toBe(1);
-  await attend(page, "smpOn('marina')"); expect([...pb.sons]).toContain('/sons/marina.mp3'); propre(pb);
+test('plaisance : ponton, amarres, moteur, grand-voile et sons enregistrés', async ({ page }) => {
+  const pb = await ouvre(page); await page.locator('#goPlais').click(); await page.locator('[data-cls="f31"]').click(); await page.locator('#card .rxRow', { hasText: 'Sortie de Lorient' }).first().click();
+  await page.locator('#goLorient').click(); await attend(page, 'running && GAME.loaded && !paused'); await vite(page);
+  expect(await lit(page, '[CLS.id, SITE && SITE.id, isLand(player.lat, player.lon), !!player.rig.moor]')).toEqual(['f31', 'lorient', false, true]); await attend(page, 'PORTV.on');
+  const p0 = await lit(page, '[player.lat, player.lon]'); await attend(page, 'gameT > 60'); expect(await lit(page, '[player.lat, player.lon]'), 'amarré').toEqual(p0);
+  await attend(page, "smpOn('marina')"); expect([...pb.sons]).toContain('/sons/marina.mp3');
+  await page.locator('#rigMoor').click(); await expect(page.locator('#rigMoor')).toBeHidden(); await page.locator('#rigEng [data-eng="0.6"]').click(); await attend(page, 'player.spd > 3');
+  await page.locator('#rigM').click(); await expect(page.locator('#rigM')).toContainText('Affaler'); expect(await lit(page, 'player.rig.mT')).toBe(1); propre(pb);
+});
+
+test('plaisance : IMOCA au départ d\'un port breton, puis retour aux classes de course', async ({ page }) => {
+  const pb = await ouvre(page); await page.locator('#goPlais').click(); await page.locator('[data-cls="imoca"]').click(); await page.locator('[data-port="palais"]').click(); await page.locator('#goBzh').click();
+  await attend(page, 'running && GAME.loaded && !paused'); await vite(page); expect(await lit(page, '[CLS.id, SITE && SITE.id, SITE_PORT]')).toEqual(['imoca', 'bretagne', 'palais']); await attend(page, 'PORTV.on');
+  await page.locator('#rigMoor').click(); await attend(page, 'player.spd > 1.5 && player.mainMesh === undefined && !player.vis.mainMesh.visible');
+  await page.evaluate(() => window.__G("unloadGame(); showMenu('plais'); 1")); await page.locator('[data-cls="oc40"]').click(); expect(await lit(page, 'CLS.id')).toBe('oc40');
+  await page.locator('#back').click(); await page.locator('#goSolo').click(); expect(await lit(page, '!CLS.plais')).toBe(true); expect(await page.locator('[data-cls="oc40"]').count(), 'pas de croiseur en course').toBe(0); propre(pb);
 });
 
 test('navigation : barre, virement, pause, carte, puis reprise après rechargement', async ({ page }) => {
