@@ -82,6 +82,14 @@ test('qualité haute : nuages, occlusion, matières, flou et couleurs sans erreu
   const o = await lit(page, '(() => { const a = player.vis.ao.t.image.data; let m = 0; for (let i = 3; i < a.length; i += 4) m = Math.max(m, a[i]); return m / 255; })()'); expect(o, 'le volume contient des creux').toBeGreaterThan(0.5); propre(pb);
 });
 
+test('eau sur le pont : un paquet de mer embarque, passe sur le rouf, ressort, sans erreur de nuanceur ; coupé en qualité basse', async ({ page }) => {
+  const nuanceurs = []; page.on('console', m => { if (m.type() === 'error' && /WebGLProgram|Shader/.test(m.text())) nuanceurs.push(m.text().slice(0, 600)); });
+  const pb = await ouvre(page); await page.evaluate(() => window.__G("GFX_CAP = 'high'; SETTINGS.gfx = 'med'; applyGfx('med'); solo(); setClass('c40'); setupMode('race', COASTAL[0].id); start(''); GAME.loaded = true; 1"));
+  await attend(page, "running && !paused && DW.V && DW.g"); await page.evaluate(() => window.__G('PERF.off = true; renderer.setPixelRatio(0.3); wetImpact(1); 1'));
+  await attend(page, 'DW.vol > 0.05 && DW.g.visible'); await attend(page, 'DW.roof > 0 && PANE.uF.value > 0'); await page.evaluate(() => window.__G("setCamMode('cabin'); 1")); await attend(page, '!DW.pw.visible'); expect(nuanceurs).toEqual([]); expect(await lit(page, 'renderer.getContext().getError()')).toBe(0);
+  await page.evaluate(() => window.__G("setCamMode('chase'); SETTINGS.gfx = 'low'; applyGfx('low'); 1")); await attend(page, '!DW.V && WETU.uTerB.value.w === 0'); propre(pb);
+});
+
 test('carte graphique capricieuse : la passe finale sort noire, le jeu la coupe et reste visible', async ({ page }) => {
   await ouvre(page); await page.evaluate(() => window.__G("FXP.mat.fragmentShader = FXP.mat.fragmentShader.replace(/gl_FragColor = [^;]+;/, 'gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);'); FXP.mat.needsUpdate = true; GFX_CAP = 'high'; SETTINGS.gfx = 'med'; applyGfx('med'); solo(); setClass('imoca'); setupMode('race', COASTAL[0].id); START_H = 13; start(''); GAME.loaded = true; PERF.off = true; renderer.setPixelRatio(0.3); 1"));
   await attend(page, 'SAFE.fx === 1 && !FXP.rt'); expect(await lit(page, "(() => { renderer.setRenderTarget(null); renderer.render(scene, camera); return gpuBlack(); })()")).toBe(false);

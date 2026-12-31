@@ -1673,7 +1673,7 @@ const NOISE_TEX = HEADLESS ? { tex: null, d: 1 } : (() => {
    flaques dans les creux du pont (côté sous le vent à la gîte), filets qui descendent la ligne de plus grande pente (rouf, vitres, bordé)
    ou qui filent sous le vent sur le pont quand le bateau gîte, gouttes en relief sur le gelcoat et les vitres. Purement visuel. */
 const WET = { w: 0, f: 0, t: 0, sh: 0, shp: 0 };
-const WETU = { uWL: { value: new THREE.Vector4(0, 0, 0, 0) }, uWLb: { value: 0 }, uWet: { value: 0 }, uWetF: { value: 0 }, uWetT: { value: 0 }, uWetU: { value: 1 }, uWetZ: { value: new THREE.Vector2(-9, 9) }, uWetN: { value: NOISE_TEX.tex }, uSheet: { value: new THREE.Vector3(-1, 0, 0) } };
+const WETU = { uWL: { value: new THREE.Vector4(0, 0, 0, 0) }, uWLb: { value: 0 }, uWet: { value: 0 }, uWetF: { value: 0 }, uWetT: { value: 0 }, uWetU: { value: 1 }, uWetZ: { value: new THREE.Vector2(-9, 9) }, uWetN: { value: NOISE_TEX.tex }, uSheet: { value: new THREE.Vector3(-1, 0, 0) }, uTer: { value: null }, uTerB: { value: new THREE.Vector4(0, 0, 1, 0) } };
 // sorte de surface : assombrissement (porosité), rugosité du film d'eau, gouttes posées
 const WET_KIND = { deck: { dk: 0.5, r: 0.18, rv: 0.1, bead: 0 }, gel: { dk: 0.07, r: 0.08, rv: 0.16, bead: 1 }, glass: { dk: 0, r: 0.03, rv: 0, bead: 1 }, hull: { dk: 0.05, r: 0.08, rv: 0.1, bead: 1 } };
 function wetShader(sh, kind) {
@@ -1681,7 +1681,7 @@ function wetShader(sh, kind) {
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP; varying vec3 vWN; varying vec3 vWG;' + (HB ? ' varying vec3 vWW;' : ''))
     .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP = position; vWN = normal; vWG = transpose(mat3(modelMatrix)) * vec3(0.0, -1.0, 0.0);' + (HB ? ' vWW = (modelMatrix * vec4(transformed, 1.0)).xyz;' : ''));
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-    uniform float uWet; uniform float uWetF; uniform float uWetT; uniform float uWetU; uniform vec2 uWetZ; uniform sampler2D uWetN; uniform vec3 uSheet; uniform vec4 uWL; uniform float uWLb;
+    uniform float uWet; uniform float uWetF; uniform float uWetT; uniform float uWetU; uniform vec2 uWetZ; uniform sampler2D uWetN; uniform vec3 uSheet; uniform vec4 uWL; uniform float uWLb; uniform highp sampler2D uTer; uniform vec4 uTerB;
     varying vec3 vWP; varying vec3 vWN; varying vec3 vWG;${HB ? ' varying vec3 vWW;' : ''}
     float wH1(float x){ return fract(sin(x * 127.1) * 43758.5453); }
     float wH2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -1693,7 +1693,9 @@ function wetShader(sh, kind) {
       float zbL = clamp((vWP.z - uWetZ.x) / max(uWetZ.y - uWetZ.x, 0.01), 0.0, 1.0), wl = vWW.y - (uWL.x + uWL.y * vWW.x + uWL.z * vWW.z) - uWLb * (1.0 - smoothstep(0.0, 0.35, zbL));
       float nzL = texture2D(uWetN, vec2(vWW.x + vWW.z, vWW.y * 3.0) * 0.06 + uWetT * 0.02).r, top = 0.22 + 0.32 * nzL;
       wetL = (1.0 - smoothstep(top * 0.55, top, wl)) * step(-1.5, wl); wetM = max(wetM, wetL * 0.8); }` : ''}
-    if (uWet > 0.002) {
+    float wOut = ${kind === 'hull' ? '1.0' : kind === 'glass' ? 'gl_FrontFacing ? 1.0 : 0.0' : '(gl_FrontFacing ? 1.0 : 0.0) * smoothstep(-0.35, -0.1, normalize(vWN).y)'}; // dehors seulement : ni la face intérieure du rouf, ni un plafond
+    if (uTerB.w > 0.0 && uWet > 0.002) { vec3 q = vWP * uWetU + normalize(vWN) * 0.16; wOut *= step(texture2D(uTer, (q.xz - uTerB.xy) * uTerB.zw).r, q.y + 0.2); } // sous le rouf (parois du cockpit) : à l'abri
+    if (uWet * wOut > 0.002) {
       vec3 wp = vWP * uWetU, n = normalize(vWN), g = normalize(vWG);
       // pente propre de la surface (ligne de plus grande pente, fixe dans le repère du bateau) ; surfaces planes tournées vers le haut :
       // l'eau file vers le bord sous le vent, d'autant plus vite que le bateau gîte
@@ -1703,7 +1705,7 @@ function wetShader(sh, kind) {
       float spd = mix(0.35 + 0.65 * sl, smoothstep(0.03, 0.3, heel), flatK);
       float zb = clamp((vWP.z - uWetZ.x) / max(uWetZ.y - uWetZ.x, 0.01), 0.0, 1.0); // 0 à l'étrave, 1 au tableau : l'avant prend plus d'eau
       float nz = texture2D(uWetN, wp.xz * 0.016 + wp.y * 0.01).r;
-      wetM = clamp(uWet * (1.3 - 0.6 * zb) * (0.55 + 0.9 * nz), 0.0, 1.0);
+      wetM = wOut * clamp(uWet * (1.3 - 0.6 * zb) * (0.55 + 0.9 * nz), 0.0, 1.0);
       // flaques dans les creux du pont, rassemblées sous le vent quand le bateau gîte
       float lee = mix(1.0, smoothstep(-0.4, 0.8, wp.x * sgn), smoothstep(0.04, 0.2, heel));
       wetP = smoothstep(0.5, 0.6, texture2D(uWetN, wp.xz * 0.034 + 0.37).r) * flatK * smoothstep(0.3, 0.75, uWet) * lee;
@@ -1730,7 +1732,7 @@ function wetShader(sh, kind) {
   .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
     roughnessFactor = mix(roughnessFactor, min(roughnessFactor, ${K.r.toFixed(2)}), wetM); roughnessFactor = mix(roughnessFactor, 0.05, wetL * 0.85); roughnessFactor = mix(roughnessFactor, 0.04, clamp(max(wetP, max(wetR, wetB) * 0.9), 0.0, 1.0));`)
   .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-    if (uWet > 0.002) normal = wetBump(-vViewPosition, normal, wetHt, faceDirection);`);
+    if (uWet * wOut > 0.002) normal = wetBump(-vViewPosition, normal, wetHt, faceDirection);`);
 }
 // greffe (une fois par matériau) en gardant une greffe existante (intérieur du rouf : uIn) et une clé de programme distincte par sorte
 function wetMat(m, kind) {
@@ -1745,7 +1747,7 @@ function wetBoat(V, pairs, hullGeo) {
   if (hullGeo) { if (!hullGeo.boundingBox) hullGeo.computeBoundingBox(); WETU.uWetZ.value.set(hullGeo.boundingBox.min.z, hullGeo.boundingBox.max.z); }
   WETU.uWetU.value = V.root.scale.x || 1;
 }
-const wetImpact = p => { WET.w = Math.min(1, WET.w + 0.45 * p); WET.f = Math.min(1, WET.f + 0.8 * p); if (p > 0.75) { setTimeout(() => sfxDeckWash(Math.min(1, p * 0.55)), 180); if (WET.shp <= 0 || WET.sh > 0.8) { WET.sh = 0; WET.shp = Math.min(1, p); } } };
+const wetImpact = p => { WET.w = Math.min(1, WET.w + 0.45 * p); WET.f = Math.min(1, WET.f + 0.8 * p); if (DW.V) dwHit(p); if (p > 0.75) { setTimeout(() => sfxDeckWash(Math.min(1, p * 0.55)), 180); if (DW.V) return; if (WET.shp <= 0 || WET.sh > 0.8) { WET.sh = 0; WET.shp = Math.min(1, p); } } };
 function wetTick(rdt) {
   const b = player, on = MODE === 'race' ? running : true;
   if (!b || !b.vis || !on || GFX.level === 'low') { WETU.uWet.value = 0; return; }
@@ -1761,6 +1763,187 @@ function wetTick(rdt) {
   if (WET.shp > 0) { WET.sh += rdt; if (WET.sh > 2.4) WET.shp = 0; }
   WETU.uSheet.value.set(-0.1 + WET.sh / 1.1, WET.shp * (1 - smooth(1.1, 2.4, WET.sh)), 0);
   WETU.uWet.value = WET.w; WETU.uWetF.value = WET.f; WETU.uWetT.value = WET.t;
+}
+/* ----- Eau sur le pont : une vraie nappe (hauteur d'eau case par case) qui embarque, contourne le rouf, remplit le cockpit et ressort -----
+   Le dessus du bateau (pont, rouf, plancher de cockpit) est relevé une fois sur le modèle, dans une grille d'environ 10 cm. Dessus, un petit
+   calcul d'eau peu profonde : l'eau descend la pente réelle (gîte et assiette du moment), freinée par l'antidérapant, arrêtée par le rouf, et passe
+   par-dessus bord ou par le tableau ouvert, où elle retombe en rideaux. Elle entre là où la mer dépasse vraiment le pont.
+   Bateau du joueur seulement, à l'arrêt quand le pont est sec, coupé en qualité basse. Purement visuel : ni la vitesse ni l'assiette n'en dépendent. */
+const DW_CLS = { c40: 1, mini: 1, imoca: 1, o50: 1 }, DW_TOP = new Set(['hull', 'Deck_Grip', 'Coach_White', 'Cockpit_Floor', 'Window_Tint', 'Hatch_Grey', 'Solar_Panel']);
+const DW = { V: null, M: null, on: false, vol: 0, rain: 0, src: 0, acc: 0, head: 0, ms: 0 }, DW_H = 15, DW_TK = 0.036, _dwQ = new THREE.Quaternion(), _dwG = new THREE.Vector3(), _dwP = new THREE.Vector3(), _dwE = new THREE.Vector3();
+// relevé du dessus : chaque triangle est coupé par les lignes z = constante de la grille ; on garde le point le plus haut de chaque case et les bords exacts
+function dwTerrain(parts, sc, dx, minY) {
+  let X = 0, z0 = 1e9, z1 = -1e9; const L = parts.filter(p => (p.grp || 'static') === 'static' && DW_TOP.has(p.mat));
+  L.forEach(p => { const P = p.geo.attributes.position; for (let i = 0; i < P.count; i++) { X = Math.max(X, Math.abs(P.getX(i)) * sc); z0 = Math.min(z0, P.getZ(i) * sc); z1 = Math.max(z1, P.getZ(i) * sc); } });
+  const nx = 2 * Math.ceil(X / dx + 2), nz = Math.ceil((z1 - z0) / dx) + 6, x0 = -nx / 2 * dx, Z0 = (z0 + z1) / 2 - nz / 2 * dx, b = new Float32Array(nx * nz).fill(-9), ext = new Float32Array(nz * 4); // ext : x bâbord, y bâbord, x tribord, y tribord
+  for (let j = 0; j < nz; j++) { ext[j * 4] = 9; ext[j * 4 + 2] = -9; }
+  for (const p of L) { const P = p.geo.attributes.position, I = p.geo.index, n = I ? I.count : P.count, v = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+    for (let t = 0; t < n; t += 3) { for (let k = 0; k < 3; k++) { const q = I ? I.getX(t + k) : t + k; v[k * 3] = P.getX(q) * sc; v[k * 3 + 1] = P.getY(q) * sc; v[k * 3 + 2] = P.getZ(q) * sc; }
+      if (Math.max(v[1], v[4], v[7]) < minY) continue; const a = Math.min(v[2], v[5], v[8]), c = Math.max(v[2], v[5], v[8]);
+      for (let j = Math.max(0, Math.ceil((a - Z0) / dx - 0.5)); j < nz; j++) { const z = Z0 + (j + 0.5) * dx; if (z > c) break; let m = 0, ax = 0, ay = 0, bx = 0, by = 0;
+        for (let k = 0; k < 3; k++) { const i0 = k * 3, i1 = (k + 1) % 3 * 3, za = v[i0 + 2], zb = v[i1 + 2]; if ((za - z) * (zb - z) > 0 || za === zb) continue; const f = (z - za) / (zb - za), x = v[i0] + (v[i1] - v[i0]) * f, y = v[i0 + 1] + (v[i1 + 1] - v[i0 + 1]) * f; if (!m || x < ax) { if (!m) { bx = x; by = y; } ax = x; ay = y; } if (x > bx) { bx = x; by = y; } m = 1; }
+        if (!m) continue; if (ay > minY && ax < ext[j * 4]) { ext[j * 4] = ax; ext[j * 4 + 1] = ay; } if (by > minY && bx > ext[j * 4 + 2]) { ext[j * 4 + 2] = bx; ext[j * 4 + 3] = by; }
+        for (let i = Math.max(0, Math.ceil((ax - x0) / dx - 0.5)); i < nx; i++) { const x = x0 + (i + 0.5) * dx; if (x > bx) break; const y = bx > ax ? ay + (by - ay) * (x - ax) / (bx - ax) : ay, q = j * nx + i; if (y > minY && y > b[q]) b[q] = y; } } } }
+  // cases sans surface à l'intérieur du contour (joints de pièces) : hauteur du voisin ; hors du contour : le vide
+  const ins = new Uint8Array(nx * nz); let N = 0;
+  for (let j = 0; j < nz; j++) { let l = ext[j * 4], r = ext[j * 4 + 2]; if (r <= l) continue; for (let i = 0; i < nx; i++) { const x = x0 + (i + 0.5) * dx, q = j * nx + i; if (x < l || x > r) continue; ins[q] = 1; N++; if (b[q] < -8) b[q] = i && ins[q - 1] ? b[q - 1] : ext[j * 4 + 1]; } }
+  for (let j = 0; j < nz; j++) for (const s of [1, -1]) { let i = s > 0 ? 0 : nx - 1; while (i > 0 - (s < 0) && i < nx && !ins[j * nx + i]) i += s; const q = j * nx + i; if (i < 1 || i > nx - 2 || !ins[q + 2 * s]) continue; for (const a of [q + s, q]) if (b[a] < b[a + s] - 0.15) b[a] = b[a + s] - 0.03; const o = j * 4 + (s > 0 ? 1 : 3); if (ext[o] < b[q] - 0.12) ext[o] = b[q] - 0.02; }
+  for (let q = 0; q < b.length; q++) if (!ins[q]) { let m = 9; const i = q % nx, j = (q - i) / nx; for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const a = i + di, c = j + dj; if (a >= 0 && c >= 0 && a < nx && c < nz && ins[c * nx + a]) m = Math.min(m, b[c * nx + a]); } b[q] = (m < 9 ? m : 0) - 0.5; }
+  // pied des marches (derrière le rouf, bord du cockpit) : l'eau qui tombe là blanchit et perd de l'élan
+  const land = new Uint8Array(nx * nz); for (let j = 1; j < nz - 6; j++) for (let i = 1; i < nx - 1; i++) { const q = j * nx + i; if (ins[q] && ins[q + nx] && b[q] - b[q + nx] > 0.3) for (let k = 1; k <= 5; k++) if (ins[q + k * nx]) land[q + k * nx] = 1; }
+  const hs = []; for (let q = 0; q < b.length; q++) if (ins[q]) hs.push(b[q]); hs.sort((p, q) => q - p); const top = hs[Math.floor(hs.length * 0.05)] || 0; // hauteur du rouf (sans les petites pièces plus hautes)
+  return { nx, nz, dx, x0, z0: Z0, b, ins, ext, N, land, yr: top - 0.25 };
+}
+const DW_MAT = low => { const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.06, metalness: 0, transparent: !low, blending: low ? THREE.CustomBlending : THREE.NormalBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 0.8, premultipliedAlpha: true });
+  m.onBeforeCompile = sh => { sh.uniforms.uWetN = WETU.uWetN; sh.uniforms.uDwT = DW.uT;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aW; varying vec4 vW; varying vec2 vQ;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = aW; vQ = position.xz * DWS;'.replace('DWS', DW.sc.toFixed(4)));
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec4 vW; varying vec2 vQ; uniform sampler2D uWetN; uniform float uDwT; float dwA; float dwF;
+      // bruit porté par le courant : deux phases décalées qui se relaient, étirées dans le sens de l'écoulement
+      vec4 dwN(vec2 q, vec2 v, float k){ float a = fract(uDwT * 1.4), b = fract(uDwT * 1.4 + 0.5); return mix(texture2D(uWetN, (q - v * (a - 0.5) * 0.71) * k), texture2D(uWetN, (q - v * (b - 0.5) * 0.71) * k + 0.37), abs(a * 2.0 - 1.0)); }`)
+    .replace('#include <color_fragment>', `float dD = max(vW.x, 0.0), sp = length(vW.zw); vec2 fd = vW.zw / max(sp, 0.05), qs = vec2(dot(vQ, vec2(-fd.y, fd.x)), dot(vQ, fd)); // qs : en travers / dans le sens du courant
+      float st = smoothstep(0.6, 2.5, sp); vec4 n1 = dwN(vQ, vW.zw, 0.075), n2 = dwN(vQ, vW.zw, 0.21), n3 = texture2D(uWetN, vec2(vQ.x * 0.34, vQ.y * 0.05 - uDwT * 0.05 * sp));
+      float lace = mix(n1.a * 0.6 + n2.a * 0.4, n1.a * 0.45 + n3.a * 0.55, st * 0.7);
+      float fo = clamp(vW.y, 0.0, 1.0); dwF = smoothstep(0.74 - 0.5 * fo, 0.9 - 0.42 * fo, lace) * smoothstep(0.03, 0.3, fo);
+      float body = 1.0 - exp(-dD * 7.0); dwA = smoothstep(0.0015, 0.012, dD);
+      diffuseColor.rgb = mix(mix(vec3(0.05, 0.17, 0.18), vec3(0.24, 0.44, 0.45), clamp(fo * 1.2, 0.0, 1.0)), vec3(0.90, 0.95, 0.97), dwF);
+      diffuseColor.a = dwA * max(body * 0.9, dwF * (0.35 + 0.6 * smoothstep(0.004, 0.04, dD)));`)
+    .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(0.05, 0.6, dwF);')
+    .replace('#include <normal_fragment_maps>', `{ vec2 e = vec2(0.07, 0.0); float h0 = dwN(vQ, vW.zw, 0.2).r, hx = dwN(vQ + e.xy, vW.zw, 0.2).r, hz = dwN(vQ + e.yx, vW.zw, 0.2).r; normal = normalize(normal - mat3(viewMatrix) * vec3(hx - h0, 0.0, hz - h0) * (0.25 + 0.25 * min(sp, 3.0))); }`)
+    .replace('#include <opaque_fragment>', 'gl_FragColor = vec4((totalDiffuse) * diffuseColor.a + totalSpecular * dwA, max(diffuseColor.a, dwA * 0.06)); if (dwA < 0.004) discard;')
+    .replace('#include <premultiplied_alpha_fragment>', '').replace('#include <fog_fragment>', ''); };
+  m.customProgramCacheKey = () => 'dw' + low + DW.sc.toFixed(4); return m; };
+DW.uT = { value: 0 };
+const DW_CUR = () => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uLight: UL, uSunC: { value: SUNCOL }, uSunV: { value: SUN }, uSunK: spMat.uniforms.uSunK, uWetN: WETU.uWetN },
+  vertexShader: 'attribute vec4 aC; varying vec4 vC; varying float vFw; uniform vec3 uSunV; void main(){ vC = aC; vec4 w = modelMatrix * vec4(position, 1.0); vFw = pow(max(dot(normalize(w.xyz - cameraPosition), uSunV), 0.0), 4.0); gl_Position = projectionMatrix * viewMatrix * w; }',
+  // aC : débit, position le long du bord, instant de sortie (m), âge 0..1 — le rideau se déchire en tombant
+  fragmentShader: `varying vec4 vC; varying float vFw; uniform float uLight; uniform vec3 uSunC; uniform float uSunK; uniform sampler2D uWetN;
+    void main(){ float q = vC.x; if (q < 0.002) discard; float n = texture2D(uWetN, vec2(vC.y * 0.42, vC.z * 0.07)).a * 0.6 + texture2D(uWetN, vec2(vC.y * 1.3 + 0.3, vC.z * 0.16)).a * 0.4;
+      float k = 1.0 - exp(-q * 16.0), a = smoothstep(0.78 - 0.55 * k + 0.22 * vC.w, 1.0 - 0.45 * k + 0.12 * vC.w, n + 0.18 * k) * (1.0 - smoothstep(0.7, 1.0, vC.w)) * (0.35 + 0.6 * k);
+      a = max(a, k * 0.45 * (1.0 - smoothstep(0.0, 0.35, vC.w))); if (a < 0.01) discard;
+      gl_FragColor = vec4(mix(vec3(0.62, 0.78, 0.80), vec3(0.95, 0.98, 1.0), smoothstep(0.1, 0.6, a)) * uLight + uSunC * vFw * 0.5 * uSunK, a); }` });
+function dwDrop() { if (DW.g) { DW.g.parent && DW.g.parent.remove(DW.g); DW.g.children.forEach(m => { m.geometry.dispose(); m.material.dispose(); }); } DW.g = null; WETU.uTerB.value.w = 0; DW.V = DW.M = null; DW.vol = 0; DW.on = false; }
+function dwBuild(V) {
+  dwDrop(); const M = V.stl, sc = V.root.scale.x, hb = M.parts.find(p => p.mat === 'hull' && (p.grp || 'static') === 'static').geo; if (!hb.boundingBox) hb.computeBoundingBox(); const B = hb.boundingBox, L = (B.max.z - B.min.z) * sc, dx = L / (GFX.level === 'high' ? 122 : 88), T = dwTerrain(M.parts, sc, dx, B.max.y * sc * 0.32), n = T.nx * T.nz;
+  Object.assign(DW, T, { V, M, sc, L, lvl: GFX.level, d: new Float32Array(n), m: new Float32Array(n), u: new Float32Array(n), w: new Float32Array(n), u1: new Float32Array(n), w1: new Float32Array(n), Fx: new Float32Array(n), Fz: new Float32Array(n), o: new Float32Array(n), eta: new Float32Array(n), j0: 0, j1: T.nz - 1, head: 0, acc: 0, roof: 0 });
+  // nappe : un sommet par case, triangles seulement sur le bateau ; ceux qui touchent une paroi sont à part (cachés en vue cabine, où ils dépasseraient à l'intérieur)
+  const g = new THREE.BufferGeometry(), pos = new Float32Array(n * 3), idx = [], idl = [], idw = [], par = new Uint8Array(n), yM = V_MASK_ON ? (MASK_Y[V.kind || 'imoca'] || 0.5) * sc + 0.06 : -9; for (let q = T.nx; q < n - T.nx; q++) for (const a of [q - 1, q + 1, q - T.nx, q + T.nx]) if (T.ins[q] && T.ins[a] && Math.abs(T.b[a] - T.b[q]) > 0.14) { par[q] = par[a] = 1; for (const c of [q - 1, q + 1, q - T.nx, q + T.nx]) par[c] = 1; }
+  for (let q = 0; q < n; q++) { const i = q % T.nx, j = (q - i) / T.nx, X = T.x0 + (i + 0.5) * dx; pos[q * 3] = (T.ins[q] && i && !T.ins[q - 1] ? T.ext[j * 4] : T.ins[q] && !T.ins[q + 1] ? T.ext[j * 4 + 2] : X) / sc; pos[q * 3 + 1] = T.b[q] / sc; pos[q * 3 + 2] = (T.z0 + (j + 0.5) * dx) / sc; if (i < T.nx - 1 && j < T.nz - 1) { const a = q, b = q + 1, c = q + T.nx, d = c + 1; const F = (p, q, r) => { if (T.ins[p] && T.ins[q] && T.ins[r] && Math.max(T.b[p], T.b[q], T.b[r]) - Math.min(T.b[p], T.b[q], T.b[r]) < 0.14) (Math.min(T.b[p], T.b[q], T.b[r]) < yM ? idl : par[p] || par[q] || par[r] ? idw : idx).push(p, q, r); }; /* pas de nappe tendue sur une paroi */ if ((T.ins[b] && T.ins[c]) && !(T.ins[a] && T.ins[d] && (i + j) % 2)) { F(a, c, b); F(b, c, d); } else { F(a, c, d); F(a, d, b); } } }
+  const at = (k, a) => { const A = new THREE.BufferAttribute(a, k); A.setUsage(THREE.DynamicDrawUsage); return A; };
+  g.setAttribute('position', at(3, pos)); g.setAttribute('normal', at(3, new Float32Array(n * 3))); g.setAttribute('aW', at(4, new Float32Array(n * 4))); g.setIndex(idx);
+  if (WETU.uTer.value) WETU.uTer.value.dispose(); const tt = new THREE.DataTexture(T.b.slice(), T.nx, T.nz, THREE.RedFormat, THREE.FloatType); tt.needsUpdate = true; WETU.uTer.value = tt; WETU.uTerB.value.set(T.x0, T.z0, 1 / (T.nx * dx), 1 / (T.nz * dx));
+  // bord : une colonne de rideau par rangée (bâbord, tribord) puis par case du tableau
+  const E = []; let jT = T.nz - 1; while (jT > 0 && T.ext[jT * 4 + 2] <= T.ext[jT * 4]) jT--; DW.jT = jT;
+  for (const s of [-1, 1]) for (let j = 0; j < T.nz; j++) { const o = j * 4 + (s > 0 ? 2 : 0), ok = T.ext[j * 4 + 2] > T.ext[j * 4], zb = (T.z0 + (j + 0.5) * dx); E.push({ ok, x: ok ? T.ext[o] : 0, y: ok ? T.ext[o + 1] : 0, z: zb, nx: s, nz: 0, a: zb, brk: j === T.nz - 1 }); }
+  for (let i = 0; i < T.nx; i++) { const q = jT * T.nx + i, x = T.x0 + (i + 0.5) * dx; E.push({ ok: !!T.ins[q], x, y: T.b[q], z: T.z0 + (jT + 1) * dx, nx: 0, nz: 1, a: x + 31, brk: i === T.nx - 1 }); }
+  let jR = -1, nR = 5; for (let j = 1; j < T.nz - 2; j++) { let n = 0; for (let i = 0; i < T.nx; i++) { const q = j * T.nx + i; if (T.ins[q] && T.ins[q + T.nx] && T.b[q] - T.b[q + T.nx] > 0.3) n++; } if (n > nR) { nR = n; jR = j; } } DW.jR = jR; DW.c0 = E.length;
+  if (jR > 0) for (let i = 0; i < T.nx; i++) { const q = jR * T.nx + i; E.push({ ok: !!T.ins[q] && T.b[q] - T.b[q + T.nx] > 0.3, x: T.x0 + (i + 0.5) * dx, y: T.b[q], z: T.z0 + (jR + 1) * dx, nx: 0, nz: 2, a: T.x0 + (i + 0.5) * dx + 57, brk: i === T.nx - 1, fl: T.b[q] - T.b[q + T.nx] }); }
+  const nc = E.length, cg = new THREE.BufferGeometry(), ci = []; for (let c = 0; c < nc - 1; c++) if (E[c].ok && E[c + 1].ok && !E[c].brk && Math.abs(E[c].y - E[c + 1].y) < 0.25) for (let r = 0; r < DW_H - 1; r++) { const a = c * DW_H + r, b = a + DW_H; ci.push(a, b, a + 1, a + 1, b, b + 1); }
+  cg.setAttribute('position', at(3, new Float32Array(nc * DW_H * 3))); cg.setAttribute('aC', at(4, new Float32Array(nc * DW_H * 4))); cg.setIndex(ci);
+  Object.assign(DW, { E, hq: new Float32Array(nc * DW_H), hv: new Float32Array(nc * DW_H), ha: new Float32Array(nc * DW_H), ht: new Float32Array(DW_H), cq: new Float32Array(nc), cv: new Float32Array(nc), ca: new Float32Array(nc) });
+  const G = new THREE.Group(), a = new THREE.Mesh(g, DW_MAT(false)), c = new THREE.Mesh(cg, DW_CUR()), gl = new THREE.BufferGeometry(), gw = new THREE.BufferGeometry(); gl.setIndex(idl); gw.setIndex(idw); for (const k of ['position', 'normal', 'aW']) { gl.setAttribute(k, g.attributes[k]); gw.setAttribute(k, g.attributes[k]); }
+  const pw = new THREE.Mesh(gw, a.material); pw.renderOrder = 3; pw.receiveShadow = true; pw.frustumCulled = false; pw.userData.noMerge = true; G.add(pw); DW.pw = pw;
+  // fond de cockpit : plus bas que le couvercle qui cache la mer dans la coque (waterMask, ordre 1), donc dessiné juste avant lui
+  const f = new THREE.Mesh(gl, DW_MAT(true)); f.renderOrder = 0.5; f.receiveShadow = true; f.frustumCulled = false; f.userData.noMerge = true; G.add(f);
+  a.renderOrder = c.renderOrder = 3; a.frustumCulled = c.frustumCulled = false; a.receiveShadow = true; a.userData.noMerge = c.userData.noMerge = true; G.add(a, c); G.visible = false; V.root.add(G); DW.g = G; if (renderer.compileAsync) { G.visible = true; renderer.compileAsync(G, camera, scene).catch(() => {}); G.visible = false; } DW.sheet = a; DW.cur = c; // nuanceurs prêts avant la première vague : pas de saccade
+}
+// un pas de calcul (eau peu profonde, grille décalée) : gx, gz pente du moment (m/s²), gy pesanteur perpendiculaire au pont
+function dwStep(D, dt, gx, gy, gz) {
+  const { nx, nz, dx, b, ins, d, m, u, w, u1, w1, Fx, Fz, o, land } = D, ja = Math.max(1, D.j0 - 3), jb = Math.min(nz - 2, D.j1 + 3), e = 1e-4, S = 1.1 * dx, k = dt / dx;
+  for (let j = ja; j <= jb; j++) for (let i = 1; i < nx - 1; i++) { const q = j * nx + i;
+    // face entre la case de gauche et celle-ci (u), entre la case devant et celle-ci (w)
+    for (let ax = 0; ax < 2; ax++) { const s = ax ? nx : 1, t = ax ? 1 : nx, p = q - s, A = ax ? w : u, A1 = ax ? w1 : u1, F = ax ? Fz : Fx, H = ax ? Fx : Fz, dp = d[p], dq = d[q]; if ((dp < e && dq < e) || !(ins[p] || ins[q])) { A1[q] = 0; continue; }
+      const hp = b[p] + dp, hq = b[q] + dq; if ((dp < e && hq <= b[p]) || (dq < e && hp <= b[q])) { A1[q] = 0; continue; } // paroi plus haute que l'eau
+      // élan apporté par l'eau qui vient d'entrer (débits du pas précédent) : c'est lui qui pousse le front sur le pont sec
+      let v = A[q]; const iD = 2 / (dp + dq), c0 = Math.max(0, 0.5 * (F[p] + F[q])) * iD, c1 = Math.max(0, -0.5 * (F[q] + F[q + s])) * iD, c2 = Math.max(0, 0.5 * (H[p] + H[q])) * iD, c3 = Math.max(0, -0.5 * (H[p + t] + H[q + t])) * iD, c = c0 + c1 + c2 + c3, r = c > 1 ? 1 / c : 1;
+      v += r * (c0 * (A[p] - v) + c1 * (A[q + s] - v) + c2 * (A[q - t] - v) + c3 * (A[q + t] - v));
+      const dh = Math.max(-S, Math.min(S, hq - hp)); v += dt * ((ax ? gz : gx) - gy * dh / dx);
+      v /= 1 + dt * (0.003 * Math.abs(v) / Math.max(0.5 * (dp + dq), 0.02) + 0.004 / Math.max(0.5 * (dp + dq), 0.004)); if (land[q]) v /= 1 + 9 * dt; A1[q] = Math.max(-9, Math.min(9, v)); } }
+  // débits (amont), jamais plus que ce que la case contient
+  for (let j = ja; j <= jb; j++) for (let i = 1; i < nx; i++) { const q = j * nx + i; u[q] = u1[q]; w[q] = w1[q]; Fx[q] = u[q] * (u[q] > 0 ? d[q - 1] : d[q]) * k; Fz[q] = w[q] * (w[q] > 0 ? d[q - nx] : d[q]) * k; }
+  for (let j = ja; j <= jb; j++) for (let i = 1; i < nx - 1; i++) { const q = j * nx + i, s = Math.max(0, -Fx[q]) + Math.max(0, Fx[q + 1]) + Math.max(0, -Fz[q]) + (j < jb ? Math.max(0, Fz[q + nx]) : 0); o[q] = s > d[q] ? d[q] / s : 1; }
+  for (let j = ja; j <= jb; j++) for (let i = 1; i < nx; i++) { const q = j * nx + i; Fx[q] *= Fx[q] > 0 ? o[q - 1] : o[q]; Fz[q] *= Fz[q] > 0 ? (j > ja ? o[q - nx] : 0) : o[q]; }
+  // mousse transportée avec l'eau : on déplace la quantité (hauteur × part de mousse)
+  const c = (f, a, q) => f > 0 ? (d[a] > e ? m[a] / d[a] : 0) : (d[q] > e ? m[q] / d[q] : 0);
+  for (let j = ja; j <= jb; j++) for (let i = 1; i < nx - 1; i++) { const q = j * nx + i, zf = j < jb ? Fz[q + nx] : 0; o[q] = Fx[q] * c(Fx[q], q - 1, q) - Fx[q + 1] * c(Fx[q + 1], q, q + 1) + Fz[q] * c(Fz[q], q - nx, q) - zf * c(zf, q, q + nx); }
+  let vol = 0, a0 = nz, a1 = 0, vm = 0, rf = 0; const yr = D.yr; const dry = dt * 0.0012, fk = Math.exp(-dt / 1.3);
+  for (let j = ja; j <= jb; j++) for (let i = 1; i < nx - 1; i++) { const q = j * nx + i, div = Fx[q + 1] - Fx[q] + (j < jb ? Fz[q + nx] : 0) - Fz[q]; let n = d[q] - div;
+    if (!ins[q]) { d[q] = m[q] = 0; continue; } n = Math.min(0.9, n - dry); if (n < 2e-4) { d[q] = m[q] = 0; continue; }
+    // l'eau blanchit où elle se resserre, se cogne ou file vite en couche mince
+    const uu = 0.5 * (u[q] + u[q + 1]), ww = 0.5 * (w[q] + w[q + nx]), sp = Math.hypot(uu, ww), cv = Math.max(0, (u[q] - u[q + 1] + w[q] - w[q + nx]) / dx - 1.5); let f = Math.max(0, m[q] + o[q]) / n * fk; const fr = sp > 1.2 && (d[q + 1] < 2e-3 || d[q - 1] < 2e-3 || d[q + nx] < 2e-3 || d[q - nx] < 2e-3) ? 7 : land[q] ? 9 * Math.min(1, sp) : 0; f = Math.min(1, f + dt * (0.3 * cv + fr + 0.12 * Math.max(0, sp - 3)));
+    d[q] = n; m[q] = f * n; vol += n; if (b[q] > yr) rf += n; if (j < a0) a0 = j; if (j > a1) a1 = j; if (sp > vm) vm = sp; }
+  D.vol = vol * dx * dx; D.roof = rf * dx * dx; D.j0 = a0 > a1 ? 0 : a0; D.j1 = a0 > a1 ? 0 : a1; D.vm = vm;
+  // sortie par-dessus bord et par le tableau (débit par mètre de bord, vitesse de sortie, vitesse le long du bord)
+  if (!D.E) return; for (let j = ja; j <= jb; j++) { const e4 = j * 4; if (D.ext[e4 + 2] <= D.ext[e4]) continue; const l = j * nx + Math.max(1, Math.ceil((D.ext[e4] - D.x0) / dx - 0.5)), r = j * nx + Math.min(nx - 2, Math.floor((D.ext[e4 + 2] - D.x0) / dx - 0.5)); D.cq[j] += Math.max(0, -Fx[l]) * dx; D.cv[j] = Math.max(0, -u[l]); D.ca[j] = w[l]; const R = nz + j; D.cq[R] += Math.max(0, Fx[r + 1]) * dx; D.cv[R] = Math.max(0, u[r + 1]); D.ca[R] = w[r]; }
+  if (D.jT + 1 <= jb) for (let i = 1; i < nx - 1; i++) { const q = (D.jT + 1) * nx + i, C = 2 * nz + i; D.cq[C] += Math.max(0, Fz[q]) * dx; D.cv[C] = Math.max(0, w[q]); D.ca[C] = u[q]; }
+  if (D.jR > 0 && D.jR < jb) for (let i = 1; i < nx - 1; i++) { const q = (D.jR + 1) * nx + i, C = D.c0 + i; if (!D.E[C].ok) continue; D.cq[C] += Math.max(0, Fz[q]) * dx; D.cv[C] = Math.max(0, w[q]); D.ca[C] = u[q]; }
+}
+// entrée d'eau : la vraie surface de la mer est lue sur l'avant du pont ; là où elle passe au-dessus, l'eau embarque avec la vitesse du bateau
+function dwSea(b, dt, bv) {
+  const D = DW, { nx, nz, dx, ins, d, m, u, w } = D, R = D.V.root, st = 3, jm = Math.floor(nz * 0.42), rise = 0.12 * Math.min(1.4, D.L / 12.2) * (b.bowWash || 0); let any = 0;
+  for (let j = 1; j < jm; j += st) { const u01 = j / jm; for (let i = 1; i < nx - 1; i += st) { let q = j * nx + i, ok = 0; for (let a = 0; a < st && !ok; a++) for (let c = 0; c < st; c++) if (ins[q + a * nx + c]) { ok = 1; q = q + a * nx + c; break; } if (!ok) continue;
+      _dwP.set((D.x0 + ((q % nx) + 0.5) * dx) / D.sc, D.b[q] / D.sc, (D.z0 + (Math.floor(q / nx) + 0.5) * dx) / D.sc).applyMatrix4(R.matrixWorld); const h = Math.min(0.32, seaSurf(_dwP.x, _dwP.z) + rise * (1 - u01) * (1 - u01) - _dwP.y); if (h < 0.02) continue; any = 1;
+      for (let a = 0; a < st; a++) for (let c = 0; c < st; c++) { const Q = (j + a) * nx + i + c; if (!ins[Q] || d[Q] >= h) continue; const add = Math.min(h - d[Q], h * dt * 14), f = add / (d[Q] + add); m[Q] += add * 0.55; d[Q] += add; w[Q] += (0.9 * bv - w[Q]) * f; w[Q + nx] += (0.9 * bv - w[Q + nx]) * f; u[Q] *= 1 - f; } if (j < D.j0 || D.vol <= 0) D.j0 = j; if (j + st > D.j1) D.j1 = j + st; } }
+  if (any && D.vol <= 0) D.vol = 1e-3; return any;
+}
+// paquet de mer : une masse d'eau blanche s'abat sur la plage avant en un quart de seconde, puis file vers l'arrière
+function dwHit(p) { if (DW.src > 0 && DW.st < 0.2) { DW.src = Math.max(DW.src, Math.min(1.3, p)); return; } DW.src = Math.min(1.3, p); DW.st = 0; DW.sd = Math.random() * 50; }
+function dwPour(dt, bv) {
+  const D = DW, { nx, nz, dx, x0, ins, d, m, u, w } = D; if (D.src <= 0) return; D.st += dt; const T = 0.32, k = Math.max(0, Math.sin(Math.min(1, D.st / T) * Math.PI)), p = D.src, jm = Math.floor(nz * (0.14 + 0.12 * p)); if (D.st > T) { D.src = 0; return; }
+  for (let j = 1; j < jm; j++) for (let i = 1; i < nx - 1; i++) { const q = j * nx + i; if (!ins[q]) continue; const y = 1 - j / jm, n = 0.6 + 0.8 * wh01(i * 0.31 + D.sd, j * 0.23), add = dt / T * 1.57 * k * 0.2 * p * Math.sqrt(y) * n * (D.L / 12.2), f = add / (d[q] + add + 1e-5); d[q] += add; m[q] += add * 0.45; w[q] += (0.8 * bv + 1.2 - w[q]) * f; u[q] += ((x0 + (i + 0.5) * dx) * 0.5 - u[q]) * f; }
+  D.j0 = 1; D.j1 = Math.max(D.j1, jm); if (D.vol <= 0) D.vol = 1e-3;
+}
+const wh01 = (x, y) => { const i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j, h = (p, q) => { const s = Math.sin(p * 127.1 + q * 311.7) * 43758.5453; return s - Math.floor(s); }, u = a * a * (3 - 2 * a), v = b * b * (3 - 2 * b); return (h(i, j) * (1 - u) + h(i + 1, j) * u) * (1 - v) + (h(i, j + 1) * (1 - u) + h(i + 1, j + 1) * u) * v; };
+// lames ordinaires : quand l'étrave descend nettement plus bas que sa hauteur moyenne, la gerbe retombe en partie sur le pont. Plus souvent et plus
+// fort dans la mer formée, à vitesse et au près ; presque rien au portant. Une fois sur quinze par grosse mer, un vrai paquet de mer.
+function dwSpray(b, dt, sp) {
+  const D = DW; D.cd = (D.cd || 0) - dt; if (D.cd > 0 || !(b.bowFb > 0) || b.bowClear === undefined || realT - (b.bowClT || -9) > 0.5) return; const k = Math.min(1.4, D.L / 18.3 + 0.35), dip = (b.bowClA - b.bowClear) / b.bowFb; if (dip < 0.1) return;
+  const twa = Math.abs(b.twa || 0), a = 1 - 0.65 * smooth(80, 140, twa), s = smooth(0.7, 2.4, seaAmp) * smooth(4 * k, 11 * k, sp) * a; if (s < 0.08) return;
+  const big = seaAmp > 1.9 && a > 0.6 && Math.random() < 0.07, q = big ? rnd(0.7, 1) : clamp((0.24 + 0.9 * dip) * (0.6 + 0.6 * s) * rnd(0.7, 1.25), 0.12, 0.6) * Math.min(1, s * 2); D.cd = rnd(3, 7) / (0.45 + 0.75 * s); if (big) wetImpact(q); else { dwHit(q); WET.w = Math.min(1, WET.w + 0.2 * q); WET.f = Math.min(1, WET.f + 0.6 * q); }
+}
+// gouttes fines : au-dessus de l'étrave quand la lame s'abat, puis arrachées à l'eau blanche qui file ou se cogne
+function dwDrops(b, dt, bv) {
+  const D = DW, R = D.V.root, n = D.src > 0 ? Math.floor(260 * D.src * dt + Math.random()) : 0, h = b.dispHdg * D2R, F = [Math.sin(h), -Math.cos(h)], S = [Math.cos(h), Math.sin(h)];
+  const put = (x, y, z, vx, vy, vz, sz, L) => { _dwP.set(x / D.sc, y / D.sc, z / D.sc).applyMatrix4(R.matrixWorld); spawn(_dwP.x, _dwP.y, _dwP.z, F[0] * (bv - vz) + S[0] * vx, vy, F[1] * (bv - vz) + S[1] * vx, L, sz); };
+  for (let i = 0; i < n; i++) { const j = Math.floor(rnd(1, D.nz * 0.2)), e = j * 4; if (D.ext[e + 2] <= D.ext[e]) continue; put(rnd(D.ext[e], D.ext[e + 2]) * 1.05, D.ext[e + 1] + rnd(0.1, 0.9) * (0.4 + D.src), D.z0 + j * D.dx, rnd(-0.8, 0.8), rnd(0.2, 1.8), bv * rnd(0.4, 0.8), rnd(0.05, 0.13), rnd(0.35, 0.8)); }
+  if (D.vol < 0.02) return; let t = Math.floor(900 * dt + Math.random()); while (t-- > 0) { const j = Math.floor(rnd(D.j0, D.j1 + 1)), i = 1 + Math.floor(Math.random() * (D.nx - 2)), q = j * D.nx + i; if (!(D.d[q] > 0.03) || D.m[q] < 0.55 * D.d[q]) continue; const v = Math.hypot(D.u[q], D.w[q]), wall = D.b[q + D.nx] - D.b[q] > 0.08 || D.b[q + 2 * D.nx] - D.b[q] > 0.15; if (v < (wall ? 1.2 : 3)) continue;
+    put(D.x0 + (i + 0.5) * D.dx, D.b[q] + D.d[q], D.z0 + (j + 0.5) * D.dx, D.u[q] * 0.8 + rnd(-0.5, 0.5), (wall ? rnd(0.9, 1.9) : rnd(0.4, 1)) * Math.min(1.6, 0.3 * v + 0.3), D.w[q] * rnd(0.5, 0.95), rnd(0.035, 0.09), rnd(0.25, 0.6)); }
+}
+// une goutte qui rencontre le pont ou le rouf s'y écrase (elle ne traverse plus le bateau) et mouille la case touchée
+const dwInv = new THREE.Matrix4();
+function dwCatch(i) {
+  const D = DW, e = dwInv.elements, x = sp.x[i], y = sp.y[i], z = sp.z[i], sc = D.sc, lx = (e[0] * x + e[4] * y + e[8] * z + e[12]) * sc, I = Math.floor((lx - D.x0) / D.dx); if (I < 1 || I > D.nx - 2) return false;
+  const lz = (e[2] * x + e[6] * y + e[10] * z + e[14]) * sc, J = Math.floor((lz - D.z0) / D.dx); if (J < 1 || J > D.nz - 2) return false; const q = J * D.nx + I; if (!D.ins[q]) return false;
+  const ly = (e[1] * x + e[5] * y + e[9] * z + e[13]) * sc; if (ly > D.b[q] + D.d[q] || ly < D.b[q] - 0.5) return false; const v = Math.min(0.012, sp.size[i] * sp.size[i] * 0.05); sp.life[i] = sp.max[i]; D.d[q] += v; D.m[q] += v * 0.8; D.w[q] += 0.4; if (D.vol <= 0) D.vol = 1e-3; if (J < D.j0 || D.vol <= 1e-3) D.j0 = Math.min(D.j0 || J, J); if (J > D.j1) D.j1 = J; return true;
+}
+function dwDraw(D, rdt) {
+  const { nx, nz, dx, sc, b, ins, d, m, u, w, eta } = D, A = D.sheet.geometry.attributes, P = A.position.array, N = A.normal.array, W = A.aW.array, ja = 1, jb = nz - 2;
+  // surface lissée d'un cran (le calcul garde ses détails, l'image perd les marches) ; case sèche : juste sous le pont
+  for (let j = ja; j <= jb; j++) for (let i = 1; i < nx - 1; i++) { const q = j * nx + i; if (d[q] < 2e-4) { eta[q] = b[q] - 0.012; continue; } const h = b[q] + d[q]; let s = h * 2, n = 2; for (const p of [q - 1, q + 1, q - nx, q + nx]) if (ins[p] && d[p] > 2e-4 && Math.abs(b[p] + d[p] - h) < 0.12) { s += b[p] + d[p]; n++; } eta[q] = s / n; }
+  for (let j = ja; j <= jb; j++) for (let i = 1; i < nx - 1; i++) { const q = j * nx + i, h = eta[q], g = (a, c) => { const l = ins[a] ? Math.max(-0.12, Math.min(0.12, eta[a] - h)) : 0, r = ins[c] ? Math.max(-0.12, Math.min(0.12, eta[c] - h)) : 0; return (r - l) / (2 * dx); }, sx = g(q - 1, q + 1), sz = g(q - nx, q + nx), il = 1 / Math.sqrt(1 + sx * sx + sz * sz);
+    P[q * 3 + 1] = (h + 0.004) / sc; N[q * 3] = -sx * il; N[q * 3 + 1] = il; N[q * 3 + 2] = -sz * il; W[q * 4] = d[q]; W[q * 4 + 1] = d[q] > 1e-4 ? m[q] / d[q] : 0; W[q * 4 + 2] = 0.5 * (u[q] + u[q + 1]); W[q * 4 + 3] = 0.5 * (w[q] + w[q + nx]); }
+  A.position.needsUpdate = A.normal.needsUpdate = A.aW.needsUpdate = true;
+  // rideaux : chaque goutte garde la vitesse qu'elle avait en quittant le bord, puis tombe (pesanteur vraie dans le repère du bateau)
+  const C = D.cur.geometry.attributes, X = C.position.array, Y = C.aC.array, nc = D.E.length, gl = _dwG, fr = D.acc; let act = false;
+  for (let c = 0; c < nc; c++) { const E = D.E[c]; if (!E.ok) continue; for (let r = 0; r < DW_H; r++) { const h = (D.head - r + DW_H * 4) % DW_H, i = c * DW_H + h, v = c * DW_H + r, t = r ? (r - 1) * DW_TK + fr : 0, q = D.hq[i], vo = D.hv[i] * 0.8 + 0.12, va = D.ha[i] * 0.9; if (q > 0.002) act = true;
+      X[v * 3] = (E.x + E.nx * (vo * t + 0.015) + (E.nz ? va * t : 0) + 0.5 * gl.x * t * t) / sc; X[v * 3 + 1] = (E.y + 0.01 + 0.5 * gl.y * t * t) / sc; X[v * 3 + 2] = (E.z + (E.nz ? vo * t + 0.015 : 0) + (E.nx ? va * t : 0) + 0.5 * gl.z * t * t) / sc;
+      Y[v * 4] = E.fl && -0.5 * gl.y * t * t > E.fl ? 0 : q; Y[v * 4 + 1] = E.a; Y[v * 4 + 2] = D.ht[h]; Y[v * 4 + 3] = r / (DW_H - 1); } }
+  C.position.needsUpdate = C.aC.needsUpdate = true; D.cur.visible = act; D.act = act; D.pw.visible = !cabOn();
+}
+function dwTick(rdt) {
+  const b = player, V = b && b.vis, kd = V && (V.kind || (V.stl && V.stl === IMOCA_MODEL.hi ? 'imoca' : '')), ok = V && DW_CLS[kd] && V.stl && V.stl.parts && V.stl === (kd === 'imoca' ? IMOCA_MODEL : SMALL_MODEL[kd]).hi && GFX.level !== 'low' && (MODE !== 'race' || running);
+  PANE.uT.value = (PANE.uT.value + rdt) % 900; PANE.uF.value = Math.max((ENV.rain || 0) * 0.5, PANE.uF.value - rdt * 0.16);
+  if (!ok) { if (DW.V) dwDrop(); return; } if (DW.V !== V || DW.M !== V.stl || DW.lvl !== GFX.level) dwBuild(V);
+  const D = DW, dt = Math.min(rdt, 0.05), bv = (b.dspd || b.spd || 0) * KN; D.uT.value = (D.uT.value + dt) % 1000; V.root.updateMatrixWorld(); V.root.getWorldQuaternion(_dwQ); _dwG.set(0, -9.81, 0).applyQuaternion(_dwQ.invert());
+  if ((b.airK || 0) < 0.4) { dwSea(b, dt, bv); dwSpray(b, dt, b.dspd || b.spd || 0); } dwPour(dt, bv);
+  if (D.vol <= 0 && !D.act) { D.g.visible = false; return; }
+  PANE.uF.value = Math.max(PANE.uF.value, Math.min(1, D.roof * 5)); dwDrops(b, dt, bv); const t0 = performance.now(), n = Math.max(1, Math.min(6, Math.ceil(dt * Math.max(4, D.vm || 0, bv) / (0.75 * D.dx)))); D.cq.fill(0); if (D.vol > 0) for (let k = 0; k < n; k++) dwStep(D, dt / n, _dwG.x, -_dwG.y, _dwG.z);
+  if (D.vol < 2e-3 && D.src <= 0) { D.d.fill(0); D.m.fill(0); D.u.fill(0); D.w.fill(0); D.vol = 0; }
+  // mémoire des rideaux : une ligne tous les 36 ms, la ligne du haut suit le débit de l'instant
+  D.acc += dt; while (D.acc >= DW_TK) { D.acc -= DW_TK; D.head = (D.head + 1) % DW_H; D.tm = (D.tm || 0) + DW_TK; D.ht[D.head] = D.tm * 6; }
+  // débit lissé sur les colonnes voisines (le bord en escalier de la grille donnerait un rideau en dents de scie)
+  const NC = D.E.length, WK = [3, 2, 2, 1, 1]; for (let c = 0; c < NC; c++) { const i = c * DW_H + D.head; let q = 0, v = 0, a = 0, s = 0; if (D.E[c].ok) for (let k = -4; k <= 4; k++) { const e = c + k; if (e < 0 || e >= NC || !D.E[e].ok || D.E[e].nx !== D.E[c].nx) continue; const f = WK[Math.abs(k)]; q += f * D.cq[e]; v += f * D.cq[e] * D.cv[e]; a += f * D.cq[e] * D.ca[e]; s += f; } D.hq[i] = s ? q / s / Math.max(dt, 1e-3) : 0; D.hv[i] = q > 0 ? v / q : 0; D.ha[i] = q > 0 ? a / q : 0; }
+  dwDraw(D, dt); D.g.visible = true; D.ms += (performance.now() - t0 - D.ms) * 0.05;
 }
 /* ----- Occlusion ambiante du bateau (volume) et bruit de matière -----
    La coque, le pont, le rouf et le cockpit sont échantillonnés une fois dans une grille d'environ 10 cm. Pour chaque case, 26 balayages
@@ -3460,16 +3643,23 @@ const b64buf = t => { const bin = atob(t), u = new Uint8Array(bin.length); for (
    2) fit(V) : aménagement complet + instruments vivants + gouttes sur les vitres — bateau du joueur seulement.
    Repère : mètres, x tribord, y haut (flottaison ≈ 0), z vers l'arrière ; le modèle est en unités × C40S. */
 /* gouttes sur les vitres : même calque que le Class40, réutilisé pour l'IMOCA et l'Ocean Fifty (bateau du joueur, vue cabine) */
-function dropLayer() { const dc = document.createElement('canvas'); dc.width = dc.height = 512; { const g = dc.getContext('2d');
-  for (let i = 0; i < 260; i++) { const x = Math.random() * 512, y = Math.random() * 512, r = Math.random() < 0.85 ? 1.5 + Math.random() * 3.5 : 6 + Math.random() * 6, gr = g.createRadialGradient(x - r * 0.3, y - r * 0.3, 0, x, y, r);
-    gr.addColorStop(0, 'rgba(255,255,255,0.55)'); gr.addColorStop(0.6, 'rgba(200,215,225,0.18)'); gr.addColorStop(1, 'rgba(60,70,80,0.35)'); g.fillStyle = gr; g.beginPath(); g.ellipse(x, y, r, r * (0.8 + Math.random() * 0.5), 0, 0, 7); g.fill();
-    if (r > 7 && Math.random() < 0.6) { g.fillStyle = 'rgba(220,230,235,0.12)'; g.fillRect(x - r * 0.25, y, r * 0.5, 20 + Math.random() * 60); } } }
-  const dt = new THREE.CanvasTexture(dc); dt.wrapS = dt.wrapT = THREE.RepeatWrapping; dt.repeat.set(1.6, 0.9);
-  return new THREE.MeshBasicMaterial({ map: dt, transparent: true, opacity: 0.15, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }); }
+const PANE = { uT: { value: 0 }, uF: { value: 0 } }; // temps et part de filets (juste après une lame)
+function dropLayer() { const m = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.15, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+  // vP : mètres sur la vitre ; gouttes posées en deux tailles, filets sinueux qui descendent avec une tête brillante et une traîne qui s'efface
+  m.onBeforeCompile = sh => { sh.uniforms.uPT = PANE.uT; sh.uniforms.uPF = PANE.uF; sh.uniforms.uPL = UL;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aP; varying vec2 vP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = aP;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec2 vP; uniform float uPT; uniform float uPF; uniform float uPL; float pH(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      vec2 pDrop(vec2 p, float s, float k){ vec2 g = p * s, c = floor(g), f = fract(g) - 0.5; float on = step(pH(c + 1.7), k), r = 0.12 + 0.26 * pH(c + 4.2); vec2 o = (vec2(pH(c + 2.3), pH(c + 8.1)) - 0.5) * 0.45; float d = length((f - o) * vec2(1.0, 0.85)) / r; return on * vec2(smoothstep(1.0, 0.8, d), d * smoothstep(1.05, 0.9, d) + 0.9 * smoothstep(0.45, 0.0, length((f - o) / r - vec2(-0.3, 0.35)))); }`)
+    .replace('#include <opaque_fragment>', `float k = clamp(opacity * 1.5, 0.0, 1.0); vec2 d1 = pDrop(vP, 34.0, k * 0.5), d2 = pDrop(vP + 3.1, 14.0, k * 0.28);
+      float cx = vP.x * 13.0 + 0.35 * sin(vP.y * 9.0 + floor(vP.x * 13.0) * 2.1), ci = floor(cx), cf = fract(cx) - 0.5, h = pH(vec2(ci, 3.0)), sg = fract(vP.y * 1.1 + uPT * (0.22 + 0.5 * h) + h * 7.0), hd = smoothstep(0.0, 0.03, sg) * (1.0 - smoothstep(0.08, 0.35 + 0.5 * h, sg)), on = step(1.0 - 0.75 * uPF - 0.12 * k, pH(vec2(ci, 9.0))), w = 0.09 + 0.1 * h, rv = hd * on * smoothstep(w, w * 0.4, abs(cf)), rb = hd * on * smoothstep(w, w * 0.7, abs(cf)) * smoothstep(w * 0.45, w * 0.8, abs(cf));
+      float a = clamp(0.16 * (d1.x + d2.x) + 0.5 * (d1.y + d2.y) * 0.6 + 0.12 * rv + 0.4 * rb + 0.05 * k, 0.0, 0.75); gl_FragColor = vec4(vec3(0.82, 0.9, 0.95) * (0.25 + 0.75 * uPL), a);`); };
+  m.customProgramCacheKey = () => 'vitre'; return m; }
 /* calque de gouttes posé sur une géométrie (en mètres, uv planaires) */
-function dropOverlay(parent, geo, mat) { const P = geo.attributes.position.array, uv = new Float32Array(P.length / 3 * 2);
-  for (let k = 0; k < P.length / 3; k++) { uv[k * 2] = P[k * 3] * 2.5; uv[k * 2 + 1] = (P[k * 3 + 2] + P[k * 3 + 1]) * 2.5; }
-  const g2 = new THREE.BufferGeometry(); g2.setAttribute('position', geo.attributes.position); g2.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g2.setIndex(geo.index);
+function dropOverlay(parent, geo, mat, sc = 1) { const P = geo.attributes.position.array, uv = new Float32Array(P.length / 3 * 2);
+  // repère de chaque vitre d'après son orientation : pare-brise (travers, pente) ou vitre de côté (longueur, hauteur) ; la pente monte toujours
+  const N = geo.attributes.normal.array; for (let k = 0; k < P.length / 3; k++) { const o = k * 3, side = Math.abs(N[o]) > 0.75; uv[k * 2] = (side ? P[o + 2] : P[o]) * sc; uv[k * 2 + 1] = (side ? P[o + 1] : P[o + 1] + (P[o + 2] - P[o + 1]) * 0.8 * Math.sign(-N[o + 2] || 1)) * sc; }
+  const g2 = new THREE.BufferGeometry(); g2.setAttribute('position', geo.attributes.position); g2.setAttribute('aP', new THREE.BufferAttribute(uv, 2)); g2.setIndex(geo.index);
   const dm = new THREE.Mesh(g2, mat); dm.renderOrder = 3; dm.userData.noMerge = true; parent.add(dm); return dm; }
 const C40I = (() => {
   const lerpT = (T, z) => { if (z <= T[0][0]) return T[0][1]; for (let i = 1; i < T.length; i++) if (z <= T[i][0]) { const [z0, a] = T[i - 1], [z1, b] = T[i]; return a + (b - a) * (z - z0) / (z1 - z0); } return T[T.length - 1][1]; };
@@ -3580,17 +3770,7 @@ const CA = cwz(ZA); const ZS = []; for (let z = ZB; z < ZA; z += 0.2) ZS.push(z)
       disp.push({ c: cc, g: cc.getContext('2d'), t: ct, kind: 'compass' }); }
     mkDisp(0.22, 0.15, 256, 176, -0.92, YF + 0.6, ZB + 0.03, 0, 0, 'multi:AW'); mkDisp(0.22, 0.15, 256, 176, 0.92, YF + 0.6, ZB + 0.03, 0, 0, 'multi:VMG'); mkDisp(0.15, 0.1, 192, 134, 0.92, YF + 0.42, ZB + 0.03, 0, 0, 'pilot');
     // gouttes et sel sur les vitres (calque transparent sur la géométrie des hublots, opacité suivant la pluie et les embruns)
-    const dc = document.createElement('canvas'); dc.width = dc.height = 512; { const g = dc.getContext('2d');
-      for (let i = 0; i < 260; i++) { const x = rnd(0, 512), y = rnd(0, 512), r = Math.random() < 0.85 ? rnd(1.5, 5) : rnd(6, 12), gr = g.createRadialGradient(x - r * 0.3, y - r * 0.3, 0, x, y, r);
-        gr.addColorStop(0, 'rgba(255,255,255,0.55)'); gr.addColorStop(0.6, 'rgba(200,215,225,0.18)'); gr.addColorStop(1, 'rgba(60,70,80,0.35)'); g.fillStyle = gr; g.beginPath(); g.ellipse(x, y, r, r * rnd(0.8, 1.3), 0, 0, 7); g.fill();
-        if (r > 7 && Math.random() < 0.6) { g.fillStyle = 'rgba(220,230,235,0.12)'; g.fillRect(x - r * 0.25, y, r * 0.5, rnd(20, 80)); } }
-      for (let i = 0; i < 18; i++) { const x = rnd(0, 512), y = rnd(0, 512), gr = g.createRadialGradient(x, y, 0, x, y, rnd(30, 90)); gr.addColorStop(0, 'rgba(230,232,228,0.06)'); gr.addColorStop(1, 'rgba(230,232,228,0)'); g.fillStyle = gr; g.fillRect(0, 0, 512, 512); } }
-    const dt = new THREE.CanvasTexture(dc); dt.wrapS = dt.wrapT = THREE.RepeatWrapping; dt.repeat.set(1.6, 0.9);
-    const dropMat = new THREE.MeshBasicMaterial({ map: dt, transparent: true, opacity: 0.15, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
-    M.parts.filter(p => p.mat === 'Window_Tint' && p.grp !== 'keel').forEach(p => { const P = p.geo.attributes.position.array, uv = new Float32Array(P.length / 3 * 2);
-      for (let k = 0; k < P.length / 3; k++) { uv[k * 2] = P[k * 3] * C40S * 0.7; uv[k * 2 + 1] = (P[k * 3 + 2] + P[k * 3 + 1]) * C40S * 0.7; }
-      const g2 = new THREE.BufferGeometry(); g2.setAttribute('position', p.geo.attributes.position); g2.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g2.setIndex(p.geo.index);
-      const dm = new THREE.Mesh(g2, dropMat); dm.scale.setScalar(C40S); dm.renderOrder = 3; dm.userData.noMerge = true; G.add(dm); });
+    const dropMat = dropLayer(); M.parts.filter(p => p.mat === 'Window_Tint' && p.grp !== 'keel').forEach(p => dropOverlay(G, p.geo, dropMat, C40S).scale.setScalar(C40S));
     G.traverse(o => { if (o.isMesh && o.material !== dropMat) { o.castShadow = true; o.receiveShadow = true; } });
     // ---------- rendu des afficheurs (4 Hz) ----------
     const norm180 = a => ((a % 360) + 540) % 360 - 180, P = player;
@@ -4722,20 +4902,24 @@ const spGeo = new THREE.BufferGeometry(), spPos = new Float32Array(SP_N * 3), sp
 spGeo.setAttribute('position', new THREE.BufferAttribute(spPos, 3)); spGeo.setAttribute('aA', new THREE.BufferAttribute(spA, 1)); spGeo.setAttribute('aS', new THREE.BufferAttribute(spS, 1));
 spGeo.setAttribute('aV', new THREE.BufferAttribute(spV, 3)); spGeo.setAttribute('aT', new THREE.BufferAttribute(spT, 1));
 const spMat = new THREE.ShaderMaterial({
-  transparent: true, depthWrite: false, uniforms: { uPx: { value: 600 }, uLight: UL, uSunV: { value: SUN }, uSunC: { value: SUNCOL }, uSunK: { value: 1 } },
+  transparent: true, depthWrite: false, uniforms: { uPx: { value: 600 }, uLight: UL, uSunV: { value: SUN }, uSunC: { value: SUNCOL }, uSunK: { value: 1 }, uSpN: { value: NOISE_TEX.tex } },
   vertexShader: `attribute float aA; attribute float aS; attribute vec3 aV; attribute float aT; uniform float uPx; uniform vec3 uSunV;
-    varying float vA; varying float vT; varying vec2 vDir; varying float vStr; varying float vFwd;
+    varying float vA; varying float vT; varying vec2 vDir; varying float vStr; varying float vFwd; varying vec4 vSd;
     void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); float px = aS * 2.1 * uPx / -mv.z;
       vec2 sv = (modelViewMatrix * vec4(aV, 0.0)).xy * 0.035 * uPx / -mv.z; float len = length(sv);   // filé à l'écran (pixels)
       float st = aT < 0.5 ? clamp(len / max(px, 1.0), 0.0, 3.0) : 0.0;
+      float id = float(gl_VertexID); vSd = vec4(fract(id * 0.61803), fract(id * 0.75488), aS * 2.1, aT * 2.05); // tirage propre à la goutte, taille (m), âge
       vDir = len > 1e-3 ? sv / len : vec2(0.0, 1.0); vStr = 1.0 + st; vT = aT; vA = aA;
       vFwd = pow(max(dot(normalize(position - cameraPosition), uSunV), 0.0), 5.0);
       gl_PointSize = clamp(px * vStr, 0.0, aT < 0.5 ? 150.0 : 260.0); gl_Position = projectionMatrix * mv; }`,
-  fragmentShader: `uniform float uLight; uniform vec3 uSunC; uniform float uSunK; varying float vA; varying float vT; varying vec2 vDir; varying float vStr; varying float vFwd;
+  fragmentShader: `uniform float uLight; uniform vec3 uSunC; uniform float uSunK; varying float vA; varying float vT; varying vec2 vDir; varying float vStr; varying float vFwd; varying vec4 vSd; uniform sampler2D uSpN;
     void main(){ vec2 c = gl_PointCoord - 0.5; c.y = -c.y; float a; vec3 col;
       if (vT < 0.5) { vec2 q = vec2(dot(c, vDir), dot(c, vec2(-vDir.y, vDir.x))); float d = length(vec2(q.x, q.y * vStr));
-        a = smoothstep(0.5, 0.14, d) * vA; col = (vec3(0.94, 0.97, 1.0) + 0.2 * smoothstep(0.3, 0.0, d)) * uLight + uSunC * vFwd * 0.6 * uSunK; } // cœur un peu plus brillant
-      else { float d = length(c) * 2.0; a = pow(max(0.0, 1.0 - d), 1.6) * vA; col = vec3(0.86, 0.9, 0.95) * uLight * 0.95 + uSunC * vFwd * 1.4 * uSunK; }
+        // paquet d'eau : une nappe trouée qui se déchire en gouttes avec l'âge (motif d'écume seuillé), pas une boule ; les toutes petites gouttes restent pleines
+        vec2 w = vec2(q.x, q.y * vStr) * vSd.z * vec2(0.30, 0.42) + vSd.xy; float big = smoothstep(0.05, 0.2, vSd.z), n = texture2D(uSpN, w).a * 0.5 + texture2D(uSpN, w * 2.7 + 0.31).a * 0.5;
+        float cv = smoothstep(0.5, 0.05, d) * (0.92 - 0.62 * clamp(vSd.w, 0.0, 1.0)), lace = smoothstep(0.94 - cv, 1.22 - cv * 0.8, n) * (0.55 + 0.45 * cv);
+        a = mix(smoothstep(0.5, 0.14, d), lace, big) * vA; col = vec3(0.92, 0.96, 1.0) * (0.86 + 0.24 * n) * uLight + uSunC * vFwd * 0.6 * uSunK; }
+      else { float d = length(c) * 2.0; a = pow(max(0.0, 1.0 - d), 1.6) * vA * (0.35 + 1.3 * texture2D(uSpN, c * 0.16 + vSd.xy).r); col = vec3(0.86, 0.9, 0.95) * uLight * 0.95 + uSunC * vFwd * 1.4 * uSunK; }
       if (a < 0.006) discard; gl_FragColor = vec4(col, a); }`,
 });
 const spPoints = new THREE.Points(spGeo, spMat); spPoints.frustumCulled = false; spPoints.renderOrder = 2; scene.add(spPoints);
@@ -4798,9 +4982,9 @@ function boatSpray(b, px, pz, fx, fz, rx, rz, hb, rdt) {
   // foil qui perce la surface : panache fin et haut (« queue de coq ») qui retombe derrière, et voile de bruine
   const fk = Math.max(air, b.lift > 0.25 ? b.lift * 0.6 : 0);
   if (fk > 0.05 && sp0 > 8) { const ap = appendWater(b, px, pz, fx, fz, rx, rz), sv = smooth(8, 30, sp0), out = Math.sign((ap.foil[0] - px) * rx + (ap.foil[1] - pz) * rz) || -side;
-    let n3 = Math.floor((150 + 430 * sv) * fk * (1 + 0.35 * Math.min(2.5, seaAmp)) * rdt + Math.random());
+    let n3 = Math.floor((90 + 230 * sv) * fk * (1 + 0.35 * Math.min(2.5, seaAmp)) * rdt + Math.random());
     while (n3-- > 0) { const x = ap.foil[0] + rnd(-0.25, 0.25) * k, z = ap.foil[1] + rnd(-0.3, 0.3) * k, mist = Math.random() < 0.2;
-      spawn(x, waveH(x, z) + 0.05, z, fx * bv * rnd(0.12, 0.3) + rx * out * rnd(0.2, 1.6), (mist ? rnd(1.5, 3) : rnd(4, 8.5)) * (0.6 + 0.6 * sv), fz * bv * rnd(0.12, 0.3) + rz * out * rnd(0.2, 1.6), mist ? rnd(0.8, 1.5) : rnd(0.7, 1.4), (mist ? rnd(0.3, 0.7) : rnd(0.12, 0.34)) * sz); }
+      spawn(x, waveH(x, z) + 0.05, z, fx * bv * rnd(0.12, 0.3) + rx * out * rnd(0.2, 1.6), (mist ? rnd(1.2, 2.4) : rnd(2.4, 5.6)) * (0.6 + 0.6 * sv), fz * bv * rnd(0.12, 0.3) + rz * out * rnd(0.2, 1.6), mist ? rnd(0.7, 1.3) : rnd(0.5, 1.0), (mist ? rnd(0.25, 0.5) : rnd(0.09, 0.26)) * sz); } // basse et ajourée : elle ne doit pas cacher le vide sous la coque
     // voile de bruine qui file derrière le foil
     if (Math.random() < rdt * 4 * fk * sv) mist(ap.foil[0], waveH(ap.foil[0], ap.foil[1]) + 0.5 * k, ap.foil[1], fx * bv * 0.35, fz * bv * 0.35, 1, sz * 0.8);
     // safran : petite gerbe fendue, continue tant que le bateau vole vite
@@ -4826,7 +5010,7 @@ function updateSpray(rdt, sceneVx, sceneVz) {
       if (Math.random() < 0.3) mist(x, h + 0.5, z, wx, wz, 1, 0.8); } } // crête qui fume
   if (w.tws > 19 && !jac) { let k = Math.floor((w.tws - 19) * 7 * rdt + Math.random()); const a = (w.twd + 180) * D2R, wx = Math.sin(a) * w.tws * KN, wz = -Math.cos(a) * w.tws * KN;
     while (k-- > 0) { const x = rnd(-220, 220), z = rnd(-220, 220), h = waveH(x, z); if (h < 0.6 * (seaAmp + swellAmp * 0.5)) continue; for (let j = 0; j < 4; j++) spawn(x + rnd(-1, 1), h + 0.2, z + rnd(-1, 1), wx * 0.45 + rnd(-1, 1), rnd(0.5, 2), wz * 0.45 + rnd(-1, 1), rnd(0.8, 1.6), rnd(0.12, 0.35)); } }
-  const mr = Math.min(1, 2.2 * rdt); let nm = 0;
+  const mr = Math.min(1, 2.2 * rdt), DI = DW.V && DW.V === player.vis ? (dwInv.copy(DW.V.root.matrixWorld).invert(), true) : false; let nm = 0;
   for (let i = 0; i < SP_N; i++) {
     if (sp.life[i] >= sp.max[i]) { spA[i] = 0; continue; }
     sp.life[i] += rdt; const f = Math.min(1, sp.life[i] / sp.max[i]);
@@ -4838,10 +5022,11 @@ function updateSpray(rdt, sceneVx, sceneVz) {
       spA[i] = Math.min(1, sp.life[i] * 3) * (1 - f) * (1 - f) * 0.09; spS[i] = sp.size[i] * (1 + f * 2); continue; }
     sp.vy[i] -= 9.81 * rdt; sp.vx[i] += (wvx - sp.vx[i]) * wr; sp.vz[i] += (wvz - sp.vz[i]) * wr; // freinées par l'air, puis emportées par le vent (par-dessus le pont au près)
     sp.x[i] += (sp.vx[i] - sceneVx) * rdt; sp.y[i] += sp.vy[i] * rdt; sp.z[i] += (sp.vz[i] - sceneVz) * rdt;
+    if (DI && sp.vy[i] < 1 && dwCatch(i)) { spA[i] = 0; continue; }
     const ah = sp.y[i] - waveH(sp.x[i], sp.z[i]); if (sp.vy[i] < 0 && ah < -0.1) { sp.life[i] = sp.max[i]; spA[i] = 0; continue; }
     spPos[i * 3] = sp.x[i]; spPos[i * 3 + 1] = sp.y[i]; spPos[i * 3 + 2] = sp.z[i]; spV[i * 3] = sp.vx[i] - sceneVx; spV[i * 3 + 1] = sp.vy[i]; spV[i * 3 + 2] = sp.vz[i] - sceneVz;
     // contact adouci : la goutte qui retombe s'efface dans les 30 derniers cm au lieu de disparaître d'un coup
-    spA[i] = Math.min(1, sp.life[i] * 10) * (1 - f) * 0.8 * (sp.vy[i] < 0 ? clamp((ah + 0.1) / 0.4, 0, 1) : 1); spS[i] = sp.size[i] * (1 + f * 1.5);
+    spT[i] = f * 0.48; spA[i] = Math.min(1, sp.life[i] * 10) * Math.min(1, 2 - 2 * f) * 0.85 * (sp.vy[i] < 0 ? clamp((ah + 0.1) / 0.4, 0, 1) : 1); spS[i] = sp.size[i] * (1 + f * 1.5);
   }
   sp.mist = nm;
   const A = spGeo.attributes; A.position.needsUpdate = A.aA.needsUpdate = A.aS.needsUpdate = A.aV.needsUpdate = A.aT.needsUpdate = true;
@@ -9735,7 +9920,8 @@ function updateBoatVisual(b, rdt) {
   if (cd.tri) { const roll = M.r * damp + b.heel * D2R, xl = -Math.sign(roll || 1) * O50_X, hf = seaSurf(px + rx * xl, pz + rz * xl),
       bot = y0 - O50_X * Math.abs(Math.sin(roll)) - 0.3 * Math.cos(roll), tgt = Math.max(0, hf - 0.55 - bot);
     b.triL = (b.triL || 0) + (tgt - (b.triL || 0)) * Math.min(1, rdt * (tgt > (b.triL || 0) ? 6 : 2)); } else b.triL = 0;
-  v.root.position.set(px + rx * flyS, y0 + b.triL, pz + rz * flyS);
+  const upF = airUp * (cd.r30 ? 0.09 : 0.14); // en vol, un peu plus d'air sous la coque (visuel) ; le foil sous le vent et les safrans restent dans l'eau
+  v.root.position.set(px + rx * flyS, y0 + b.triL + upF, pz + rz * flyS);
   if (v.cabIn) v.cabIn.visible = obMode() || camera.position.distanceTo(v.root.position) < 18 * (v.cd.k || 1);
   v.root.rotation.set(M.p * damp + b.lift * 0.025 - (b.surfF - 1) * 0.12 + (b.pitchV || 0) + flyP + shake, -h + M.yw * (1 - 0.6 * hullUp) + flyY, M.r * damp + b.heel * D2R + flyR + shake * 0.5);
   if (b.crashFx > 0.98 && !b.crashShown) { b.crashShown = true; crashSplash(b, px, pz, fx, fz, rx, rz); } else if (b.crashFx < 0.5) b.crashShown = false;
@@ -10604,7 +10790,7 @@ function frame(now) {
   const wa = (SS.twd + 180) * D2R; oceanU.uWind.value.set(Math.sin(wa), -Math.cos(wa), tws); updateSpindrift(rdt);
   camera.updateMatrixWorld(); _wkF.setFromProjectionMatrix(_wkM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
   pfSub(0); boats.forEach(b => { if (active.includes(b)) updateBoatVisual(b, rdt); }); updateGhost(rdt); rtFleetFrame(rdt); pfSub(1);
-  updateWorld(rdt); pfSub(2); if (!PORT.on) { updateParticles(rdt, bvx, bvz); updateSpray(rdt, bvx, bvz); updateFlecks(rdt, bvx, bvz); wetTick(rdt); } else WETU.uWet.value = 0; updateFauna(rdt, bvx, bvz); pfSub(3); updateGuide(); updateCamera(rdt); updateLens(rdt); updateAudio(rdt);
+  updateWorld(rdt); pfSub(2); if (!PORT.on) { updateParticles(rdt, bvx, bvz); updateSpray(rdt, bvx, bvz); updateFlecks(rdt, bvx, bvz); wetTick(rdt); dwTick(rdt); } else WETU.uWet.value = 0; updateFauna(rdt, bvx, bvz); pfSub(3); updateGuide(); updateCamera(rdt); updateLens(rdt); updateAudio(rdt);
   pfMark(1);
   hudAcc += rdt; mapAcc += rdt; polAcc += rdt; projAcc += rdt;
   if (projAcc > 0.5) { projAcc = 0; computeProjection(); }
