@@ -119,7 +119,12 @@ Réglages : Résolution 3D, Nuages, Couleurs, Flou de mouvement. Finition, pavil
 
 - **First 31.7** (`f31`, module `F31`) : modèle procédural aux cotes réelles (9,5 × 3,23 m, tirant d'eau 1,90 m, I 11,87 / J 3,44 / P 10,80 / E 3,90, quille en L à bulbe, barre franche). Polaire `V0_F31` : valeurs ORC publiées (4 à 24 nd), estimation au-delà. Solo seulement (`SOLO_CLASSES`) : pas de classement en ligne.
 - **Moteur et hissage** : `player.rig` (`m` grand-voile, `h` voile d'avant, `eng` gaz) et `rigStep`. La grand-voile ne monte que face au vent. En course, le moteur est plombé. Le champ `rig` n'existe sur aucun autre bateau : l'état des courses classées ne change pas.
-- **Rade de Lorient** (`SITES.lorient`, `SITEV`) : navigation libre au départ de Kernével. Contours des communes (données IGN via france-geojson, Licence Ouverte), balisage simplifié, première version. Ne sert pas à la navigation.
+- **Plaisance** (`rxPlais`, `SITES`, `PORTS`, `SITEV`, `PORTV`) : menu à part, sans chrono ni adversaires. Départ amarré à un ponton, moteur (`b.rig`) pour toutes les classes ; les croiseurs (`CRUISE_CLASSES` : First 31.7, Oceanis 40.1, Pogo 36, Boréal 44.2, fabrique `CRO`, fiches `PLB`) ne sont proposés dans aucune course. Leurs polaires sont estimées à partir de celle du First 31.7 (`polCro`), sauf celle du First (certificat ORC).
+  - `lorient` : rade, chenal et tour de Groix ; marques de l'entrée aux positions officielles (arrêté 2010/282 de la préfecture maritime de l'Atlantique, décision DIRM 2020-191).
+  - `bretagne` : 22 ports. Données réelles dans `public/plaisance/` (4,3 Mo, sources dans `CREDITS.txt`, fabrication dans `scripts/plaisance/`), chargées par `BZ` à l'entrée dans la zone et jamais en course : fonds du Shom (100 m, 45 m dans le Morbihan), trait de côte, 11 982 rochers et bâtiments de l'IGN, 2 849 balises et 165 phares du Shom (`BALI`, feux au rythme officiel la nuit). Sans ces fichiers, l'ancien contour (`scripts/bretagne.py`) prend le relais.
+  - Photos aériennes et altitudes fines : demandées en cours de partie à `data.geopf.fr` (IGN) par le navigateur du joueur, qui lui transmet donc son adresse IP. Sans réponse, le relief embarqué et l'habillage du jeu restent.
+  - Tirant d'eau (`TIRANT`) : sur un haut-fond, le bateau talonne et tombe à 0,8 nd. Les accès des ports sont creusés à 5 m (`chenaux.py`). Le routeur évite les terres, pas les hauts-fonds. Ni marée ni courants : profondeurs au niveau moyen de la mer.
+  - Ne sert pas à la navigation.
 - **Terres en relief** (`LT`, `RELIEF`) : deux grilles autour du bateau, altitude tirée de la distance au trait de côte. Rendu seulement : échouement et routage gardent leurs polygones.
 - **Mers du Sud** (`southSea`, `seaTargets`) : hauteurs calées sur une bouée au sud de l'île Campbell (moyenne 3,75 m, 1 % au-dessus de 8,1 m). Rendu seulement.
 - Tests : `scripts/test-first.js`.
@@ -138,7 +143,8 @@ Plus de va-et-vient entre deux voiles voisines : la voile auto change tout de su
 ## Menu et livrées
 
 - **Course rapide** (accueil) : lance d'un clic une des cinq courses côtières les plus courtes.
-- **Éditeur de livrée** : panneau à gauche (feuille en bas sur mobile) et aperçu 3D en direct du bateau au port, qui tourne seul et se fait pivoter au doigt ; chaque trait apparaît sur la coque et le pont pendant qu'on dessine. Palette de 15 couleurs plus les couleurs récentes (mémorisées).
+- **Solo, Multi, Plaisance** (`rxLayout`, `bxDraw`) : la carte du parcours choisi remplit l'écran (fonds, terres, tracé), liste à gauche, fiche, bateau et départ en bas ; une course décrit sa carte par `det().map`. Sur téléphone, flèches pour changer de course, liste complète en touchant le titre. En plaisance, les ports se choisissent sur la carte. Changer de bateau : flèches, ou toutes les classes en touchant son nom.
+- **Éditeur de livrée** (`livartView`, `studioFrame`) : cinq rubriques (livrées prêtes, peindre la coque, voiles, carène et foils, collection), bateau sous voiles devant une image de mer du jeu (`img/studio-mer.jpg`), vu de près pour peindre, hors de l'eau pour la carène. Glisser le fait pivoter ; de haut en bas, on voit le pont. Palette de 15 couleurs plus les couleurs récentes (mémorisées).
 
 ## Rendu (purement visuel, hors rejeu)
 

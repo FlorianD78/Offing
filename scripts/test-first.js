@@ -15,8 +15,8 @@ try {
   // polaire : points du certificat ORC du First 31.7 (nœuds), à moins de 0,1 nd
   G("setClass('f31'); 1");
   for (const [a, t, v] of [[52, 6, 4.88], [60, 10, 6.55], [90, 12, 7.11], [110, 16, 7.96], [135, 20, 8.67], [150, 8, 4.85]]) assert.ok(Math.abs(J(`baseSpeed(${a}, ${t})`) - v) < 0.1, `polaire ${a}° ${t} nd`);
-  assert.ok(!J('DAILY_CLASSES').includes('f31') && J('SOLO_CLASSES').includes('f31'), 'solo seulement');
-  console.log('✅ First 31.7 : polaire conforme aux valeurs ORC, classe réservée au solo');
+  assert.ok(!J('DAILY_CLASSES').includes('f31') && J('CRUISE_CLASSES').includes('f31'), 'solo seulement');
+  console.log('✅ First 31.7 : polaire conforme aux valeurs ORC, réservée à la plaisance');
 
   // sortie du port : moteur, puis grand-voile face au vent, puis voile d'avant
   G("DAILY.on = false; SITE_REQ = 'lorient'; TW.auto = false; TW.tws = 12; TW.twd = 280; setupMode('train'); running = false; 1");

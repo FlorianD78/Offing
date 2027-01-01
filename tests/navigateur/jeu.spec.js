@@ -7,6 +7,7 @@ async function ouvre(page, { sansSons = false } = {}) {
   page.on('pageerror', e => pb.erreurs.push(String(e.stack || e).slice(0, 400)));
   page.on('response', r => { const u = new URL(r.url()); if (u.hostname !== 'localhost') return; if (r.status() >= 400 && !u.pathname.startsWith('/_vercel')) pb.absents.push(`${r.status()} ${u.pathname}`); if (u.pathname.startsWith('/sons/') && r.status() === 200) pb.sons.add(u.pathname); });
   await page.addInitScript(() => { if (window !== window.top) return; localStorage.setItem('gl3d_gfxcap', 'low'); if (!localStorage.getItem('gl3d_settings')) localStorage.setItem('gl3d_settings', JSON.stringify({ gfx: 'low', lang: 'fr' })); });
+  await page.route(/data\.geopf\.fr/, r => r.abort()); // photos et altitudes de l'IGN : facultatives, la CI n'en dépend pas
   if (sansSons) await page.route('**/sons/**', r => r.abort());
   await page.route(u => u.pathname === '/', async r => { const x = await r.fetch(); await r.fulfill({ response: x, body: (await x.text()).replace("'use strict';", "'use strict'; window.__G = s => eval(s);") }); });
   await page.goto('/'); await expect(page.locator('#card')).toBeVisible();
@@ -17,10 +18,14 @@ const lit = (page, s) => page.evaluate(x => JSON.parse(JSON.stringify(window.__G
 const attend = (page, s, ms = 90_000) => page.waitForFunction(x => window.__G(x), s, { timeout: ms, polling: 250 });
 // machine de CI sans carte graphique : image réduite et temps de jeu accéléré, pour attendre l'état du jeu et non le rendu
 const vite = page => page.evaluate(() => window.__G('renderer.setPixelRatio(0.35); accel = ACCELS[ACCELS.length - 1]; 1'));
+// menus : la course se choisit dans la liste (sur téléphone, elle s'ouvre en touchant le titre), le bateau dans le panneau qui s'ouvre en touchant son nom
+async function course(page, texte) { const L = page.locator('#card .rxRow', { hasText: texte }).first(); if (!await L.isVisible()) await page.locator('#bxTitle').click(); await L.click(); }
+async function bateau(page, id) { if (await page.locator('#bxBoat').getAttribute('aria-expanded') !== 'true') await page.locator('#bxBoat').click(); await page.locator(`.bxCls [data-cls="${id}"]`).click(); if (await page.locator('.bxCls').isVisible()) await page.locator('#bxBoat').click(); }
 async function entrainement(page, bouton) {
+  if (bouton === 'goLorient') { await page.locator('#goPlais').click(); await bateau(page, 'f31'); await course(page, 'Sortie de Lorient'); await page.locator('#goLorient').click(); await attend(page, 'running && GAME.loaded && !paused'); await page.locator('#rigMoor').click(); await vite(page); return; }
   await page.locator('#card button', { hasText: 'Solo' }).first().click();
   await page.locator('[data-tab="train"]').click();
-  if (bouton !== 'goLorient') await page.locator('#card [data-key="free"], #card button', { hasText: /Navigation libre|Archipel/ }).first().click().catch(() => {});
+  await course(page, 'Navigation libre');
   await page.locator('#' + bouton).click(); await attend(page, 'running && GAME.loaded && !paused');
   await vite(page);
 }
@@ -34,12 +39,23 @@ test('le jeu démarre et affiche le menu', async ({ page }) => {
   propre(pb);
 });
 
-test('Lorient : moteur, grand-voile et sons enregistrés', async ({ page }) => {
-  const pb = await ouvre(page); await entrainement(page, 'goLorient');
-  expect(await lit(page, '[CLS.id, SITE && SITE.id, isLand(player.lat, player.lon)]')).toEqual(['f31', 'lorient', false]);
-  await page.locator('#rigEng [data-eng="0.6"]').click(); await attend(page, 'player.spd > 3');
-  await page.locator('#rigM').click(); await expect(page.locator('#rigM')).toContainText('Affaler'); expect(await lit(page, 'player.rig.mT')).toBe(1);
-  await attend(page, "smpOn('marina')"); expect([...pb.sons]).toContain('/sons/marina.mp3'); propre(pb);
+test('plaisance : ponton, amarres, moteur, grand-voile et sons enregistrés', async ({ page }) => {
+  const pb = await ouvre(page); await page.locator('#goPlais').click(); await bateau(page, 'f31'); await course(page, 'Sortie de Lorient');
+  await page.locator('#goLorient').click(); await attend(page, 'running && GAME.loaded && !paused'); await vite(page);
+  expect(await lit(page, '[CLS.id, SITE && SITE.id, isLand(player.lat, player.lon), !!player.rig.moor]')).toEqual(['f31', 'lorient', false, true]); await attend(page, 'PORTV.on');
+  const p0 = await lit(page, '[player.lat, player.lon]'); await attend(page, 'gameT > 60'); expect(await lit(page, '[player.lat, player.lon]'), 'amarré').toEqual(p0);
+  await attend(page, "smpOn('marina')"); expect([...pb.sons]).toContain('/sons/marina.mp3');
+  await page.locator('#rigMoor').click(); await expect(page.locator('#rigMoor')).toBeHidden(); await page.locator('#rigEng [data-eng="0.6"]').click(); await attend(page, 'player.spd > 3');
+  await page.locator('#rigM').click(); await expect(page.locator('#rigM')).toContainText('Affaler'); expect(await lit(page, 'player.rig.mT')).toBe(1); propre(pb);
+});
+
+test('plaisance : IMOCA au départ d\'un port breton, puis retour aux classes de course', async ({ page }) => {
+  const pb = await ouvre(page); await page.locator('#goPlais').click(); await bateau(page, 'imoca'); await page.locator('#bxPins [data-port="palais"]').click(); await page.locator('#goBzh').click();
+  await attend(page, 'running && GAME.loaded && !paused'); await vite(page); expect(await lit(page, '[CLS.id, SITE && SITE.id, SITE_PORT]')).toEqual(['imoca', 'bretagne', 'palais']); await attend(page, 'PORTV.on');
+  await attend(page, 'bzFond(player) !== null && BALI.n[0] > 20'); expect(await lit(page, 'bzFond(player)'), 'fond sous le ponton').toBeGreaterThan(4.5); expect(await lit(page, 'SITE.land.length'), 'trait de côte fin').toBeGreaterThan(1500);
+  await page.locator('#rigMoor').click(); await attend(page, 'player.spd > 1.5 && player.mainMesh === undefined && !player.vis.mainMesh.visible');
+  await page.evaluate(() => window.__G("unloadGame(); showMenu('plais'); 1")); await bateau(page, 'oc40'); expect(await lit(page, 'CLS.id')).toBe('oc40');
+  await page.locator('#back').click(); await page.locator('#goSolo').click(); expect(await lit(page, '!CLS.plais')).toBe(true); expect(await page.locator('[data-cls="oc40"]').count(), 'pas de croiseur en course').toBe(0); propre(pb);
 });
 
 test('navigation : barre, virement, pause, carte, puis reprise après rechargement', async ({ page }) => {
@@ -116,4 +132,18 @@ test('fluidité : ombres une image sur deux, aucun nuanceur recompilé au couche
   expect((n1 - n0) / (i1 - i0), 'ombres redessinées par image').toBeLessThan(0.6); expect(n1).toBeGreaterThan(n0);
   const avant = await page.evaluate(() => window.__liens); await page.evaluate(() => { window.__h = 1; }); await attend(page, 'ENV.dayF < 0.05'); const i2 = await lit(page, 'window.__i'); await attend(page, `window.__i >= ${i2 + 6}`);
   expect(await lit(page, 'sunLight.castShadow'), 'la lumière reste porteuse d\'ombre la nuit').toBe(true); expect(await page.evaluate(() => window.__liens), 'nuanceurs compilés en pleine partie').toBe(avant); propre(pb);
+});
+
+test('menus : la carte suit la course choisie, le bateau se change, l\'éditeur montre le bateau sous voiles', async ({ page }) => {
+  const pb = await ouvre(page); await page.locator('#goSolo').click(); await expect(page.locator('#bxMap canvas')).toBeVisible();
+  for (const [t, n] of [['ocean', 5], ['tours', 3], ['coast', 14], ['train', 3]]) { await page.locator(`[data-tab="${t}"]`).click(); await expect(page.locator('#rxList .rxRow')).toHaveCount(n); }
+  await page.locator('[data-tab="ocean"]').click(); await course(page, 'Fastnet'); await expect(page.locator('#bxTitle h2')).toHaveText('Fastnet'); expect(await lit(page, 'BX.key.split("|")[0]')).toBe('fastnet'); await expect(page.locator('#goFast')).toBeVisible();
+  // la carte n'est pas un aplat : mer, terres et tracé
+  expect(await page.evaluate(() => { const c = document.querySelector('#bxMap canvas'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, S = new Set(); for (let i = 0; i < d.length; i += 4 * 97) S.add((d[i] >> 4) + ',' + (d[i + 1] >> 4) + ',' + (d[i + 2] >> 4)); return S.size; })).toBeGreaterThan(8);
+  const c0 = await lit(page, 'CLS.id'); await page.locator('.bxB [data-bcls]').last().click(); expect(await lit(page, 'CLS.id')).not.toBe(c0);
+  await page.locator('#back').click(); await page.locator('#goMulti').click(); for (const t of ['Course de la semaine', 'Vendée Globe', 'temps réel']) await expect(page.locator('#rxList .rxRow', { hasText: t })).toHaveCount(1);
+  await course(page, 'Course de la semaine'); await bateau(page, 'c40'); await expect(page.locator('.rxCta [data-daily]')).toHaveAttribute('data-dcls', 'c40'); await page.locator('#bxAcct').click(); await expect(page.locator('.bxNet')).toBeVisible();
+  await page.locator('#back').click(); await page.locator('#goLiv').click(); await attend(page, 'STUDIO.v && STUDIO.mer && STUDIO.v.mainMesh.visible && STUDIO.box.d > 0');
+  for (const k of ['paint', 'sails', 'hull', 'coll', 'pre']) { await page.locator(`.lvNav [data-lsec="${k}"]`).click(); await expect(page.locator(`.lvS[data-sec="${k}"]`)).toBeVisible(); await expect(page.locator('.lvS:visible')).toHaveCount(1); }
+  await page.locator('.lvBoats [data-lcls="c40"]').click(); await attend(page, "STUDIO.v && STUDIO.sig.startsWith('c40')"); propre(pb);
 });

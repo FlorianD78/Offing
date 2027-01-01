@@ -1,0 +1,13 @@
+Données de la zone « Côtes de Bretagne » (mode Plaisance). Ne pas utiliser pour naviguer.
+
+sol/       Profondeurs : Shom, MNT Bathymétrie de façade Atlantique (projet HOMONIM), https://dx.doi.org/10.17183/MNT_ATL100m_HOMONIM_WGS84
+           et MNT bathymétrique côtier Morbihan (projet TANDEM), 20 m. Licence Ouverte / Open Licence 2.0. Niveau moyen de la mer.
+           Altitudes : IGN, RGE ALTI, Licence Ouverte / Open Licence 2.0.
+balises.json  Shom, 2025. Balisage maritime. https://dx.doi.org/10.17183/DOI_BALISAGE_MARITIME
+cote.json  IGN, BD TOPO, limite terre-mer (plus hautes eaux). Licence Ouverte / Open Licence 2.0.
+bati/      IGN, BD TOPO, bâtiments. Licence Ouverte / Open Licence 2.0.
+
+Photos aériennes et altitudes fines : chargées pendant la partie depuis la Géoplateforme de l'IGN (data.geopf.fr), Licence Ouverte 2.0.
+
+Accès des ports : approfondis à 5 m pour le jeu, la grille de 100 m ne voyant pas les passes étroites.
+Données simplifiées et rééchantillonnées pour le jeu (scripts/plaisance/).
