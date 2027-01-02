@@ -8799,7 +8799,7 @@ function solo() { DAILY.on = false; DAILY.week = null; DAILY.step = DSTEP; DAILY
 const RTC = { on: false, id: Object.keys(RT_RACES)[0], info: null, me: null, off: 0, start: null, sorders: [], out: [], cLast: null, cAt: 0, seen: 0, sending: false, wait: 0,
   fb: [], n: 0, fleetT: null, fleetAt: 0, med: [], filter: 'top', sel: null, selTr: null, shown: [], pool: null, inst: null, cdT: 0, fin: false, m4: null };
 const rtNow = () => RTC.info ? (Date.now() + RTC.off - Date.parse(RTC.info.startAt)) / 1000 : -1e9;
-const raceN = () => RTC.on ? Math.max(1, RTC.fb.length + 1) : active.length;
+const raceN = () => RTC.on ? Math.max(1, RTC.fb.filter(b => !b.bot).length + 1) : active.length;
 async function rtPost(body) {
   const t0 = Date.now(), r = await api('race', { race: RTC.id, ...(NET.me ? { id: NET.me.id, token: NET.me.token } : {}), ...body });
   if (r && r.now) RTC.off = Date.parse(r.now) - (t0 + Date.now()) / 2; return r;
@@ -8837,7 +8837,8 @@ function rtMenuRender() {
     <div class="rtRow"><span>${T('Départ', 'Start')}</span><b>${when}</b></div>
     ${I.status === 'closed' ? `<div class="rtRow"><span>${T('Ligne fermée', 'Line closed')}</span><b>${I.closesAt ? new Date(I.closesAt).toLocaleString(LOC(), { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : '—'}</b></div>`
       : `<div class="rtRow"><span>${started ? T('En course depuis', 'Racing for') : T('Départ dans', 'Starts in')}</span><b id="rtCd">${rtLeft(Math.abs(t))}</b></div>`}
-    <div class="rtRow"><span>${T('Places', 'Places')}</span><b>${I.entered} / ${I.places}${I.waiting ? ` · ${I.waiting} ${T('en attente', 'waiting')}` : ''}</b></div>
+    <div class="rtRow"><span>${T('Places', 'Places')}</span><b>${I.entered} / ${I.places}${I.waiting ? ` · ${I.waiting} ${T('en attente', 'waiting')}` : ''}</b></div>${I.bots ? `
+    <div class="rtRow"><span>${T('Bots', 'Bots')}</span><b>${I.bots} · ${T('hors classement', 'not ranked')}</b></div>` : ''}
     <div class="rtBar"><i style="width:${Math.min(100, Math.round(I.entered / I.places * 100))}%"></i></div>${act}
     <div class="rtRew"><h4>🏆 ${T('Récompenses', 'Rewards')}</h4>
       <div><span class="rwI">🥇🥈🥉</span><span>${T('Podium : un titre à vie (« Vainqueur Brest → La Corogne »…) et un pavillon or, argent ou bronze', 'Podium: a title for life ("Brest → A Coruña winner"…) and a gold, silver or bronze flag')}</span></div>
@@ -8950,8 +8951,8 @@ async function rtFleetPoll() {
     const f = await api(`race?a=fleet&race=${RTC.id}`); if (!RTC.on) return;
     const myN = NET.me && NET.me.name, changed = f.t !== RTC.fleetT, old = new Map(RTC.fb.map(b => [b.name, b])), now = performance.now();
     RTC.fleetT = f.t; RTC.med = f.med || [];
-    RTC.fb = (f.boats || []).filter(x => x.n !== myN).map(x => { const o = old.get(x.n) || { name: x.n, color: rtCol(x.n), isPlayer: false, legT: [], atStop: false, mi: 0, lat: x.lat, lon: x.lon, hdg: x.h };
-      return Object.assign(o, { src: x, t0: f.t, finished: x.T != null, finishT: x.T, tl: x.tl || [], from: [o.lat, o.lon], blend: now }); });
+    RTC.fb = (f.boats || []).concat(f.bots || []).filter(x => x.n !== myN).map(x => { const o = old.get(x.n) || { name: x.n, color: rtCol(x.n), isPlayer: false, legT: [], atStop: false, mi: 0, lat: x.lat, lon: x.lon, hdg: x.h };
+      return Object.assign(o, { src: x, bot: !!x.bot, t0: f.t, finished: x.T != null, finishT: x.T, tl: x.tl || [], from: [o.lat, o.lon], blend: now }); });
     if (changed && f.t != null) { const me = await rtPost({ a: 'me' }); if (RTC.on && me.entered) { RTC.sorders = (me.orders || []).map(o => [o.t, o.kind, o.data]); RTC.jorders = (me.orders || []).filter(o => o.source === 'journal').map(o => [o.t, o.kind, o.data]); if (me.state) rtResync(me.state); } }
     drawMap();
   } catch (e) { /* hors ligne : on garde la dernière flotte */ }
@@ -8961,16 +8962,18 @@ function rtFleetUpd() {
   for (const o of RTC.fb) { const x = o.src, dt = clamp(tNow - o.t0, 0, 900), tg = x.T != null ? [x.lat, x.lon] : moveLL(x.lat, x.lon, x.h, x.s * dt / 3600), u = Math.min(1, (now - o.blend) / 10000);
     o.lat = o.from[0] + (tg[0] - o.from[0]) * u; o.lon = o.from[1] + (tg[1] - o.from[1]) * u; o.hdg = x.h; o.spd = x.s; }
 }
-function rtStandings() {
+// classement des joueurs ; avec = true : la liste affichée, bots compris (hors classement : pas de rang, 🤖)
+function rtStandings(avec) {
   rtFleetUpd(); const key = b => b.finished ? b.finishT : null;
-  return RTC.fb.concat([player]).sort((a, b) => { const ka = key(a), kb = key(b); if (ka !== null && kb !== null) return ka - kb; if (ka !== null) return -1; if (kb !== null) return 1; return dtf(a) - dtf(b); });
+  return RTC.fb.filter(b => avec || !b.bot).concat([player]).sort((a, b) => { const ka = key(a), kb = key(b); if (ka !== null && kb !== null) return ka - kb; if (ka !== null) return -1; if (kb !== null) return 1; return dtf(a) - dtf(b); });
 }
-function rtBoardHtml(st, lead) {
+function rtBoardHtml(clas, lead) {
+  const st = rtStandings(true), i0 = st.findIndex(b => !b.finished); if (i0 >= 0) lead = dtf(st[i0]);
   const me = st.indexOf(player), pick = new Set(); st.forEach((b, i) => { if (i < 10 || Math.abs(i - me) <= 5) pick.add(i); });
   const age = RTC.fleetT == null ? null : Math.max(0, rtNow() - RTC.fleetT);
   let h = `<div class="rtSync">🔄 ${age == null ? T('flotte en attente du premier calcul', 'fleet waiting for the first update') : T(`serveur à jour il y a ${Math.round(age / 60)} min`, `server updated ${Math.round(age / 60)} min ago`)}</div>`, prev = -1;
   [...pick].sort((a, b) => a - b).forEach(i => { const b = st[i]; if (prev >= 0 && i > prev + 1) h += '<div class="rtSep">⋯</div>'; prev = i;
-    h += `<div class="${b.isPlayer ? 'me' : ''}"><span>${i + 1}.</span><span class="dot" style="background:${b.color || '#fff'}"></span><span class="n">${esc(b.name)}</span><span>${b.finished ? fmtDur(b.finishT) : i === 0 ? dtf(b).toFixed(0) + ' nm' : '+' + (dtf(b) - lead).toFixed(1) + ' nm'}</span></div>`; });
+    h += `<div class="${b.isPlayer ? 'me' : ''}"><span>${b.bot ? '–' : clas.indexOf(b) + 1 + '.'}</span><span class="dot" style="background:${b.color || '#fff'}"></span><span class="n">${esc(b.name)}</span><span>${b.finished ? fmtDur(b.finishT) : i === i0 ? dtf(b).toFixed(0) + ' nm' : '+' + (dtf(b) - lead).toFixed(1) + ' nm'}</span></div>`; });
   return h;
 }
 // 3D : les 8 bateaux les plus proches en maquette complète (le bateau choisi sur la carte en priorité), les autres jusqu'à 20 km en silhouettes dessinées d'un seul coup
@@ -9018,7 +9021,7 @@ const perfLow = () => GFX.level === 'low' || (FCAP.ref > 25);
 // carte : points + traînes selon le filtre, trajectoire médiane, trace complète du bateau choisi, noms du top 3
 function rtDrawMap(g) {
   if (!RTC.on || MODE !== 'race') return;
-  const st = standings(), me = st.indexOf(player), f = RTC.filter;
+  const st = rtStandings(true), clas = st.filter(b => !b.bot), rg = b => b.bot ? 99 : clas.indexOf(b) + 1, me = st.indexOf(player), f = RTC.filter;
   const show = (f === 'none' ? [] : f === 'top' ? st.slice(0, 10) : f === 'near' ? st.slice(Math.max(0, me - 5), me + 6) : st).filter(b => b !== player);
   if (RTC.sel && !show.some(b => b.name === RTC.sel)) { const b = st.find(x => x.name === RTC.sel); if (b) show.push(b); }
   const line = (pts, la, lo) => { g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(MX(p[lo]), MY(p[la])) : g.moveTo(MX(p[lo]), MY(p[la]))); };
@@ -9026,14 +9029,14 @@ function rtDrawMap(g) {
   if (RTC.selTr && RTC.selTr.pts.length > 1) { const b = st.find(x => x.name === RTC.selTr.n); g.strokeStyle = b ? b.color : '#fff'; g.lineWidth = 1.6; line(RTC.selTr.pts, 1, 2); if (b) g.lineTo(MX(b.lon), MY(b.lat)); g.stroke(); }
   // pastilles : au dézoom, 3 bateaux ou plus dans la même case de 26 px fusionnent (sauf le top 3 et le bateau choisi) ; un clic zoome dessus
   const cells = new Map(), solo = [], cl = [];
-  show.forEach(b => { const r = st.indexOf(b) + 1; if (r <= 3 || b.name === RTC.sel) { solo.push(b); return; } const k = Math.floor(MX(b.lon) / 26) + ',' + Math.floor(MY(b.lat) / 26); if (!cells.has(k)) cells.set(k, []); cells.get(k).push(b); });
+  show.forEach(b => { const r = rg(b); if (r <= 3 || b.name === RTC.sel) { solo.push(b); return; } const k = Math.floor(MX(b.lon) / 26) + ',' + Math.floor(MY(b.lat) / 26); if (!cells.has(k)) cells.set(k, []); cells.get(k).push(b); });
   cells.forEach(L => { if (L.length < 3) solo.push(...L); else cl.push({ L, x: L.reduce((a, b) => a + MX(b.lon), 0) / L.length, y: L.reduce((a, b) => a + MY(b.lat), 0) / L.length }); });
   for (const b of solo) { if (b.tl && b.tl.length) { g.strokeStyle = b.color; g.globalAlpha = 0.45; g.lineWidth = 1; line(b.tl, 0, 1); g.lineTo(MX(b.lon), MY(b.lat)); g.stroke(); g.globalAlpha = 1; } }
   for (const c of cl) { const r = 8 + 3 * Math.log10(c.L.length); g.fillStyle = 'rgba(232,241,248,.92)'; g.beginPath(); g.arc(c.x, c.y, r, 0, 7); g.fill(); g.strokeStyle = '#0d2a3f'; g.lineWidth = 1.4; g.stroke();
     g.fillStyle = '#0d2a3f'; g.font = '700 10px Inter,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(c.L.length, c.x, c.y + 0.5); g.textAlign = 'start'; g.textBaseline = 'alphabetic'; }
   for (const b of solo) { const sel = b.name === RTC.sel; g.fillStyle = b.color; g.beginPath(); g.arc(MX(b.lon), MY(b.lat), sel ? 4.5 : 2.8, 0, 7); g.fill(); if (sel) { g.strokeStyle = '#fff'; g.lineWidth = 1.2; g.stroke(); } }
   g.font = '600 11px Inter,sans-serif'; g.fillStyle = '#fff';
-  solo.forEach(b => { const r = st.indexOf(b) + 1; if (r <= 3 || b.name === RTC.sel) g.fillText(`${r}. ${b.name}`, MX(b.lon) + 6, MY(b.lat) - 5); });
+  solo.forEach(b => { const r = rg(b); if (r <= 3 || b.name === RTC.sel) g.fillText(b.bot ? b.name : `${r}. ${b.name}`, MX(b.lon) + 6, MY(b.lat) - 5); });
   RTC.shown = solo; RTC.cl = cl;
   rtJDrawMap(g);
 }
@@ -9050,7 +9053,7 @@ document.querySelectorAll('#rtFilt [data-rtf]').forEach(b => b.onclick = () => {
     if (c) { view.cLon += (c.x - mapCv._w / 2) / view.zoom; view.cMy -= (c.y - mapCv._h / 2) / view.zoom; view.zoom = Math.min(view.zoom * 3, 8000); drawMap(); return; }
     if (!best) { if (RTC.sel) { RTC.sel = null; RTC.selTr = null; drawMap(); } return; }
     RTC.sel = best.name; RTC.selTr = null; const st = standings(), gap = dtf(best) - dtf(player);
-    toast(`${st.indexOf(best) + 1}. ${best.name} · ${best.spd.toFixed(1)} ${T('nd', 'kn')} · ${best.finished ? fmtDur(best.finishT) : (gap >= 0 ? '+' : '−') + Math.abs(gap).toFixed(1) + ' nm'}`, 3000);
+    toast(`${best.bot ? '' : st.indexOf(best) + 1 + '. '}${best.name}${best.bot ? T(' (bot, hors classement)', ' (bot, not ranked)') : ''} · ${best.spd.toFixed(1)} ${T('nd', 'kn')} · ${best.finished ? fmtDur(best.finishT) : (gap >= 0 ? '+' : '−') + Math.abs(gap).toFixed(1) + ' nm'}`, 3000);
     api(`race?a=trace&race=${RTC.id}&n=${encodeURIComponent(best.name)}`).then(t => { if (RTC.sel === t.n) { RTC.selTr = t; drawMap(); } }).catch(() => {});
     drawMap();
   }); }

@@ -104,6 +104,14 @@ const ctl = (mode, v) => [mode, v, 0.25, 1, 1, 1, 0, 0, 0, -0.1, 0.5, 1, 0];
   assert.ok(r.json.boats.every(b => b.tl.length >= 1) && r.json.med.length >= 1, 'traînes et trajectoire médiane');
   r = await call('race.js', { query: { a: 'trace', race: RACE, n: 'Chloé' } }); assert.equal(r.json.pts.length, direct.trace.length);
   r = await call('race.js', { query: { a: 'trace', race: RACE, n: 'Personne' } }); assert.equal(r.status, 404);
+  // bots : à part, sans rang ni influence sur le classement, la médiane ou la base ; route à venir non publiée
+  { const f = (await call('race.js', { query: { a: 'fleet', race: RACE } })).json; assert.equal(f.bots.length, 20); assert.ok(f.bots.every(b => b.bot === 1 && b.r === null && b.T === null && b.n.startsWith('🤖')));
+    assert.ok(!f.boats.some(b => b.bot)); assert.equal(mem._rt.entries.filter(e => e.race_id === RACE && e.status === 'in').length, 3); assert.equal(f.med.at(-1)[1], +f.boats.map(b => b.lat).sort((x, y) => x - y)[1].toFixed(4), 'médiane des joueurs seulement');
+    assert.equal((await call('race.js', { query: { a: 'info', race: RACE } })).json.bots, 20);
+    const t = (await call('race.js', { query: { a: 'trace', race: RACE, n: f.bots[0].n } })).json; assert.ok(t.pts.length > 5 && t.pts.every(p => p[0] <= f.t), 'trace limitée au dernier calcul');
+    assert.equal((await call('race.js', { query: { a: 'trace', race: RACE, n: '🤖 Inconnu' } })).status, 404);
+    assert.equal((await call('register.js', { method: 'POST', body: { name: f.bots[0].n }, headers: { 'x-forwarded-for': '10.0.9.9' } })).status, 400, 'nom de bot impossible pour un joueur'); }
+  console.log('✅ bots : 20 bateaux hors classement, sans place ni ligne en base, trace limitée au présent');
   console.log('✅ flotte publique : dernier point de chaque bateau, classée à la distance au but, en cache');
 
   // ordre en course : daté par le serveur, appliqué au calcul suivant ; un calcul déjà en cours n'est pas doublé
@@ -121,6 +129,7 @@ const ctl = (mode, v) => [mode, v, 0.25, 1, 1, 1, 0, 0, 0, -0.1, 0.5, 1, 0];
 
   // ---- récompenses : rang final pour chaque partant, rien pour la liste d'attente ; titres vérifiés par le classement ----
   r = await call('race.js', { query: { a: 'fleet', race: RACE } }); const fin = r.json.boats;
+  assert.ok(r.json.bots.every(b => b.T > 37 * 3600 && b.T < 41.5 * 3600 && b.r === null), 'bots arrivés, toujours sans rang'); assert.deepEqual(fin.map(b => b.r), [1, 2, 3]);
   for (const X of [B, C, D]) { const me = (await post({ a: 'me', ...as(X) })).json, b = fin.find(x => x.n === mem._name(X.id));
     assert.ok(me.closed); assert.deepEqual(me.award, { r: b.r, n: 3, fin: b.T != null }); }
   for (const X of [A, Em]) { r = await post({ a: 'me', ...as(X) }); assert.ok(r.json.closed); assert.equal(r.json.award, null, 'désinscrit ou liste d\'attente : pas partant, pas de récompense'); }

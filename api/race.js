@@ -1,7 +1,7 @@
 'use strict';
 // Course en temps réel (une seule fonction : l'offre Hobby de Vercel limite le nombre de fonctions)
 //   GET  ?a=info&race=…              → course, places, inscrits, liste d'attente
-//   GET  ?a=fleet&race=…             → dernière position de chaque bateau, traînes et trajectoire médiane (en cache, recalculé toutes les 5 min)
+//   GET  ?a=fleet&race=…             → dernière position de chaque bateau, traînes et trajectoire médiane (en cache, recalculé toutes les 5 min) ; bots : bateaux d'accompagnement hors classement
 //   GET  ?a=trace&race=…&n=pseudo    → trace complète d'un bateau
 //   POST { a: 'join' | 'leave' | 'kit' | 'order' | 'journal' | 'me', id, token, race, … }
 //   POST ?a=tick (Authorization: Bearer CRON_SECRET) → calcul des positions, lancé toutes les 5 min par Supabase (pg_cron)
@@ -9,6 +9,7 @@ const { authOk, handler, HttpError, UUID_RE } = require('./_lib/util');
 const { db } = require('./_lib/db');
 const { loadRtEngine } = require('./_lib/engine');
 const { RT, clock, raceT, checkOrder, checkJournal, tick, award } = require('./_lib/race');
+const { countBots, fleetBots, traceBot } = require('./_lib/bots');
 
 async function raceOf(id) {
   const race = await db().rtRace(String(id || ''));
@@ -27,7 +28,7 @@ async function player(b) {
   return p;
 }
 const pub = (race, info, counts, d) => ({ id: race.id, name: info.name, course: race.course, cls: race.cls, nm: info.nm, start: info.start, finish: { lat: info.finish.lat, lon: info.finish.lon, r: info.finish.r },
-  startAt: race.start_at, closesAt: race.closes_at, places: race.places, lateS: RT.lateS, status: race.status, entered: counts.in, waiting: counts.wait, now: d.toISOString(), t: raceT(race, d) });
+  startAt: race.start_at, closesAt: race.closes_at, places: race.places, lateS: RT.lateS, status: race.status, entered: counts.in, waiting: counts.wait, bots: countBots(race.id), now: d.toISOString(), t: raceT(race, d) });
 
 module.exports = handler(['GET', 'POST'], async (req, res) => {
   const b = req.body || {}, q = req.query || {}, a = String(q.a || b.a || ''), d = clock();
@@ -50,9 +51,13 @@ module.exports = handler(['GET', 'POST'], async (req, res) => {
     if (a === 'fleet') {
       const f = await db().rtFleet(race.id), fb = f && f.boats ? (Array.isArray(f.boats) ? { boats: f.boats } : f.boats) : { boats: [] };
       res.setHeader('cache-control', 'public, max-age=0, s-maxage=120, stale-while-revalidate=180');
-      return { race: race.id, status: race.status, t: f ? f.t : null, at: f ? f.at : null, boats: fb.boats || [], med: fb.med || [] };
+      return { race: race.id, status: race.status, t: f ? f.t : null, at: f ? f.at : null, boats: fb.boats || [], med: fb.med || [], bots: f ? fleetBots(race.id, f.t, engineFor(race).info.finish) : [] };
     }
     if (a === 'trace') { // trace complète d'un bateau (1 point / 10 min), pour la carte
+      if (String(q.n || '').startsWith('🤖')) {
+        const f = await db().rtFleet(race.id), bt = f && traceBot(race.id, String(q.n).slice(0, 40), f.t); if (!bt) throw new HttpError(404, 'bateau inconnu');
+        res.setHeader('cache-control', 'public, max-age=0, s-maxage=300, stale-while-revalidate=300'); return bt;
+      }
       const p = await db().getPlayerByName(String(q.n || '').slice(0, 20));
       const tr = p ? await db().rtTrace(race.id, p.id) : null;
       if (!tr) throw new HttpError(404, 'bateau inconnu');

@@ -38,13 +38,15 @@ const $ = id => document.getElementById(id), cv = $('cv'), g = cv.getContext('2d
 const S = { info: null, infoAt: 0, fleet: null, fleetAt: 0, land: null, sel: null, tr: null, q: '', view: null, drag: null, shown: [] };
 const col = n => { let h = 7; for (const c of String(n)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return `hsl(${h % 360},75%,62%)`; };
 // podium : les 3 premiers arrivés (l'ordre d'arrivée est définitif, tout le monde part à la même heure)
-const med = b => b.T != null && b.r <= 3 ? ['🥇', '🥈', '🥉'][b.r - 1] : '';
+const med = b => !b.bot && b.T != null && b.r <= 3 ? ['🥇', '🥈', '🥉'][b.r - 1] : '';
 // pastilles : au dézoom, 3 bateaux ou plus dans la même case de 28 px fusionnent (sauf le podium et le bateau choisi)
 const CL = 28;
+const rg = b => med(b) || (b.bot ? '' : b.r + '.'), top3 = b => !b.bot && b.r <= 3; // bots : bateaux d'accompagnement, sans rang
+const nJ = () => S.fleet && S.fleet.boats.length ? S.fleet.boats.length : S.info.entered;
 function group(B) {
   const m = new Map(), solo = [];
-  B.forEach(b => { if (b.r <= 3 || b.n === S.sel) { solo.push(b); return; } const k = Math.floor(X(b.lo) / CL) + ',' + Math.floor(Y(b.la) / CL); if (!m.has(k)) m.set(k, []); m.get(k).push(b); });
-  const cl = []; m.forEach(L => { if (L.length < 3) solo.push(...L); else cl.push({ L, x: L.reduce((a, b) => a + X(b.lo), 0) / L.length, y: L.reduce((a, b) => a + Y(b.la), 0) / L.length, best: L.reduce((a, b) => (a.r < b.r ? a : b)) }); });
+  B.forEach(b => { if (top3(b) || b.n === S.sel) { solo.push(b); return; } const k = Math.floor(X(b.lo) / CL) + ',' + Math.floor(Y(b.la) / CL); if (!m.has(k)) m.set(k, []); m.get(k).push(b); });
+  const cl = []; m.forEach(L => { if (L.length < 3) solo.push(...L); else cl.push({ L, x: L.reduce((a, b) => a + X(b.lo), 0) / L.length, y: L.reduce((a, b) => a + Y(b.la), 0) / L.length, best: L.reduce((a, b) => ((a.r || 999) <= (b.r || 999) ? a : b)) }); });
   return { solo, cl };
 }
 const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -60,7 +62,8 @@ function fit() { const b = S.land ? S.land.box : [42.9, 48.9, -10, -3.8], W = cv
 const X = lon => cv.clientWidth / 2 + (lon - S.view.cLon) * S.view.z, Y = la => cv.clientHeight / 2 - (mercY(la) - S.view.cMy) * S.view.z;
 function boats() {
   if (!S.fleet) return []; const t = raceNow();
-  return S.fleet.boats.map(b => { const dt = Math.min(900, Math.max(0, t - (S.fleet.t || 0))), p = b.T != null ? [b.lat, b.lon] : moveLL(b.lat, b.lon, b.h, b.s * dt / 3600); return { ...b, la: p[0], lo: p[1], c: col(b.n) }; });
+  const key = b => b.T != null ? b.T - 1e9 : b.d; // liste : joueurs classés et bots mêlés, à leur place sur l'eau
+  return S.fleet.boats.concat(S.fleet.bots || []).sort((a, b) => key(a) - key(b)).map(b => { const dt = Math.min(900, Math.max(0, t - (S.fleet.t || 0))), p = b.T != null ? [b.lat, b.lon] : moveLL(b.lat, b.lon, b.h, b.s * dt / 3600); return { ...b, la: p[0], lo: p[1], c: col(b.n) }; });
 }
 function draw() {
   const dpr = Math.min(2, devicePixelRatio || 1), W = cv.clientWidth, H = cv.clientHeight; if (!W) return;
@@ -82,13 +85,13 @@ function draw() {
     g.fillStyle = '#0d2a3f'; g.font = '700 11px Inter,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(c.L.length, c.x, c.y + 0.5); g.textAlign = 'start'; g.textBaseline = 'alphabetic'; });
   G.solo.forEach(b => { const x = X(b.lo), y = Y(b.la), sel = b.n === S.sel; g.fillStyle = b.c; g.beginPath(); g.arc(x, y, sel ? 5 : 3.2, 0, 7); g.fill(); if (sel) { g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.stroke(); }
     if (b.T == null) { g.strokeStyle = b.c; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x, y); const h = b.h * D2R; g.lineTo(x + Math.sin(h) * 9, y - Math.cos(h) * 9); g.stroke(); } });
-  g.font = '600 11px Inter,sans-serif'; g.fillStyle = '#fff'; G.solo.forEach(b => { if (b.r <= 3 || b.n === S.sel) g.fillText(`${med(b) || b.r + '.'} ${b.n}`, X(b.lo) + 7, Y(b.la) - 6); });
+  g.font = '600 11px Inter,sans-serif'; g.fillStyle = '#fff'; G.solo.forEach(b => { if (top3(b) || b.n === S.sel) g.fillText(`${rg(b)} ${b.n}`.trim(), X(b.lo) + 7, Y(b.la) - 6); });
 }
 function list() {
   const el = $('list'), B = boats().filter(b => !S.q || b.n.toLowerCase().includes(S.q)); if (!S.fleet) return;
   if (!B.length) { el.innerHTML = `<p class="empty">${S.fleet.boats.length ? 'Aucun skipper à ce nom.' : 'Les positions arrivent au premier calcul du serveur, 5 min après le départ.'}</p>`; return; }
   const lead = Math.min(...boats().filter(b => b.T == null).map(b => b.d), Infinity);
-  el.innerHTML = B.map(b => `<div class="row${b.n === S.sel ? ' sel' : ''}" data-n="${esc(b.n)}"><span class="r">${med(b) || b.r + '.'}</span><span class="d" style="background:${b.c}"></span><span>${esc(b.n)}</span><span class="v">${b.T != null ? '🏁 ' + dur(b.T) : (b.d === lead ? b.d.toFixed(0) + ' nm' : '+' + (b.d - lead).toFixed(1) + ' nm')} · ${b.T != null ? '' : b.s.toFixed(1) + ' nd'}</span></div>`).join('');
+  el.innerHTML = B.map(b => `<div class="row${b.n === S.sel ? ' sel' : ''}" data-n="${esc(b.n)}"><span class="r">${rg(b) || '–'}</span><span class="d" style="background:${b.c}"></span><span>${esc(b.n)}</span><span class="v">${b.T != null ? '🏁 ' + dur(b.T) : (b.d === lead ? b.d.toFixed(0) + ' nm' : '+' + (b.d - lead).toFixed(1) + ' nm')} · ${b.T != null ? '' : b.s.toFixed(1) + ' nd'}</span></div>`).join('');
   el.querySelectorAll('.row').forEach(r => r.onclick = () => select(r.dataset.n, true));
 }
 function header() {
@@ -100,10 +103,10 @@ function header() {
   const age = S.fleet && S.fleet.at ? Math.round((Date.now() - Date.parse(S.fleet.at)) / 60000) : null;
   $('age').textContent = age === null ? '' : `positions calculées il y a ${age} min`;
   const sel = S.sel && boats().find(b => b.n === S.sel);
-  $('info').innerHTML = sel ? `<b>${med(sel) || sel.r + '.'} ${esc(sel.n)}</b> · ${sel.T != null ? 'arrivé en ' + dur(sel.T) : `${sel.s.toFixed(1)} nd · cap ${sel.h}° · ${sel.d.toFixed(1)} nm du but`}`
-    : I.status === 'closed' ? `🏆 Course terminée · podium récompensé · les <b>${S.fleet ? S.fleet.boats.length : I.entered}</b> partants deviennent ⚓ Pionniers d'Offing`
-    : t < 0 ? `<b>${I.entered}</b> / ${I.places} inscrits · départ le ${new Date(I.startAt).toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })} · 🥇🥈🥉 podium récompensé, ⚓ titre de Pionnier pour tous les partants`
-    : `<b>${S.fleet ? S.fleet.boats.length : I.entered}</b> IMOCA en course · ${I.nm} nm · trajectoire médiane en pointillé · clique un bateau pour sa trace`;
+  $('info').innerHTML = sel ? `<b>${rg(sel)} ${esc(sel.n)}</b>${sel.bot ? ' (bot, hors classement)' : ''} · ${sel.T != null ? 'arrivé en ' + dur(sel.T) : `${sel.s.toFixed(1)} nd · cap ${sel.h}° · ${sel.d.toFixed(1)} nm du but`}`
+    : I.status === 'closed' ? `🏆 Course terminée · podium récompensé · les <b>${nJ()}</b> partants deviennent ⚓ Pionniers d'Offing`
+    : t < 0 ? `<b>${I.entered}</b> / ${I.places} inscrits${I.bots ? ` · ${I.bots} bots hors classement` : ''} · départ le ${new Date(I.startAt).toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })} · 🥇🥈🥉 podium récompensé, ⚓ titre de Pionnier pour tous les partants`
+    : `<b>${nJ()}</b> skipper${nJ() > 1 ? 's' : ''}${I.bots ? ` et ${I.bots} bots (hors classement)` : ''} en course · ${I.nm} nm · trajectoire médiane en pointillé · clique un bateau pour sa trace`;
 }
 async function select(n, center) {
   S.sel = n; S.tr = null; const b = boats().find(x => x.n === n);
@@ -126,8 +129,8 @@ cv.addEventListener('pointermove', e => {
   const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, tip = $('tip'); let best = null, bd = 12;
   S.shown.forEach(b => { const d = Math.hypot(X(b.lo) - x, Y(b.la) - y); if (d < bd) { bd = d; best = b; } });
   const c = (S.cl || []).find(c => Math.hypot(c.x - x, c.y - y) < 13);
-  if (c) { tip.style.display = 'block'; tip.style.left = (x + 14) + 'px'; tip.style.top = (y + 10) + 'px'; tip.innerHTML = `<b>${c.L.length} bateaux</b> · meilleur : ${c.best.r}. ${esc(c.best.n)} · clic pour zoomer`; return; }
-  if (best) { tip.style.display = 'block'; tip.style.left = (x + 14) + 'px'; tip.style.top = (y + 10) + 'px'; tip.innerHTML = `<b>${med(best) || best.r + "."} ${esc(best.n)}</b> · ${best.T != null ? '🏁 ' + dur(best.T) : best.s.toFixed(1) + ' nd · ' + best.d.toFixed(1) + ' nm'}`; } else tip.style.display = 'none';
+  if (c) { tip.style.display = 'block'; tip.style.left = (x + 14) + 'px'; tip.style.top = (y + 10) + 'px'; tip.innerHTML = `<b>${c.L.length} bateaux</b> · meilleur : ${rg(c.best)} ${esc(c.best.n)} · clic pour zoomer`; return; }
+  if (best) { tip.style.display = 'block'; tip.style.left = (x + 14) + 'px'; tip.style.top = (y + 10) + 'px'; tip.innerHTML = `<b>${rg(best)} ${esc(best.n)}</b> · ${best.T != null ? '🏁 ' + dur(best.T) : best.s.toFixed(1) + ' nd · ' + best.d.toFixed(1) + ' nm'}`; } else tip.style.display = 'none';
 });
 cv.addEventListener('pointerup', e => {
   const moved = S.drag && Math.hypot(e.clientX - S.drag.sx, e.clientY - S.drag.sy) > 4; S.drag = null; cv.style.cursor = 'grab'; if (moved) return;
